@@ -20,9 +20,9 @@ All transports accept opaque byte frames only. They do not inspect diary data or
 
 The transport primitives are not a complete sync feature. The UI must not report devices as paired or sync as complete until all of these are implemented:
 
-- A versioned portable LIFELOG archive format, independent of Room and SQLite schemas.
-- End-to-end authenticated encryption of the complete archive before it reaches Wi-Fi, Bluetooth or a document provider. Never send diary plaintext, a raw database file, or an unwrapped vault master key.
-- A high-entropy pairing secret or authenticated key agreement, fresh random salt and nonce, AES-256-GCM authentication, and explicit peer approval on both devices.
+- A versioned portable LIFELOG archive format, independent of Room and SQLite schemas. Android now has a version-1 binary snapshot codec for diary and workspace records.
+- End-to-end authenticated encryption of the complete archive before it reaches Wi-Fi, Bluetooth or a document provider. Android now encrypts archive payloads with Argon2id-derived AES-256-GCM keys from a separate pairing passphrase. Never send diary plaintext, a raw database file, or an unwrapped vault master key.
+- A high-entropy pairing secret or authenticated key agreement, fresh random salt and nonce, AES-256-GCM authentication, and explicit peer approval on both devices. Android archive crypto uses a 16-byte random salt, 12-byte nonce, Argon2id v1.3 (64 MiB, 3 iterations, parallelism 1) and a 128-bit GCM tag; pairing UI and two-sided approval remain pending.
 - Device identity and replay protection, bounded decompression (prefer no compression initially), integrity verification, and an atomic import/rollback strategy.
 - A preview of incoming changes and conflict policy. Never silently overwrite a newer local record.
 - Durable per-record change tracking / tombstones so deletions synchronize correctly.
@@ -37,8 +37,17 @@ The intended default is conservative: merge independent records by stable UUID; 
 - Implemented: Android TCP transport for same Wi-Fi network / phone hotspot.
 - Implemented: Android Bluetooth Classic RFCOMM framed transport primitives.
 - Implemented: Android encrypted-archive file read/write helpers for USB/MTP hand-off.
+- Implemented: Android binary archive codec for diary and workspace records, plus pairing-passphrase encryption/decryption.
+- Implemented: additive import planner that skips identical records, reports same-ID conflicts and never silently overwrites existing content; failed imports attempt rollback of inserted rows.
 - Implemented: Android manifest declarations for Internet and Bluetooth Classic connection permissions.
-- Not yet implemented: encrypted sync bundle codec, pairing and peer approval UI, change journal, conflict resolution, sync scheduler, media transfer, and Windows sync client.
-- Not yet implemented: runtime permission request flow and end-to-end device-to-device integration tests.
+- Not yet implemented: pairing and peer approval UI, durable change journal, deletion tombstones, user-facing conflict resolution, sync scheduler, media transfer, and Windows sync client.
+- Not yet implemented: runtime permission request flow, user-facing export/import screens, end-to-end device-to-device integration tests, and Windows-compatible test vectors.
 
 Do not treat the three transport primitives as production-ready synchronization. They are the Android transport layer foundation only.
+
+
+## Version-1 Android archive wire format
+
+The binary snapshot starts with ASCII `LIFEARCH`, a 32-bit big-endian version (1), export timestamp, diary-entry count and entries, then workspace-record count and records. Strings are UTF-8 with a 32-bit byte length; nullable strings use a boolean presence marker; tags use a bounded 32-bit count. Record and field sizes are validated before allocation.
+
+The encrypted wrapper starts with ASCII `LIFESYNC`, one version byte, 16-byte Argon2id salt, 12-byte AES-GCM nonce, then authenticated ciphertext and tag. AAD is the fixed domain string plus header/version/salt. The separate pairing passphrase is not the LIFELOG vault passphrase by requirement; the vault master key is never exported. Windows must implement byte-for-byte compatibility with this format before cross-platform sync.
