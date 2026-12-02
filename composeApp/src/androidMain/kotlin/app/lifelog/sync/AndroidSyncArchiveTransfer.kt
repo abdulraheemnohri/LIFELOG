@@ -81,6 +81,7 @@ object AndroidSyncArchiveTransfer {
     fun receiveArchive(session: AndroidAuthenticatedSyncSession): ByteArray {
         val manifest = session.receive()
         var archive: ByteArray? = null
+        var expectedDigestToClear: ByteArray? = null
         try {
             require(manifest.size == manifestMagic.size + 8 + 4 + DIGEST_BYTES) {
                 "Invalid sync archive manifest size."
@@ -92,11 +93,13 @@ object AndroidSyncArchiveTransfer {
             val sizeLong = input.long
             val chunkCount = input.int
             val expectedDigest = ByteArray(DIGEST_BYTES).also(input::get)
+            expectedDigestToClear = expectedDigest
             require(sizeLong in 1..MAX_ARCHIVE_BYTES.toLong()) { "Incoming sync archive size is invalid." }
             val size = sizeLong.toInt()
             val expectedChunks = (size + CHUNK_BYTES - 1) / CHUNK_BYTES
             require(chunkCount == expectedChunks) { "Incoming sync archive chunk count is invalid." }
-            archive = ByteArray(size)
+            val output = ByteArray(size)
+            archive = output
             sendAck(session, ACK_READY, -1)
 
             var offset = 0
@@ -114,7 +117,7 @@ object AndroidSyncArchiveTransfer {
                     require(count == expectedCount && chunk.remaining() == count) {
                         "Sync archive chunk length is invalid."
                     }
-                    chunk.get(archive, offset, count)
+                    chunk.get(output, offset, count)
                     offset += count
                 } finally {
                     message.fill(0)
@@ -145,11 +148,13 @@ object AndroidSyncArchiveTransfer {
                 finish.fill(0)
             }
             sendAck(session, ACK_DONE, -1)
-            return archive.also { archive = null }
+            archive = null
+            return output
         } catch (failure: Throwable) {
             archive?.fill(0)
             throw failure
         } finally {
+            expectedDigestToClear?.fill(0)
             manifest.fill(0)
         }
     }
