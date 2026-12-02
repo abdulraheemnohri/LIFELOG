@@ -36,7 +36,7 @@ The intended default is conservative: merge independent records by stable UUID; 
 
 - Implemented: shared common Kotlin `SyncFrameCodec` v1 and regression tests for exact `LSYNC1` framing, payload length bounds, malformed headers, truncation and trailing bytes. Android Wi-Fi, Bluetooth and USB/MTP archive helpers now use this one wire codec.
 - Implemented: Android TCP transport primitives for same Wi-Fi network / phone hotspot.
-- Implemented: Android NSD/mDNS local-network service advertisement and peer discovery foundations, surfaced in Sync Center with make-visible, find-devices and stop-visibility controls. Each installation now advertises a locally persisted random device ID; LAN discovery returns that ID so saved peers can be matched to current availability. A discovered endpoint is not yet a trusted or paired device.
+- Implemented: Android NSD/mDNS local-network service advertisement and peer discovery foundations, surfaced in Sync Center with make-visible, find-devices and stop-visibility controls. Each installation advertises the stable device ID derived from its Ed25519 installation public key; the same ID is verified by the authenticated handshake and used by the trusted-device registry. A discovered endpoint is not yet a trusted or paired device.
 - Implemented: Android Bluetooth Classic RFCOMM framed transport primitives.
 - Implemented: Android encrypted-archive file read/write helpers for USB/MTP hand-off.
 - Implemented: Android binary archive codec for diary and workspace records, plus pairing-passphrase encryption/decryption.
