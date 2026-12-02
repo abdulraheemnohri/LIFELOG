@@ -138,12 +138,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching {
                 if (send) {
-                    syncCoordinator.sendDiaryArchive(
+                    val receipt = syncCoordinator.sendDiaryArchive(
                         session, repository, trustedStore,
                         "LIFELOG device ${session.peerDeviceId.take(8)}",
                         userApprovedPeer = true
                     )
-                    "Encrypted diary archive sent successfully."
+                    "Sync confirmed: receiver imported ${receipt.importedEntries} diary entries and ${receipt.importedFeatureRecords} workspace records; ${receipt.conflictingRecords} conflicts need review."
                 } else {
                     val result = syncCoordinator.receiveAndImportDiaryArchive(
                         session, repository, trustedStore,
