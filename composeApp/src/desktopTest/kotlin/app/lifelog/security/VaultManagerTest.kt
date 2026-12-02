@@ -1,0 +1,47 @@
+package app.lifelog.security
+
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFails
+import kotlin.test.assertNotEquals
+
+class VaultManagerTest {
+    @Test
+    fun createsAndUnlocksWrappedVaultKey() {
+        val manager = VaultManager()
+        val created = manager.create("correct horse battery staple".toCharArray())
+        val unlocked = manager.unlock("correct horse battery staple".toCharArray(), created.envelope)
+        assertContentEquals(created.session.masterKey, unlocked.masterKey)
+        created.session.destroy()
+        unlocked.destroy()
+    }
+
+    @Test
+    fun rejectsWrongPassphrase() {
+        val manager = VaultManager()
+        val created = manager.create("correct horse battery staple".toCharArray())
+        assertFails {
+            manager.unlock("wrong passphrase entirely".toCharArray(), created.envelope)
+        }
+        created.session.destroy()
+    }
+
+    @Test
+    fun createsDifferentSaltAndNonceForEachVault() {
+        val manager = VaultManager()
+        val first = manager.create("correct horse battery staple".toCharArray())
+        val second = manager.create("correct horse battery staple".toCharArray())
+        assertNotEquals(first.envelope.toList(), second.envelope.toList())
+        first.session.destroy()
+        second.session.destroy()
+    }
+
+    @Test
+    fun rejectsTamperedEnvelope() {
+        val manager = VaultManager()
+        val created = manager.create("correct horse battery staple".toCharArray())
+        val altered = created.envelope.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+        assertFails { manager.unlock("correct horse battery staple".toCharArray(), altered) }
+        created.session.destroy()
+    }
+}
