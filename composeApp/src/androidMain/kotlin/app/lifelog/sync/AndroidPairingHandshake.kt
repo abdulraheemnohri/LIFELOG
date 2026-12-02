@@ -201,53 +201,31 @@ class AndroidPairingHandshake(
             doFinal(data)
         }
 
-    /** Serialize a hello into a bounded, versioned wire message. */
-    fun encodeHello(hello: Hello): ByteArray {
-        require(hello.deviceId.matches(Regex("[A-Za-z0-9_-]{8,80}")))
-        require(hello.identityPublicKey.size in 1..MAX_PUBLIC_KEY_BYTES)
-        require(hello.ephemeralPublicKey.size in 1..MAX_PUBLIC_KEY_BYTES)
-        require(hello.nonce.size == NONCE_BYTES && hello.tokenProof.size == HMAC_BYTES)
-        require(hello.identitySignature.size == ED25519_SIGNATURE_BYTES)
-        return ByteArrayOutputStream().use { bytes ->
-            DataOutputStream(bytes).use { out ->
-                out.write(MAGIC)
-                out.writeInt(PROTOCOL_VERSION)
-                out.writeByte(hello.role.ordinal)
-                out.writeBounded(hello.deviceId.toByteArray(Charsets.US_ASCII), MAX_DEVICE_ID_BYTES)
-                out.writeBounded(hello.identityPublicKey, MAX_PUBLIC_KEY_BYTES)
-                out.writeBounded(hello.ephemeralPublicKey, MAX_PUBLIC_KEY_BYTES)
-                out.writeBounded(hello.nonce, NONCE_BYTES)
-                out.writeBounded(hello.tokenProof, HMAC_BYTES)
-                out.writeBounded(hello.identitySignature, ED25519_SIGNATURE_BYTES)
-            }
-            bytes.toByteArray()
-        }.also { require(it.size <= MAX_SERIALIZED_HELLO_BYTES) }
-    }
+    /** Encode through the common, unit-tested bounded wire codec. */
+    fun encodeHello(hello: Hello): ByteArray = PairingHelloWireCodec.encode(
+        PairingHelloWire(
+            role = hello.role.ordinal,
+            deviceId = hello.deviceId,
+            identityPublicKey = hello.identityPublicKey,
+            ephemeralPublicKey = hello.ephemeralPublicKey,
+            nonce = hello.nonce,
+            tokenProof = hello.tokenProof,
+            identitySignature = hello.identitySignature
+        )
+    )
 
     /** Strict parser: bounded fields, exact protocol version and no trailing bytes. */
     fun decodeHello(encoded: ByteArray): Hello {
-        require(encoded.size in 1..MAX_SERIALIZED_HELLO_BYTES) { "Invalid pairing hello size." }
-        java.io.DataInputStream(java.io.ByteArrayInputStream(encoded)).use { input ->
-            val magic = ByteArray(MAGIC.size).also(input::readFully)
-            require(magic.contentEquals(MAGIC)) { "Invalid pairing hello magic." }
-            require(input.readInt() == PROTOCOL_VERSION) { "Unsupported pairing protocol version." }
-            val roleIndex = input.readUnsignedByte()
-            require(roleIndex in Role.values().indices) { "Invalid pairing role." }
-            val role = Role.values()[roleIndex]
-            val idBytes = input.readBounded(MAX_DEVICE_ID_BYTES)
-            val id = try { idBytes.toString(Charsets.US_ASCII) } finally { idBytes.fill(0) }
-            require(id.matches(Regex("[A-Za-z0-9_-]{8,80}"))) { "Invalid pairing device ID." }
-            val identity = input.readBounded(MAX_PUBLIC_KEY_BYTES)
-            val ephemeral = input.readBounded(MAX_PUBLIC_KEY_BYTES)
-            val nonce = input.readBounded(NONCE_BYTES)
-            val proof = input.readBounded(HMAC_BYTES)
-            val signature = input.readBounded(ED25519_SIGNATURE_BYTES)
-            require(identity.isNotEmpty() && ephemeral.isNotEmpty()) { "Missing pairing public key." }
-            require(nonce.size == NONCE_BYTES && proof.size == HMAC_BYTES &&
-                signature.size == ED25519_SIGNATURE_BYTES) { "Invalid pairing hello field length." }
-            require(input.read() == -1) { "Unexpected trailing pairing hello bytes." }
-            return Hello(role, id, identity, ephemeral, nonce, proof, signature)
-        }
+        val value = PairingHelloWireCodec.decode(encoded)
+        return Hello(
+            role = Role.values()[value.role],
+            deviceId = value.deviceId,
+            identityPublicKey = value.identityPublicKey,
+            ephemeralPublicKey = value.ephemeralPublicKey,
+            nonce = value.nonce,
+            tokenProof = value.tokenProof,
+            identitySignature = value.identitySignature
+        )
     }
 
     /** HMAC confirmation proves the peer derived the same session key. */
