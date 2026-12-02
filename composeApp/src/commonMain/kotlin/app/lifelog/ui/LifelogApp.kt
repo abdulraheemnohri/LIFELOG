@@ -69,6 +69,7 @@ fun LifelogApp(platformContext: Any? = null) {
                 vaultMessage = null
             } catch (error: Exception) {
                 passphrase.fill('\u0000')
+                repository?.lockVault()
                 vaultConfigured = repository?.isVaultConfigured == true
                 vaultUnlocked = false
                 entries.clear()
