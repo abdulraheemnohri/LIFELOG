@@ -27,6 +27,11 @@ fun SyncCenterDialog(
     qrSize: Int,
     onCreateInvite: () -> Unit,
     onScanQr: () -> Unit,
+    nearbyPeers: List<NearbySyncPeer>,
+    lanStatus: String,
+    onDiscoverPeers: () -> Unit,
+    onStartLanVisibility: () -> Unit,
+    onStopLanVisibility: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var manualCode by remember { mutableStateOf("") }
@@ -49,6 +54,27 @@ fun SyncCenterDialog(
                     "Connect another LIFELOG device locally. Pairing codes are generated on this device and are not sent to a LIFELOG server.",
                     style = MaterialTheme.typography.bodyMedium
                 )
+                HorizontalDivider()
+                Text("Same Wi-Fi network", style = MaterialTheme.typography.titleMedium)
+                Text("Connect both phones to the same Wi-Fi router or let one phone create a hotspot and join it from the other phone.")
+                Text(lanStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onStartLanVisibility, modifier = Modifier.weight(1f)) { Text("Make visible") }
+                    OutlinedButton(onClick = onDiscoverPeers, modifier = Modifier.weight(1f)) { Text("Find devices") }
+                }
+                OutlinedButton(onClick = onStopLanVisibility, modifier = Modifier.fillMaxWidth()) { Text("Stop visibility") }
+                if (nearbyPeers.isNotEmpty()) {
+                    Text("Devices found on this Wi-Fi", style = MaterialTheme.typography.titleSmall)
+                    nearbyPeers.forEach { peer ->
+                        Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(peer.serviceName, style = MaterialTheme.typography.titleSmall)
+                                Text(peer.hostAddress + ":" + peer.port, style = MaterialTheme.typography.bodySmall)
+                                Text("Discovered only — pairing approval is still required.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider()
                 Text("Option 1 · QR code", style = MaterialTheme.typography.titleMedium)
                 Text("Like WhatsApp Web: show a QR code here, then scan it from the other LIFELOG device.")
@@ -79,7 +105,7 @@ fun SyncCenterDialog(
                 scanned?.let {
                     Text("QR scanned and format verified", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                     Text("Pairing code: " + it.chunked(4).joinToString(" "))
-                    Text("The invite is valid, but the devices are not paired yet. Secure peer approval and transport handshake are the next sync milestone.")
+                    Text("The invite is valid, but the devices are not paired yet. Secure peer approval and transport handshake are still required.")
                 }
                 HorizontalDivider()
                 Text("Option 2 · Pairing code", style = MaterialTheme.typography.titleMedium)
@@ -101,7 +127,7 @@ fun SyncCenterDialog(
                 ) { Text("Verify pairing code") }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                 Text(
-                    "Security status: pairing UI only. No device is marked paired and no diary data is transferred by this screen yet.",
+                    "Security status: QR/code validation and same-Wi-Fi discovery only. No device is marked paired and no diary data is transferred by this screen yet.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
