@@ -6,6 +6,7 @@ import app.lifelog.domain.DiaryEntry
 import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.LifelogFeature
 import app.lifelog.domain.Mood
+import app.lifelog.security.SettingsVaultMetadataStore
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlin.test.Test
@@ -70,6 +71,35 @@ class SqlDelightDiaryRepositoryTest {
 
         repository.saveEntry(entry)
         assertEquals(entry.tags, repository.listEntries().single().tags)
+    }
+
+    @Test
+    fun persistsAndClearsWrappedVaultEnvelope() = runTest {
+        val repository = repository()
+        val store = SettingsVaultMetadataStore(repository)
+        val envelope = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x01, 0x00, 0x7f)
+
+        assertEquals(null, store.loadEnvelope())
+        store.saveEnvelope(envelope)
+        assertEquals(envelope.toList(), store.loadEnvelope()?.toList())
+
+        store.clearEnvelope()
+        assertEquals(null, store.loadEnvelope())
+    }
+
+    @Test
+    fun rejectsMalformedStoredVaultEnvelope() = runTest {
+        val repository = repository()
+        val store = SettingsVaultMetadataStore(repository)
+        repository.writeSetting("security.vault.envelope.v1", "0xz1")
+
+        var rejected = false
+        try {
+            store.loadEnvelope()
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
     }
 
     @Test
