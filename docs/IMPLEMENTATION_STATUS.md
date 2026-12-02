@@ -207,3 +207,12 @@
 - Added a receiver import receipt. The sender does not mark last-sync successful until the receiver confirms repository import; the UI shows imported counts and conflict count on both sides.
 - Trusted-device persistence now occurs after successful archive transfer/import rather than immediately after local approval.
 - This is experimental Android-to-Android Wi-Fi/hotspot sync only. No physical-device interoperability test has been performed here. The current transfer is diary/workspace record-only: media, attachments, robust interrupted-transfer resume, conflict-resolution UI, background/automatic sync, Bluetooth pairing, USB automation and Windows implementation remain outstanding. Latest integration commits have not yet appeared in GitHub Actions, so do not mark this revision CI-verified until fresh runs pass.
+
+
+## Android offline OCR milestone
+
+- Added bundled Google ML Kit Text Recognition v2 and an Android system image picker.
+- OCR runs on a background dispatcher on-device; no image is uploaded by this feature.
+- Results are displayed in a review dialog and can prefill a new diary entry. The normal encrypted repository save path persists the text only after user confirmation.
+- Xiaomi-OCR-0 model details and Windows 10 Ollama setup are documented in `docs/XIAOMI_OCR_0.md`. The 0.8B model is not embedded in the APK and is not yet connected to the LIFELOG app; Android native deployment and a consent-based desktop connector remain future work.
+- Android OCR build/test status is pending a fresh CI run.
