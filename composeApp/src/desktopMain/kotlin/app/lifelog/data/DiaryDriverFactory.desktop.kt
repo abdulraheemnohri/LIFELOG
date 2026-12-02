@@ -8,6 +8,7 @@ import java.io.File
 private class WindowsSqliteDiaryRepository(
     private val driver: SqlDriver
 ) : ManagedDiaryRepository, DiaryRepository by SqlDelightDiaryRepository(DiaryDatabase(driver)) {
+    override val storageEngine: String = "Windows SQLite · .lifelog/lifelog.db"
     override fun close() = driver.close()
 }
 
