@@ -6,7 +6,7 @@ LIFELOG Android includes bundled Google ML Kit Text Recognition v2. Select an im
 
 ## Windows desktop Xiaomi-OCR-0
 
-The Windows desktop Journal now exposes **Scan image with OCR** and uses the local Ollama HTTP API with the model `longwayxu/xiaomi-ocr-0:bf16`.
+The Windows desktop Journal now exposes **Scan image or PDF with OCR** and uses the local Ollama HTTP API with the model `longwayxu/xiaomi-ocr-0:bf16`.
 
 1. Install Ollama for Windows and start it.
 2. In PowerShell, from the LIFELOG repository, run:
@@ -20,7 +20,7 @@ The Windows desktop Journal now exposes **Scan image with OCR** and uses the loc
 4. In LIFELOG Windows, choose **Scan image with OCR**, select a PNG/JPG/JPEG/WEBP image, and explicitly approve the local-processing confirmation.
 5. Review the extracted text. **Add to diary** opens the normal editor; text is persisted only when the user saves.
 
-The connector defaults to `longwayxu/xiaomi-ocr-0:bf16`, accepts images up to 10 MiB and caps the response at 2 MiB. Requests have a five-minute timeout. The endpoint is hard-restricted to HTTP on the literal IPv4 loopback address 127.0.0.1, redirects are disabled, and remote/LAN hosts, credentials, custom paths and HTTPS URLs are rejected. No configurable remote endpoint is provided.
+The connector defaults to `longwayxu/xiaomi-ocr-0:bf16`, accepts images up to 10 MiB and PDFs up to 25 MiB. PDFs are rasterized one page at a time at 120 DPI; each page is bounded to 2,000 PDF points per dimension and is sent to the local model sequentially. Combined extracted text is capped at 8 MiB, each model response at 2 MiB, and each request has a five-minute timeout. PDFBox is used only in the Windows/JVM target. The endpoint is hard-restricted to HTTP on the literal IPv4 loopback address 127.0.0.1, redirects are disabled, and remote/LAN hosts, credentials, custom paths and HTTPS URLs are rejected. No configurable remote endpoint is provided.
 
 ## Model details and limits
 
