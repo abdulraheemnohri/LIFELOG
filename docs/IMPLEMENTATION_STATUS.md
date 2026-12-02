@@ -39,3 +39,17 @@
 6. Implement authenticated device pairing, encrypted sync outbox/inbox and a self-hostable relay.
 7. Add encrypted export/restore, recovery verification, device revocation and digital legacy.
 8. Complete accessibility, localization, UI tests, signing and release automation.
+
+
+## Latest workspace milestone
+
+- Added deterministic common-domain analytics for mood-by-day aggregation, goal completion/active/overdue summaries, time-capsule availability, and a unified newest-first timeline.
+- Wired the mood calendar summary, goal progress, capsule sealed/available counts and cross-workspace timeline into the shared Compose UI.
+- Added common tests for mood grouping, goal status/overdue calculations, capsule date boundaries and mixed-source timeline ordering.
+- These additions do not make the underlying generic workspace forms specialized media, dream, travel or legacy workflows. They also do not implement recurring habit scheduling or encrypted capsule content.
+- Target-date comparisons use the device's current local date. Mood calendar grouping currently uses the date portion of the stored timestamp; timezone-normalized calendar grouping remains a follow-up.
+
+## Verification status for this milestone
+
+- GitHub source commits were created for the analytics domain, tests, UI integration and feature matrix.
+- A workflow run result was not available through the connected GitHub Actions query at the time of this update. Do not interpret the commits as a verified Android or Windows build until the repository's Actions page reports success.
