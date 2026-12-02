@@ -11,7 +11,7 @@ class VaultManagerTest {
         val manager = VaultManager()
         val created = manager.create("correct horse battery staple".toCharArray())
         val unlocked = manager.unlock("correct horse battery staple".toCharArray(), created.envelope)
-        assertContentEquals(created.session.masterKey, unlocked.masterKey)
+        created.session.useKey { createdKey -> unlocked.useKey { unlockedKey -> assertContentEquals(createdKey, unlockedKey) } }
         created.session.destroy()
         unlocked.destroy()
     }
