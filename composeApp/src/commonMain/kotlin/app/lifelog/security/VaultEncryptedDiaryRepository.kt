@@ -249,7 +249,7 @@ class VaultEncryptedDiaryRepository(
     }
 
     private fun unhex(value: String): ByteArray {
-        require(value.length <= MAX_PAYLOAD_BYTES * 2 && value.length % 2 == 0) { "Malformed encrypted payload encoding." }
+        require(value.length <= (MAX_PAYLOAD_BYTES + 64) * 2 && value.length % 2 == 0) { "Malformed encrypted payload encoding." }
         return ByteArray(value.length / 2) { i ->
             val high = value[i * 2].digitToIntOrNull(16)
                 ?: throw IllegalArgumentException("Malformed encrypted payload encoding.")
