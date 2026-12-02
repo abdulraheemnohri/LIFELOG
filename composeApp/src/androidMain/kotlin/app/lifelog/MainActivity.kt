@@ -5,6 +5,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import app.lifelog.sync.AndroidLanDiscovery
 import app.lifelog.sync.NearbySyncPeer
+import app.lifelog.sync.PairingInvite
+import app.lifelog.sync.PairingInviteCodec
 import android.util.Base64
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.security.SecureRandom
@@ -84,7 +86,7 @@ class MainActivity : ComponentActivity() {
         val token = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         random.fill(0)
         val expiresAt = System.currentTimeMillis() + 5 * 60 * 1000L
-        val payload = "LIFELOG-PAIR:1:$expiresAt:$token"
+        val payload = PairingInviteCodec.encode(PairingInvite(expiresAt, token))
         pairingInvitePayload = payload
         val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 480, 480, mapOf(EncodeHintType.MARGIN to 2))
         pairingQrSize = matrix.width
