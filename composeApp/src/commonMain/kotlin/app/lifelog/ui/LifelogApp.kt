@@ -173,6 +173,7 @@ fun LifelogApp(
     var syncEnabled by remember { mutableStateOf(false) }
     var compact by remember { mutableStateOf(false) }
     var analytics by remember { mutableStateOf(false) }
+    var autoLockMinutes by remember { mutableStateOf(5) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repository) {
@@ -186,6 +187,8 @@ fun LifelogApp(
             syncEnabled = saved["sync.enabled"]?.toBooleanStrictOrNull() ?: syncEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             analytics = saved["privacy.analytics"]?.toBooleanStrictOrNull() ?: analytics
+            autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
+            repo.setAutoLockTimeoutMinutes(autoLockMinutes)
             syncOptions = saved.filterKeys { it.startsWith("sync.") }
         } catch (error: Exception) {
             settingsMessage = "Settings could not be loaded: ${error.message ?: "storage error"}"
@@ -199,6 +202,16 @@ fun LifelogApp(
                 settingsMessage = null
             } catch (error: Exception) {
                 settingsMessage = "Sync option was not saved: ${error.message ?: "storage error"}"
+            }
+        }
+    }
+    fun persistTextSetting(key: String, value: String) {
+        scope.launch {
+            try {
+                (repository ?: error("Local database is not ready")).writeSetting(key, value)
+                settingsMessage = null
+            } catch (error: Exception) {
+                settingsMessage = "Setting was not saved: ${error.message ?: "storage error"}"
             }
         }
     }
@@ -264,6 +277,7 @@ fun LifelogApp(
                             biometric, { biometric = it; persistSetting("privacy.biometric", it) }, reminders, { reminders = it; persistSetting("reminders.enabled", it) },
                             wifiOnly, { wifiOnly = it; persistSetting("sync.wifiOnly", it) }, syncEnabled, { syncEnabled = it; persistSetting("sync.enabled", it) },
                             compact, { compact = it; persistSetting("appearance.compact", it) }, analytics, { analytics = it; persistSetting("privacy.analytics", it) },
+                            autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true }
@@ -770,6 +784,7 @@ private fun SettingsScreen(
     syncEnabled: Boolean, setSyncEnabled: (Boolean) -> Unit,
     compact: Boolean, setCompact: (Boolean) -> Unit,
     analytics: Boolean, setAnalytics: (Boolean) -> Unit,
+    autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit
@@ -778,7 +793,7 @@ private fun SettingsScreen(
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
         item { SettingRow("Biometric unlock", "Not active: platform biometric key protection has not been implemented.") }
-        item { SettingRow("Automatic lock", "Five-minute inactivity timeout. Android refreshes on user interaction, checks expiry every 15 seconds, and locks when the app leaves the foreground.") }
+        item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
         item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
