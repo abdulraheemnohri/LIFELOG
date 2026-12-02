@@ -197,3 +197,13 @@
 - The coordinator stores the authenticated peer identity/fingerprint through the encrypted trusted-device registry, exports or receives a LIFEARCH payload through the encrypted chunk protocol, imports only after transfer verification, and updates last-sync metadata only after successful transfer/import.
 - Session API now provides `approveAndTrust`; callers must show the exact peer fingerprint to the user before passing approval. The boolean is an API guard, not a substitute for a real confirmation UI.
 - These services are not yet wired into MainActivity/Sync Center. Users still cannot initiate/approve a live session from the app UI. Device-to-device interoperability and interrupted-transfer recovery remain outstanding.
+
+## Android authenticated Wi-Fi sync integration (experimental)
+
+- Connected Sync Center actions to Android's persistent authenticated TCP session: the listener advertises the same port it accepts on, and a scanned invite connects to the discovered peer endpoint.
+- Device discovery now uses the stable Ed25519 installation identity ID rather than a separate random LAN ID, so trusted-device presence can be matched to the authenticated peer identity.
+- The UI displays the peer's SHA-256 identity fingerprint and offers explicit send, receive or reject actions. The listener can be stopped on app background/visibility stop.
+- Added a bilateral approval exchange inside the encrypted session. Both devices must approve and select complementary directions (one sends, one receives) before archive transfer begins.
+- Added a receiver import receipt. The sender does not mark last-sync successful until the receiver confirms repository import; the UI shows imported counts and conflict count on both sides.
+- Trusted-device persistence now occurs after successful archive transfer/import rather than immediately after local approval.
+- This is experimental Android-to-Android Wi-Fi/hotspot sync only. No physical-device interoperability test has been performed here. The current transfer is diary/workspace record-only: media, attachments, robust interrupted-transfer resume, conflict-resolution UI, background/automatic sync, Bluetooth pairing, USB automation and Windows implementation remain outstanding. Latest integration commits have not yet appeared in GitHub Actions, so do not mark this revision CI-verified until fresh runs pass.
