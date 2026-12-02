@@ -55,13 +55,14 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
 
     /** Re-wraps the same vault master key under a new passphrase; record ciphertext is unchanged. */
     fun changePassphrase(oldPassphrase: CharArray, newPassphrase: CharArray, envelope: ByteArray): ByteArray {
-        val session = unlock(oldPassphrase, envelope)
+        var session: VaultSession? = null
         var newPassphraseBytes: ByteArray? = null
         var wrappingKey: ByteArray? = null
         var masterKeyCopy: ByteArray? = null
         var salt: ByteArray? = null
         var wrapped: ByteArray? = null
         try {
+            session = unlock(oldPassphrase, envelope)
             newPassphraseBytes = newPassphrase.concatToString().encodeToByteArray()
             require(newPassphraseBytes.size >= 12) { "New passphrase must contain at least 12 UTF-8 bytes." }
             salt = crypto.randomBytes(SALT_BYTES)
@@ -70,8 +71,8 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
             wrapped = crypto.encrypt(wrappingKey, masterKeyCopy, WRAP_AAD)
             return encodeEnvelope(salt, wrapped)
         } finally {
-            session.destroy()
-            newPassphrase.fill('\\u0000')
+            session?.destroy()
+            newPassphrase.fill('\u0000')
             newPassphraseBytes?.fill(0)
             wrappingKey?.fill(0)
             masterKeyCopy?.fill(0)
