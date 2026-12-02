@@ -44,8 +44,9 @@ class MainActivity : ComponentActivity() {
         val token = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         random.fill(0)
         val expiresAt = System.currentTimeMillis() + 5 * 60 * 1000L
-        pairingInvitePayload = "LIFELOG-PAIR:1:$expiresAt:$token"
-        val matrix = QRCodeWriter().encode(pairingInvitePayload, BarcodeFormat.QR_CODE, 480, 480, mapOf(EncodeHintType.MARGIN to 2))
+        val payload = "LIFELOG-PAIR:1:$expiresAt:$token"
+        pairingInvitePayload = payload
+        val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 480, 480, mapOf(EncodeHintType.MARGIN to 2))
         pairingQrSize = matrix.width
         pairingQrMatrix = IntArray(matrix.width * matrix.height) { index ->
             if (matrix[index % matrix.width, index / matrix.width]) 1 else 0
