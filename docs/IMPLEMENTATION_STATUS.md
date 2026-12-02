@@ -154,3 +154,14 @@
 - Added an Android persistent invite replay guard. It stores SHA-256 digests of consumed invite tokens (not the raw tokens), prunes expired entries, bounds retained entries, and atomically persists a consumed token before allowing the caller to continue.
 - The replay guard is a local building block only and is not yet invoked by QR/manual invite acceptance or the handshake flow. It does not replace server/receiver-side replay handling, active-session timeouts, or authenticated two-device approval.
 - CI for the shared codec and Android adapter is still running; the replay guard commit has also triggered CI. Do not treat these latest changes as build-verified until those workflow runs finish successfully.
+
+
+## Live Android authenticated TCP pairing exchange
+
+- Added `AndroidAuthenticatedPairingChannel` for same-Wi-Fi / phone-hotspot TCP pairing. The initiator connects to a user-supplied host/port; the responder explicitly starts a bounded listener.
+- The invite replay guard is now consumed only after a TCP connection is established and immediately before the cryptographic exchange, so merely scanning or validating a QR code does not burn the invite.
+- The exchange sends bounded shared-codec hello frames, verifies the invite-token proof and Ed25519 installation identity, derives a fresh X25519/HKDF session key, and completes mutual HMAC key confirmation before returning a verified peer candidate.
+- The candidate exposes the peer device ID and SHA-256 identity fingerprint. Trust persistence is a separate explicit `approveAndTrust(..., userApproved=true)` operation; closing the candidate clears its in-memory session key and transcript copy.
+- The TCP socket is closed after pairing. This milestone does NOT yet provide an encrypted application-data channel, archive transfer, receiver-side import confirmation, a peer-approval screen, Bluetooth pairing, or Windows pairing. The current Sync Center UI is not yet wired to call this channel, so users cannot complete pairing from the UI yet.
+- The responder currently needs the same still-valid invite payload/token supplied to the initiator. The UI must pass it through a secure local pairing flow and must never log or persist the raw token.
+- Android/Windows CI is required to verify compilation after this change; device-to-device tests are still required for socket behavior, timeout handling, Android versions, and real network conditions.
