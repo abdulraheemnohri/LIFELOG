@@ -199,15 +199,21 @@ class VaultEncryptedDiaryRepository(
             record.targetDate == null && record.status == "ENCRYPTED" && record.tags.isEmpty()
 
     /** Length-prefixed hex fields avoid delimiter ambiguity and platform-specific serializers. */
-    private fun pack(fields: List<String>): ByteArray = buildString {
-        fields.forEach { field ->
-            val bytes = field.encodeToByteArray()
-            append(bytes.size).append(':').append(hex(bytes)).append(';')
-            bytes.fill(0)
-        }
-    }.encodeToByteArray()
+    private fun pack(fields: List<String>): ByteArray {
+        val packed = buildString {
+            fields.forEach { field ->
+                val bytes = field.encodeToByteArray()
+                require(bytes.size <= MAX_FIELD_BYTES) { "Record field exceeds the supported size." }
+                append(bytes.size).append(':').append(hex(bytes)).append(';')
+                bytes.fill(0)
+            }
+        }.encodeToByteArray()
+        require(packed.size <= MAX_PAYLOAD_BYTES) { "Record payload exceeds the supported size." }
+        return packed
+    }
 
     private fun unpack(bytes: ByteArray): List<String> {
+        require(bytes.size <= MAX_PAYLOAD_BYTES) { "Encrypted record payload exceeds the supported size." }
         val encoded = bytes.decodeToString()
         val fields = mutableListOf<String>()
         var cursor = 0
@@ -240,7 +246,7 @@ class VaultEncryptedDiaryRepository(
     }
 
     private fun unhex(value: String): ByteArray {
-        require(value.length % 2 == 0) { "Malformed encrypted payload encoding." }
+        require(value.length <= MAX_PAYLOAD_BYTES * 2 && value.length % 2 == 0) { "Malformed encrypted payload encoding." }
         return ByteArray(value.length / 2) { i ->
             val high = value[i * 2].digitToIntOrNull(16)
                 ?: throw IllegalArgumentException("Malformed encrypted payload encoding.")
@@ -253,5 +259,6 @@ class VaultEncryptedDiaryRepository(
     private companion object {
         const val PREFIX = "LIFEENC1:"
         const val MAX_FIELD_BYTES = 1_048_576
+        const val MAX_PAYLOAD_BYTES = 8_388_608
     }
 }
