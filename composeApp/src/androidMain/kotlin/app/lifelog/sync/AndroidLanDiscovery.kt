@@ -64,7 +64,7 @@ class AndroidLanDiscovery(context: Context) {
                     })
                 }
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-                    peers.remove(serviceInfo.serviceName)
+                    peers.remove(serviceInfo.serviceName.removePrefix("LIFELOG-"))
                 }
             }
             manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
