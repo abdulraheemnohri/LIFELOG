@@ -3,6 +3,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("app.cash.sqldelight")
 }
 
 kotlin {
@@ -16,10 +17,30 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.components.resources)
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
+            implementation("app.cash.sqldelight:runtime:2.0.2")
         }
-        commonTest.dependencies { implementation(kotlin("test")) }
-        androidMain.dependencies { implementation("androidx.activity:activity-compose:1.10.1") }
-        desktopMain.dependencies { implementation(compose.desktop.currentOs) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation("app.cash.sqldelight:sqlite-driver:2.0.2")
+        }
+        androidMain.dependencies {
+            implementation("androidx.activity:activity-compose:1.10.1")
+            implementation("app.cash.sqldelight:android-driver:2.0.2")
+        }
+        desktopMain.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation("app.cash.sqldelight:sqlite-driver:2.0.2")
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("DiaryDatabase") {
+            packageName.set("app.lifelog.db")
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            verifyMigrations.set(true)
+        }
     }
 }
 
