@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
         pendingSyncSession?.close()
         pendingSyncSession = null
         pendingPeerFingerprint = null
+        if (lanRegistration == null) startLanVisibility()
         secureSyncStatus = "Waiting for a device to connect on this Wi-Fi network…"
         lifecycleScope.launch {
             runCatching { pairingChannel.acceptSession(38472, invite) }
@@ -183,6 +184,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopLanVisibility() {
+        pairingChannel.stopListening()
         runCatching { lanRegistration?.close() }
         lanRegistration = null
         lanStatus = "Not visible on local Wi-Fi"
