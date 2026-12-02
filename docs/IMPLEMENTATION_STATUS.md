@@ -2,9 +2,9 @@
 
 ## Implemented foundations
 
-- Kotlin Multiplatform Android + JVM desktop project and shared Compose UI.
+- Kotlin Multiplatform Android + JVM desktop project and shared Compose UI. Android now uses a native Room database/repository; Windows uses its own SQLite JDBC/SQLDelight repository and retains `%USERPROFILE%/.lifelog/lifelog.db`.
 - Adaptive navigation and diary editor with create/edit/delete/search, mood, tags and favorites.
-- SQLDelight schema and SQLite drivers for Android and desktop.
+- Windows SQLDelight schema and SQLite JDBC driver. Android's active storage path is Room (`lifelog-room.db`); the old Android SQLDelight driver is no longer used.
 - Repository contract and SQLDelight adapter with CRUD and escaped tag serialization.
 - Compose app bootstraps the local repository, loads existing diary records, and writes create/edit/delete/favorite changes through the repository.
 - Android passes its Activity context to the database driver; desktop uses `.lifelog/lifelog.db` in the user's home directory.
@@ -15,7 +15,7 @@
 - Shared typed feature-record model and SQLDelight CRUD storage for workspace records (timeline, goals, habits, capsules, dreams, travel and memory notes), including status, target date and tags; an additive database migration and repository tests were added.
 - CI produces a downloadable Android debug APK (artifact retention: 14 days).
 
-## Implemented security components
+## Platform database separation\n\n- The shared UI depends on `ManagedDiaryRepository` and a platform factory, not on a shared SQL driver. Android opens `lifelog-room.db` with Room 2.8.5, Room DAOs and schema export. Windows opens its independent `.lifelog/lifelog.db` through SQLite JDBC. The old Android `lifelog.db` file is left untouched.\n- Android Room schema is currently version 1. Existing Android SQLDelight data has not yet been imported into Room; it remains in the legacy `lifelog.db` file and needs a tested one-time transactional importer before users can safely remove that file. Windows continues using its existing database.\n- Android and Windows builds are separate CI targets and use only their own runtime database implementation. Shared domain models, repository contract and UI remain common.\n\n## Implemented security components
 
 - An in-memory `VaultController` now owns the unlocked session, encapsulates the master key behind record encrypt/decrypt operations, supports explicit lock/unlock, and enforces an inactivity deadline on vault access. Tests cover explicit lock, wrong passphrase, timeout expiry, activity refresh and locked-operation rejection. This is a lifecycle primitive only: the UI does not yet call it, and no timer/background lifecycle observer is wired.\n- `SettingsVaultMetadataStore` persists and reloads the versioned passphrase-wrapped vault envelope in the local settings table, with bounded hex encoding and malformed-data rejection. It stores only the wrapped envelope, not the master key or diary plaintext.
 
