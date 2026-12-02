@@ -33,6 +33,12 @@ fun SyncCenterDialog(
     onDiscoverPeers: () -> Unit,
     onStartLanVisibility: () -> Unit,
     onStopLanVisibility: () -> Unit,
+    pendingPeerFingerprint: String? = null,
+    secureSyncStatus: String = "",
+    onStartSecureListener: () -> Unit = {},
+    onConnectSecurePeer: (NearbySyncPeer) -> Unit = {},
+    onApproveSecureSync: (Boolean) -> Unit = {},
+    onRejectSecurePeer: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var manualCode by remember { mutableStateOf("") }
@@ -63,6 +69,30 @@ fun SyncCenterDialog(
                     OutlinedButton(onClick = onDiscoverPeers, modifier = Modifier.weight(1f)) { Text("Find devices") }
                 }
                 OutlinedButton(onClick = onStopLanVisibility, modifier = Modifier.fillMaxWidth()) { Text("Stop visibility") }
+                OutlinedButton(
+                    onClick = onStartSecureListener,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = invitePayload != null && PairingInviteCodec.parse(invitePayload, Clock.System.now().toEpochMilliseconds()) != null
+                ) { Text("Wait for secure pairing request") }
+                if (secureSyncStatus.isNotBlank()) {
+                    Text(secureSyncStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                if (pendingPeerFingerprint != null) {
+                    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Verify this device", style = MaterialTheme.typography.titleMedium)
+                            Text("Compare this SHA-256 identity fingerprint with the other device before approving.")
+                            Text(pendingPeerFingerprint, style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = { onApproveSecureSync(true) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Approve and send my diary")
+                            }
+                            OutlinedButton(onClick = { onApproveSecureSync(false) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Approve and receive diary")
+                            }
+                            TextButton(onClick = onRejectSecurePeer, modifier = Modifier.fillMaxWidth()) { Text("Reject connection") }
+                        }
+                    }
+                }
                 if (nearbyPeers.isNotEmpty()) {
                     Text("Devices found on this Wi-Fi", style = MaterialTheme.typography.titleSmall)
                     nearbyPeers.forEach { peer ->
@@ -71,6 +101,11 @@ fun SyncCenterDialog(
                                 Text(peer.serviceName, style = MaterialTheme.typography.titleSmall)
                                 Text(peer.hostAddress + ":" + peer.port, style = MaterialTheme.typography.bodySmall)
                                 Text("Discovered only — pairing approval is still required.", style = MaterialTheme.typography.bodySmall)
+                                if (scanned != null) {
+                                    OutlinedButton(onClick = { onConnectSecurePeer(peer) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Connect using scanned QR invite")
+                                    }
+                                }
                             }
                         }
                     }
