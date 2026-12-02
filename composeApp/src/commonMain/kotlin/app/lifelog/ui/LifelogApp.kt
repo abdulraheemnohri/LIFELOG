@@ -31,7 +31,12 @@ fun LifelogApp(
     pairingQrMatrix: IntArray? = null,
     pairingQrSize: Int = 0,
     onCreatePairingInvite: () -> Unit = {},
-    onScanPairingQr: () -> Unit = {}
+    onScanPairingQr: () -> Unit = {},
+    nearbyPeers: List<app.lifelog.sync.NearbySyncPeer> = emptyList(),
+    lanStatus: String = "",
+    onDiscoverPeers: () -> Unit = {},
+    onStartLanVisibility: () -> Unit = {},
+    onStopLanVisibility: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -317,6 +322,11 @@ fun LifelogApp(
         qrSize = pairingQrSize,
         onCreateInvite = onCreatePairingInvite,
         onScanQr = onScanPairingQr,
+        nearbyPeers = nearbyPeers,
+        lanStatus = lanStatus,
+        onDiscoverPeers = onDiscoverPeers,
+        onStartLanVisibility = onStartLanVisibility,
+        onStopLanVisibility = onStopLanVisibility,
         onDismiss = { syncCenterOpen = false }
     )
     if (editorOpen) EntryEditorDialog(
