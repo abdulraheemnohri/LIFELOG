@@ -1,0 +1,316 @@
+package app.lifelog.sync
+
+import app.lifelog.data.DiaryRepository
+import app.lifelog.domain.DiaryEntry
+import app.lifelog.domain.FeatureRecord
+import app.lifelog.domain.LifelogFeature
+import app.lifelog.domain.Mood
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import org.bouncycastle.crypto.generators.Argon2BytesGenerator
+import org.bouncycastle.crypto.params.Argon2Parameters
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+data class SyncArchiveSnapshot(
+    val exportedAt: Instant,
+    val entries: List<DiaryEntry>,
+    val featureRecords: List<FeatureRecord>
+)
+
+data class SyncImportResult(
+    val importedEntries: Int,
+    val importedFeatureRecords: Int,
+    val unchangedRecords: Int,
+    val conflictingRecordIds: List<String>
+)
+
+/**
+ * Android-first sync archive service. The archive is independent of Room and SQLDelight.
+ * The pairing secret is used only to derive a one-time archive key; the vault master key
+ * is never exported. Windows must implement this exact binary format before cross-platform sync.
+ */
+class AndroidSyncArchiveService {
+    suspend fun exportEncryptedArchive(
+        repository: DiaryRepository,
+        pairingSecret: CharArray
+    ): ByteArray {
+        val snapshot = SyncArchiveSnapshot(
+            exportedAt = Clock.System.now(),
+            entries = repository.listEntries(),
+            featureRecords = repository.listFeatureRecords()
+        )
+        val plain = SyncArchiveCodec.encode(snapshot)
+        return try {
+            SyncArchiveCrypto.encrypt(plain, pairingSecret)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    /**
+     * Imports only new records. Identical IDs/content are ignored. Same-ID/different-content
+     * records are reported as conflicts and are never silently overwritten.
+     */
+    suspend fun importEncryptedArchive(
+        repository: DiaryRepository,
+        encryptedArchive: ByteArray,
+        pairingSecret: CharArray
+    ): SyncImportResult {
+        val plain = SyncArchiveCrypto.decrypt(encryptedArchive, pairingSecret)
+        val snapshot = try {
+            SyncArchiveCodec.decode(plain)
+        } finally {
+            plain.fill(0)
+        }
+
+        val existingEntries = repository.listEntries().associateBy { it.id }
+        val existingFeatures = repository.listFeatureRecords().associateBy { it.id }
+        val newEntries = mutableListOf<DiaryEntry>()
+        val newFeatures = mutableListOf<FeatureRecord>()
+        val conflicts = linkedSetOf<String>()
+        var unchanged = 0
+
+        snapshot.entries.forEach { incoming ->
+            val current = existingEntries[incoming.id]
+            when {
+                current == null -> newEntries += incoming
+                current == incoming -> unchanged++
+                else -> conflicts += incoming.id
+            }
+        }
+        snapshot.featureRecords.forEach { incoming ->
+            val current = existingFeatures[incoming.id]
+            when {
+                current == null -> newFeatures += incoming
+                current == incoming -> unchanged++
+                else -> conflicts += incoming.id
+            }
+        }
+
+        val savedEntryIds = mutableListOf<String>()
+        val savedFeatureIds = mutableListOf<String>()
+        try {
+            newEntries.forEach { repository.saveEntry(it); savedEntryIds += it.id }
+            newFeatures.forEach { repository.saveFeatureRecord(it); savedFeatureIds += it.id }
+        } catch (failure: Throwable) {
+            // Best-effort rollback. Existing records are never updated by this import path.
+            savedFeatureIds.asReversed().forEach { runCatching { repository.deleteFeatureRecord(it) } }
+            savedEntryIds.asReversed().forEach { runCatching { repository.deleteEntry(it) } }
+            throw IllegalStateException("Sync import failed; newly added records were rolled back where possible.", failure)
+        }
+
+        return SyncImportResult(
+            importedEntries = savedEntryIds.size,
+            importedFeatureRecords = savedFeatureIds.size,
+            unchangedRecords = unchanged,
+            conflictingRecordIds = conflicts.toList()
+        )
+    }
+}
+
+private object SyncArchiveCrypto {
+    private val random = SecureRandom()
+    private val magic = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x53, 0x59, 0x4e, 0x43) // LIFESYNC
+    private const val VERSION = 1
+    private const val SALT_SIZE = 16
+    private const val NONCE_SIZE = 12
+    private const val KEY_SIZE = 32
+    private const val TAG_BITS = 128
+    private const val MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
+    private val aadDomain = "LIFELOG|SYNC-ARCHIVE|v1".encodeToByteArray()
+
+    fun encrypt(plain: ByteArray, pairingSecret: CharArray): ByteArray {
+        require(plain.isNotEmpty() && plain.size <= MAX_ARCHIVE_BYTES) { "Sync archive size is invalid." }
+        val secret = pairingSecret.concatToString().encodeToByteArray()
+        pairingSecret.fill('\u0000')
+        require(secret.size >= 12) { "Pairing passphrase must contain at least 12 UTF-8 bytes." }
+        val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
+        val nonce = ByteArray(NONCE_SIZE).also(random::nextBytes)
+        val key = deriveKey(secret, salt)
+        secret.fill(0)
+        return try {
+            val aad = aadDomain + magic + byteArrayOf(VERSION.toByte()) + salt
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(aad)
+            val sealed = cipher.doFinal(plain)
+            magic + byteArrayOf(VERSION.toByte()) + salt + nonce + sealed
+        } finally {
+            key.fill(0)
+            salt.fill(0)
+            nonce.fill(0)
+        }
+    }
+
+    fun decrypt(archive: ByteArray, pairingSecret: CharArray): ByteArray {
+        require(archive.size in (magic.size + 1 + SALT_SIZE + NONCE_SIZE + 16)..MAX_ARCHIVE_BYTES) {
+            "Encrypted sync archive size is invalid."
+        }
+        require(archive.copyOfRange(0, magic.size).contentEquals(magic)) { "Not a LIFELOG sync archive." }
+        require(archive[magic.size].toInt() == VERSION) { "Unsupported LIFELOG sync archive version." }
+        val saltStart = magic.size + 1
+        val nonceStart = saltStart + SALT_SIZE
+        val sealedStart = nonceStart + NONCE_SIZE
+        val salt = archive.copyOfRange(saltStart, nonceStart)
+        val nonce = archive.copyOfRange(nonceStart, sealedStart)
+        val sealed = archive.copyOfRange(sealedStart, archive.size)
+        val secret = pairingSecret.concatToString().encodeToByteArray()
+        pairingSecret.fill('\u0000')
+        require(secret.size >= 12) { "Pairing passphrase must contain at least 12 UTF-8 bytes." }
+        val key = deriveKey(secret, salt)
+        secret.fill(0)
+        return try {
+            val aad = aadDomain + magic + byteArrayOf(VERSION.toByte()) + salt
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(aad)
+            cipher.doFinal(sealed)
+        } finally {
+            key.fill(0)
+            salt.fill(0)
+            nonce.fill(0)
+            sealed.fill(0)
+        }
+    }
+
+    private fun deriveKey(secret: ByteArray, salt: ByteArray): ByteArray {
+        val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
+            .withVersion(Argon2Parameters.ARGON2_VERSION_13)
+            .withIterations(3)
+            .withMemoryAsKB(65_536)
+            .withParallelism(1)
+            .withSalt(salt)
+            .build()
+        return ByteArray(KEY_SIZE).also { output ->
+            Argon2BytesGenerator().apply { init(params) }.generateBytes(secret, output)
+        }
+    }
+}
+
+private object SyncArchiveCodec {
+    private val magic = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x41, 0x52, 0x43, 0x48) // LIFEARCH
+    private const val VERSION = 1
+    private const val MAX_RECORDS = 100_000
+    private const val MAX_STRING_BYTES = 8 * 1024 * 1024
+    private const val MAX_TAGS = 30
+
+    fun encode(snapshot: SyncArchiveSnapshot): ByteArray {
+        require(snapshot.entries.size + snapshot.featureRecords.size <= MAX_RECORDS) { "Too many records in sync archive." }
+        val buffer = ByteArrayOutputStream()
+        DataOutputStream(buffer).use { out ->
+            out.write(magic)
+            out.writeInt(VERSION)
+            writeString(out, snapshot.exportedAt.toString())
+            out.writeInt(snapshot.entries.size)
+            snapshot.entries.forEach { entry ->
+                writeString(out, entry.id)
+                writeString(out, entry.title)
+                writeString(out, entry.body)
+                writeString(out, entry.createdAt.toString())
+                writeNullableString(out, entry.mood?.name)
+                out.writeBoolean(entry.isFavorite)
+                writeTags(out, entry.tags)
+            }
+            out.writeInt(snapshot.featureRecords.size)
+            snapshot.featureRecords.forEach { record ->
+                writeString(out, record.id)
+                writeString(out, record.feature.name)
+                writeString(out, record.title)
+                writeString(out, record.body)
+                writeString(out, record.createdAt.toString())
+                writeNullableString(out, record.targetDate)
+                writeString(out, record.status)
+                writeTags(out, record.tags)
+            }
+        }
+        return buffer.toByteArray().also {
+            require(it.size <= MAX_ARCHIVE_BYTES) { "Uncompressed sync archive is too large." }
+        }
+    }
+
+    fun decode(bytes: ByteArray): SyncArchiveSnapshot {
+        require(bytes.size in 1..MAX_ARCHIVE_BYTES) { "Sync archive payload size is invalid." }
+        DataInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val header = ByteArray(magic.size)
+            input.readFully(header)
+            require(header.contentEquals(magic)) { "Invalid LIFELOG archive header." }
+            require(input.readInt() == VERSION) { "Unsupported LIFELOG archive version." }
+            val exportedAt = Instant.parse(readString(input))
+            val entryCount = input.readInt()
+            require(entryCount in 0..MAX_RECORDS) { "Invalid diary record count." }
+            val entries = List(entryCount) {
+                DiaryEntry(
+                    id = readString(input),
+                    title = readString(input),
+                    body = readString(input),
+                    createdAt = Instant.parse(readString(input)),
+                    mood = readNullableString(input)?.let(Mood::valueOf),
+                    isFavorite = input.readBoolean(),
+                    tags = readTags(input)
+                )
+            }
+            val featureCount = input.readInt()
+            require(featureCount >= 0 && entryCount + featureCount <= MAX_RECORDS) { "Invalid workspace record count." }
+            val features = List(featureCount) {
+                FeatureRecord(
+                    id = readString(input),
+                    feature = LifelogFeature.valueOf(readString(input)),
+                    title = readString(input),
+                    body = readString(input),
+                    createdAt = Instant.parse(readString(input)),
+                    targetDate = readNullableString(input),
+                    status = readString(input),
+                    tags = readTags(input)
+                )
+            }
+            require(input.available() == 0) { "Unexpected trailing data in LIFELOG archive." }
+            return SyncArchiveSnapshot(exportedAt, entries, features)
+        }
+    }
+
+    private fun writeTags(out: DataOutputStream, tags: List<String>) {
+        require(tags.size <= MAX_TAGS) { "Too many tags in sync record." }
+        out.writeInt(tags.size)
+        tags.forEach { writeString(out, it) }
+    }
+
+    private fun readTags(input: DataInputStream): List<String> {
+        val count = input.readInt()
+        require(count in 0..MAX_TAGS) { "Invalid sync tag count." }
+        return List(count) { readString(input) }
+    }
+
+    private fun writeNullableString(out: DataOutputStream, value: String?) {
+        out.writeBoolean(value != null)
+        if (value != null) writeString(out, value)
+    }
+
+    private fun readNullableString(input: DataInputStream): String? =
+        if (input.readBoolean()) readString(input) else null
+
+    private fun writeString(out: DataOutputStream, value: String) {
+        val bytes = value.encodeToByteArray()
+        require(bytes.size <= MAX_STRING_BYTES) { "A sync field is too large." }
+        out.writeInt(bytes.size)
+        out.write(bytes)
+    }
+
+    private fun readString(input: DataInputStream): String {
+        val size = input.readInt()
+        require(size in 0..MAX_STRING_BYTES) { "Invalid sync field length." }
+        val bytes = ByteArray(size)
+        input.readFully(bytes)
+        return try {
+            bytes.decodeToString(throwOnInvalidSequence = true)
+        } finally {
+            bytes.fill(0)
+        }
+    }
+}
