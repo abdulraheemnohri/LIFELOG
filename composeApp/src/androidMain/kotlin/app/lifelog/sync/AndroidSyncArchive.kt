@@ -41,10 +41,11 @@ class AndroidSyncArchiveService {
         repository: DiaryRepository,
         pairingSecret: CharArray
     ): ByteArray {
+        val settings = repository.readSettings()
         val snapshot = SyncArchiveSnapshot(
             exportedAt = Clock.System.now(),
-            entries = repository.listEntries(),
-            featureRecords = repository.listFeatureRecords()
+            entries = if (settings.syncEnabled("sync.content.diary", true)) repository.listEntries() else emptyList(),
+            featureRecords = repository.listFeatureRecords().filter { it.isSelectedForSync(settings) }
         )
         val plain = SyncArchiveCodec.encode(snapshot)
         return try {
@@ -70,6 +71,7 @@ class AndroidSyncArchiveService {
             plain.fill(0)
         }
 
+        val selectedSnapshot = snapshot.filterBySyncSelection(repository.readSettings())
         val existingEntries = repository.listEntries().associateBy { it.id }
         val existingFeatures = repository.listFeatureRecords().associateBy { it.id }
         val newEntries = mutableListOf<DiaryEntry>()
@@ -77,7 +79,7 @@ class AndroidSyncArchiveService {
         val conflicts = linkedSetOf<String>()
         var unchanged = 0
 
-        snapshot.entries.forEach { incoming ->
+        selectedSnapshot.entries.forEach { incoming ->
             val current = existingEntries[incoming.id]
             when {
                 current == null -> newEntries += incoming
@@ -85,7 +87,7 @@ class AndroidSyncArchiveService {
                 else -> conflicts += incoming.id
             }
         }
-        snapshot.featureRecords.forEach { incoming ->
+        selectedSnapshot.featureRecords.forEach { incoming ->
             val current = existingFeatures[incoming.id]
             when {
                 current == null -> newFeatures += incoming
@@ -333,3 +335,29 @@ private object SyncArchiveCodec {
         }
     }
 }
+
+
+private fun Map<String, String>.syncEnabled(key: String, default: Boolean): Boolean =
+    this[key]?.toBooleanStrictOrNull() ?: default
+
+private fun FeatureRecord.isSelectedForSync(settings: Map<String, String>): Boolean =
+    when (feature) {
+        LifelogFeature.MOOD -> settings.syncEnabled("sync.content.mood", true)
+        LifelogFeature.GOALS -> settings.syncEnabled("sync.content.goals", true)
+        LifelogFeature.TIMELINE -> settings.syncEnabled("sync.content.timeline", true)
+        LifelogFeature.CAPSULES -> settings.syncEnabled("sync.content.capsules", true)
+        LifelogFeature.TRAVEL -> settings.syncEnabled("sync.content.travel", true)
+        LifelogFeature.DREAMS -> settings.syncEnabled("sync.content.dreams", true)
+        LifelogFeature.MEMORIES ->
+            settings.syncEnabled("sync.content.photos", false) ||
+                settings.syncEnabled("sync.content.videos", false) ||
+                settings.syncEnabled("sync.content.voice", false)
+        LifelogFeature.LEGACY -> false
+        LifelogFeature.JOURNAL, LifelogFeature.INSIGHTS -> false
+    }
+
+private fun SyncArchiveSnapshot.filterBySyncSelection(settings: Map<String, String>): SyncArchiveSnapshot =
+    copy(
+        entries = if (settings.syncEnabled("sync.content.diary", true)) entries else emptyList(),
+        featureRecords = featureRecords.filter { it.isSelectedForSync(settings) }
+    )
