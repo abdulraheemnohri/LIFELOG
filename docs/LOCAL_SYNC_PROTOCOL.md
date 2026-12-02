@@ -10,7 +10,7 @@ Synchronization is local-first. No LIFELOG cloud account, hosted relay, paid ser
 
 `AndroidLocalSyncTransport` provides bounded, framed byte transfer over:
 
-1. **Wi-Fi / phone hotspot:** one device listens on TCP port 38471; the other connects to its hotspot/LAN IP. The receiving device must allow the sender to join the same network. Hotspot activation and Wi-Fi credentials remain under Android system control.
+1. **Same Wi-Fi / phone hotspot:** Android Network Service Discovery (mDNS/DNS-SD) can advertise a LIFELOG endpoint and scan for LIFELOG peers on the current local network. Both phones should join the same Wi-Fi router, or one phone can enable its hotspot and the other join it. The existing TCP transport can send/receive framed ciphertext on port 38471. Discovery is not pairing: authenticated approval and an active sync receiver are still required before any record transfer. Hotspot activation and Wi-Fi credentials remain under Android system control.
 2. **Bluetooth Classic:** RFCOMM client/server sockets use the LIFELOG service UUID. Both devices must be Bluetooth paired and Android Nearby devices permission must be granted. This transport is suited to small changes, not large media libraries.
 3. **USB cable:** Android reads/writes a LIFELOG archive through the Storage Access Framework. Connect the phone to the computer and select Android File Transfer / File Transfer (MTP), then move the archive. This is an explicit file hand-off; it is not a claim that an Android app can silently mount every computer's USB/MTP filesystem.
 
@@ -34,14 +34,16 @@ The intended default is conservative: merge independent records by stable UUID; 
 
 ## Current status
 
-- Implemented: Android TCP transport for same Wi-Fi network / phone hotspot.
+- Implemented: Android TCP transport primitives for same Wi-Fi network / phone hotspot.
+- Implemented: Android NSD/mDNS local-network service advertisement and peer discovery foundations, surfaced in Sync Center with make-visible, find-devices and stop-visibility controls. A discovered endpoint is not yet a trusted or paired device.
 - Implemented: Android Bluetooth Classic RFCOMM framed transport primitives.
 - Implemented: Android encrypted-archive file read/write helpers for USB/MTP hand-off.
 - Implemented: Android binary archive codec for diary and workspace records, plus pairing-passphrase encryption/decryption.
 - Implemented: additive import planner that skips identical records, reports same-ID conflicts and never silently overwrites existing content; failed imports attempt rollback of inserted rows.
 - Implemented: Android manifest declarations for Internet and Bluetooth Classic connection permissions.
 - Implemented: Android Sync Center entry in Settings, QR invite generation/display, QR scanning through Google Play services Code Scanner, and manual high-entropy pairing-code entry. Invite tokens contain 128 bits of randomness and expire after five minutes.
-- Not yet implemented: authenticated two-device handshake, peer identity/approval exchange, persistent paired-device records/revocation, durable change journal, deletion tombstones, user-facing conflict resolution, sync scheduler, media transfer, and Windows sync client.
+- Not yet implemented: authenticated two-device handshake, peer identity/approval exchange, persistent paired-device records/revocation, durable change journal, deletion tombstones, user-facing conflict resolution, automatic-sync scheduler/worker, selected-category filtering in the archive exporter, media transfer, and Windows sync client.
+- Implemented: persistent Sync Options UI for same-network-only preference, Wi-Fi/hotspot/Bluetooth/USB/optional-relay preferences, automatic-sync interval/conditions, selected content categories, conflict policy, import confirmation and media-on-Wi-Fi preference. These are configuration values only; scheduler and category-aware transfer are not wired yet.
 - Not yet implemented: user-facing encrypted export/import screens, end-to-end device-to-device integration tests, and Windows-compatible test vectors. Google Play services Code Scanner owns its camera flow; it does not require the app to request camera permission.
 
 The pairing UI currently creates/scans/verifies invite formats only. It does not create a paired-device record, establish a network session, or transfer diary data. Do not treat the QR/code screen or the three transport primitives as production-ready synchronization.
@@ -52,3 +54,8 @@ The pairing UI currently creates/scans/verifies invite formats only. It does not
 The binary snapshot starts with ASCII `LIFEARCH`, a 32-bit big-endian version (1), export timestamp, diary-entry count and entries, then workspace-record count and records. Strings are UTF-8 with a 32-bit byte length; nullable strings use a boolean presence marker; tags use a bounded 32-bit count. Record and field sizes are validated before allocation.
 
 The encrypted wrapper starts with ASCII `LIFESYNC`, one version byte, 16-byte Argon2id salt, 12-byte AES-GCM nonce, then authenticated ciphertext and tag. AAD is the fixed domain string plus header/version/salt. The separate pairing passphrase is not the LIFELOG vault passphrase by requirement; the vault master key is never exported. Windows must implement byte-for-byte compatibility with this format before cross-platform sync.
+
+
+## Sync preferences
+
+The Android Settings screen exposes a persistent Sync Options panel. It stores network preferences, transport preferences, background-sync conditions and interval, per-category include/exclude switches, conflict handling, import confirmation and media network restrictions in the local settings store. Until the sync engine is wired to these values, they are user preferences and do not trigger network activity or background transfer. The same-Wi-Fi discovery UI uses Android NSD/mDNS to find LIFELOG service advertisements on the current LAN; it does not automatically trust a discovered peer.
