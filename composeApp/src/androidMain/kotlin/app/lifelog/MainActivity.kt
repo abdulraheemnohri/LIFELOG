@@ -78,12 +78,12 @@ class MainActivity : ComponentActivity() {
         }
         ocrCameraCapture = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
             val file = pendingOcrCameraFile
-            pendingOcrCameraFile = null
             if (saved && file != null && file.isFile) {
                 val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
                 processOcrImage(uri, pendingOcrScript, deleteAfterProcessing = true)
             } else {
                 file?.delete()
+                pendingOcrCameraFile = null
             }
         }
         setContent {
