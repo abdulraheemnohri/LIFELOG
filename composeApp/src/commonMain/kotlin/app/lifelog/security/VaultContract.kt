@@ -1,10 +1,15 @@
 package app.lifelog.security
 
 /**
- * Platform implementations are intentionally not stubbed with fake cryptography.
- * Wire maintained AES-GCM and Argon2id libraries before enabling vault creation.
+ * Platform-backed cryptographic primitives. Implementations must use a CSPRNG,
+ * Argon2id and AES-256-GCM. Callers are responsible for clearing secret arrays.
  */
 interface VaultCrypto {
-    fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray
-    fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray
+    fun randomBytes(size: Int): ByteArray
+    fun deriveWrappingKey(passphrase: ByteArray, salt: ByteArray): ByteArray
+    fun encrypt(key: ByteArray, plaintext: ByteArray, associatedData: ByteArray): ByteArray
+    fun decrypt(key: ByteArray, nonceAndCiphertext: ByteArray, associatedData: ByteArray): ByteArray
 }
+
+/** Platform implementations are supplied by Android and desktop source sets. */
+expect fun createVaultCrypto(): VaultCrypto
