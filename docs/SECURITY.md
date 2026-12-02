@@ -64,7 +64,7 @@ The application now wraps both platform repositories with a common encrypted-rep
 - Settings and the database schema metadata remain plaintext. Record IDs and timestamps remain visible.
 - Decrypted records are present in application memory while the vault is open. Android now refreshes the inactivity deadline on Activity user interaction, checks expiry every 15 seconds, and locks/clears visible UI state on Activity `onStop`. This does not guarantee secure memory erasure; values may remain in runtime-managed memory until reclaimed.
 - The legacy migration is idempotent per row but is not one cross-platform database transaction. Keep a verified backup before first enabling the vault on important existing data.
-- No biometric unlock, encrypted media attachments, encrypted export/restore, or E2EE sync is implied by this local record encryption milestone.
+- No biometric unlock, encrypted media attachments, or verified encrypted backup/restore is implied by this local record encryption milestone. Experimental Android Wi-Fi sync uses authenticated X25519-derived AES-GCM sessions, but has not passed physical-device or independent security review.
 - The security implementation requires Android and Windows build/test verification and an independent review before production use.
 
 
