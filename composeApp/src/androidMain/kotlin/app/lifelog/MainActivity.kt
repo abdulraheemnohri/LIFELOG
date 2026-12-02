@@ -4,6 +4,9 @@ import android.os.Bundle
 import android.util.Base64
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.security.SecureRandom
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -16,6 +19,8 @@ class MainActivity : ComponentActivity() {
     private var backgroundLockSignal by mutableIntStateOf(0)
     private var pairingInvitePayload by mutableStateOf<String?>(null)
     private var scannedPairingPayload by mutableStateOf<String?>(null)
+    private var pairingQrMatrix by mutableStateOf<IntArray?>(null)
+    private var pairingQrSize by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,6 +31,8 @@ class MainActivity : ComponentActivity() {
                 backgroundLockSignal = backgroundLockSignal,
                 pairingInvitePayload = pairingInvitePayload,
                 scannedPairingPayload = scannedPairingPayload,
+                pairingQrMatrix = pairingQrMatrix,
+                pairingQrSize = pairingQrSize,
                 onCreatePairingInvite = { createPairingInvite() },
                 onScanPairingQr = { scanPairingQr() }
             )
@@ -38,6 +45,11 @@ class MainActivity : ComponentActivity() {
         random.fill(0)
         val expiresAt = System.currentTimeMillis() + 5 * 60 * 1000L
         pairingInvitePayload = "LIFELOG-PAIR:1:$expiresAt:$token"
+        val matrix = QRCodeWriter().encode(pairingInvitePayload, BarcodeFormat.QR_CODE, 480, 480, mapOf(EncodeHintType.MARGIN to 2))
+        pairingQrSize = matrix.width
+        pairingQrMatrix = IntArray(matrix.width * matrix.height) { index ->
+            if (matrix[index % matrix.width, index / matrix.width]) 1 else 0
+        }
     }
 
     /** Google Play services barcode scanner; the scanner UI owns camera access. */
