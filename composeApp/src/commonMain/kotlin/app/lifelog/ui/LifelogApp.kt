@@ -365,7 +365,8 @@ private fun FeatureScreen(
                 }
             }
             LifelogFeature.TIMELINE -> {
-                val timeline = FeatureWorkspaceAnalytics.timeline(entries, records)
+                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+                val timeline = FeatureWorkspaceAnalytics.timeline(entries, records, today)
                 item { StatCard("Timeline events", timeline.size.toString(), "Journal and workspace records combined") }
                 timeline.take(30).forEach { event ->
                     item {
@@ -431,7 +432,7 @@ private fun FeatureScreen(
                         if (feature == LifelogFeature.GOALS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")) {
                             TextButton(onClick = { onUpdate(record.copy(status = "DONE")) }) { Text("Mark complete") }
                         }
-                        TextButton(onClick = { onEdit(record) }) { Text("Edit") }
+                        if (!capsuleSealed) TextButton(onClick = { onEdit(record) }) { Text("Edit") }
                         TextButton(onClick = { onDelete(record.id) }) { Text("Delete") }
                     }
                 }
