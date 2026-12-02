@@ -66,7 +66,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
-        ocrScript = getSharedPreferences("lifelog_ocr", MODE_PRIVATE).getString("script", AndroidOcrProcessor.LATIN)\n            ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
+        ocrScript = getSharedPreferences("lifelog_ocr", MODE_PRIVATE).getString("script", AndroidOcrProcessor.LATIN)
+            ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
         ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) processOcrImage(uri, ocrScript)
         }
@@ -100,7 +101,12 @@ class MainActivity : ComponentActivity() {
                 ocrBusy = ocrBusy,
                 ocrAvailable = true,
                 ocrScript = ocrScript,
-                onOcrScriptChange = { script ->\n                    if (script in AndroidOcrProcessor.supportedScripts) {\n                        ocrScript = script\n                        getSharedPreferences("lifelog_ocr", MODE_PRIVATE).edit().putString("script", script).apply()\n                    }\n                },
+                onOcrScriptChange = { script ->
+                    if (script in AndroidOcrProcessor.supportedScripts) {
+                        ocrScript = script
+                        getSharedPreferences("lifelog_ocr", MODE_PRIVATE).edit().putString("script", script).apply()
+                    }
+                },
                 onStartOcr = { script -> ocrImagePicker.launch("image/*") },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
