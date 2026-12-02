@@ -1,5 +1,8 @@
 package app.lifelog.ocr
 
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.rendering.ImageType
+import org.apache.pdfbox.rendering.PDFRenderer
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
@@ -8,6 +11,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.Base64
+import javax.imageio.ImageIO
 
 /**
  * Optional desktop OCR adapter. It only permits Ollama on the same computer;
@@ -16,33 +20,84 @@ import java.util.Base64
 internal object DesktopOcrProcessor {
     const val DEFAULT_MODEL = "longwayxu/xiaomi-ocr-0:bf16"
     private const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
+    private const val MAX_PDF_BYTES = 25 * 1024 * 1024
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+    private const val MAX_DOCUMENT_TEXT_BYTES = 8 * 1024 * 1024
+    private const val MAX_PDF_PAGES = 20
+    private const val MAX_PAGE_DIMENSION_POINTS = 2_000f
+    private const val PDF_RENDER_DPI = 120f
     private const val DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
+    private const val PROMPT = "Read this image as a document. Extract all visible text faithfully. Preserve line breaks, headings, table rows and key-value pairs where possible. Do not summarize or invent missing text. Return only the extracted content."
+
+    private val httpClient: HttpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(4))
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .build()
 
     fun recognize(file: File, endpoint: String = DEFAULT_ENDPOINT, model: String = DEFAULT_MODEL): String {
-        require(file.isFile && file.canRead()) { "Selected image cannot be read." }
-        require(file.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp")) {
-            "Choose a PNG, JPG, JPEG or WEBP image."
+        require(file.isFile && file.canRead()) { "Selected document cannot be read." }
+        val extension = file.extension.lowercase()
+        require(isSupportedDocumentExtension(extension)) {
+            "Choose a PNG, JPG, JPEG, WEBP or PDF document."
         }
-        require(file.length() in 1..MAX_IMAGE_BYTES.toLong()) { "Image must be between 1 byte and 10 MiB." }
         require(model.matches(Regex("[A-Za-z0-9._:/-]{1,160}"))) { "Invalid local model name." }
         val base = validateLoopbackEndpoint(endpoint)
-        val bytes = file.readBytes()
+        return if (extension == "pdf") recognizePdf(file, base, model) else {
+            require(file.length() in 1..MAX_IMAGE_BYTES.toLong()) { "Image must be between 1 byte and 10 MiB." }
+            val bytes = file.readBytes()
+            try {
+                recognizeImage(bytes, base, model)
+            } finally {
+                bytes.fill(0)
+            }
+        }
+    }
+
+    private fun recognizePdf(file: File, endpoint: URI, model: String): String {
+        require(file.length() in 1..MAX_PDF_BYTES.toLong()) { "PDF must be between 1 byte and 25 MiB." }
+        val output = StringBuilder()
+        Loader.loadPDF(file).use { document ->
+            validatePdfPageCount(document.numberOfPages)
+            val renderer = PDFRenderer(document)
+            for (pageIndex in 0 until document.numberOfPages) {
+                val page = document.getPage(pageIndex)
+                val mediaBox = page.mediaBox
+                validatePdfPageDimensions(mediaBox.width, mediaBox.height)
+                val rendered = renderer.renderImageWithDPI(pageIndex, PDF_RENDER_DPI, ImageType.RGB)
+                val imageBytes = ByteArrayOutputStream().use { imageOutput ->
+                    require(ImageIO.write(rendered, "png", imageOutput)) { "Could not render PDF page ${pageIndex + 1}." }
+                    imageOutput.toByteArray()
+                }
+                rendered.flush()
+                require(imageBytes.size in 1..MAX_IMAGE_BYTES) {
+                    "Rendered PDF page ${pageIndex + 1} exceeds the 10 MiB image limit."
+                }
+                val pageText = try {
+                    recognizeImage(imageBytes, endpoint, model)
+                } finally {
+                    imageBytes.fill(0)
+                }
+                val addition = "\n\n## Page ${pageIndex + 1}\n\n$pageText"
+                require(output.toString().encodeToByteArray().size + addition.encodeToByteArray().size <= MAX_DOCUMENT_TEXT_BYTES) {
+                    "Combined PDF OCR text exceeded the 8 MiB safety limit."
+                }
+                output.append(addition)
+            }
+        }
+        return output.toString().trim()
+    }
+
+    private fun recognizeImage(bytes: ByteArray, endpoint: URI, model: String): String {
         require(bytes.size in 1..MAX_IMAGE_BYTES) { "Image must be between 1 byte and 10 MiB." }
         val encoded = Base64.getEncoder().encodeToString(bytes)
-        val prompt = "Read this image as a document. Extract all visible text faithfully. Preserve line breaks, headings, table rows and key-value pairs where possible. Do not summarize or invent missing text. Return only the extracted content."
-        val body = """{"model":"${jsonEscape(model)}","prompt":"${jsonEscape(prompt)}","images":["$encoded"],"stream":false}"""
-        val request = HttpRequest.newBuilder(base.resolve("/api/generate"))
+        val body = """{"model":"${jsonEscape(model)}","prompt":"${jsonEscape(PROMPT)}","images":["$encoded"],"stream":false}"""
+        val request = HttpRequest.newBuilder(endpoint.resolve("/api/generate"))
             .timeout(Duration.ofMinutes(5))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build()
-        val client = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(4))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build()
         val response = try {
-            client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+            httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
         } catch (error: Exception) {
             throw IllegalStateException("Could not reach local Ollama. Start Ollama and confirm the model is installed.", error)
         }
@@ -58,6 +113,7 @@ internal object DesktopOcrProcessor {
             output.toByteArray()
         }
         val json = responseBytes.toString(Charsets.UTF_8)
+        responseBytes.fill(0)
         if (response.statusCode() !in 200..299) {
             val message = runCatching { extractJsonString(json, "error") }.getOrNull()
             throw IllegalStateException(message ?: "Local Ollama returned HTTP ${response.statusCode()}.")
@@ -65,6 +121,22 @@ internal object DesktopOcrProcessor {
         val text = extractJsonString(json, "response").trim()
         require(text.isNotBlank()) { "The local OCR model returned no readable text." }
         return text
+    }
+
+    internal fun isSupportedDocumentExtension(extension: String): Boolean =
+        extension.lowercase() in setOf("png", "jpg", "jpeg", "webp", "pdf")
+
+    internal fun validatePdfPageCount(pageCount: Int) {
+        require(pageCount in 1..MAX_PDF_PAGES) {
+            "PDF must contain between 1 and $MAX_PDF_PAGES pages."
+        }
+    }
+
+    internal fun validatePdfPageDimensions(widthPoints: Float, heightPoints: Float) {
+        require(widthPoints.isFinite() && heightPoints.isFinite() &&
+            widthPoints > 0f && heightPoints > 0f &&
+            widthPoints <= MAX_PAGE_DIMENSION_POINTS && heightPoints <= MAX_PAGE_DIMENSION_POINTS
+        ) { "PDF page dimensions are invalid or exceed the 2,000-point safety limit." }
     }
 
     internal fun validateLoopbackEndpoint(value: String): URI {
@@ -81,11 +153,11 @@ internal object DesktopOcrProcessor {
     }
 
     internal fun extractJsonString(json: String, key: String): String {
-        val marker = "\"${key}\""
+        val marker = "\"$key\""
         val keyAt = json.indexOf(marker)
         require(keyAt >= 0) { "Ollama response is missing '$key'." }
         var index = json.indexOf(':', keyAt + marker.length) + 1
-        require(index > 0) { "Malformed Ollama JSON response." }
+        require(index > 0) { "Malformed JSON response." }
         while (index < json.length && json[index].isWhitespace()) index++
         require(index < json.length && json[index] == '"') { "Ollama '$key' field is not text." }
         index++
