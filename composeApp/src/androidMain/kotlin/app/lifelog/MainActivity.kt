@@ -5,6 +5,9 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import app.lifelog.sync.AndroidLanDiscovery
 import app.lifelog.sync.NearbySyncPeer
+import app.lifelog.sync.AndroidTrustedDeviceStore
+import app.lifelog.sync.TrustedSyncDevice
+import java.util.UUID
 import app.lifelog.sync.PairingInvite
 import app.lifelog.sync.PairingInviteCodec
 import android.util.Base64
@@ -28,12 +31,21 @@ class MainActivity : ComponentActivity() {
     private var pairingQrMatrix by mutableStateOf<IntArray?>(null)
     private var pairingQrSize by mutableIntStateOf(0)
     private var nearbyPeers by mutableStateOf<List<NearbySyncPeer>>(emptyList())
+    private var trustedDevices by mutableStateOf<List<TrustedSyncDevice>>(emptyList())
+    private val localDeviceId: String by lazy {
+        val prefs = getSharedPreferences("lifelog_device_identity", MODE_PRIVATE)
+        prefs.getString("device_id", null) ?: UUID.randomUUID().toString().replace("-", "").also {
+            check(prefs.edit().putString("device_id", it).commit()) { "Could not save this device identity." }
+        }
+    }
+    private val trustedStore by lazy { AndroidTrustedDeviceStore(this) }
     private var lanStatus by mutableStateOf("Not visible on local Wi-Fi")
     private var lanRegistration: AutoCloseable? = null
     private val lanDiscovery by lazy { AndroidLanDiscovery(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
         setContent {
             LifelogApp(
                 platformContext = this@MainActivity,
@@ -47,6 +59,8 @@ class MainActivity : ComponentActivity() {
                 onScanPairingQr = { scanPairingQr() },
                 nearbyPeers = nearbyPeers,
                 lanStatus = lanStatus,
+                trustedDevices = trustedDevices,
+                onForgetTrustedDevice = { forgetTrustedDevice(it) },
                 onDiscoverPeers = { discoverLanPeers() },
                 onStartLanVisibility = { startLanVisibility() },
                 onStopLanVisibility = { stopLanVisibility() }
@@ -57,7 +71,7 @@ class MainActivity : ComponentActivity() {
     private fun startLanVisibility() {
         runCatching {
             lanRegistration?.close()
-            lanRegistration = lanDiscovery.advertise(38471) { status -> runOnUiThread { lanStatus = status } }
+            lanRegistration = lanDiscovery.advertise(38471, localDeviceId) { status -> runOnUiThread { lanStatus = status } }
             lanStatus = "Starting local Wi-Fi visibility…"
         }.onFailure { lanStatus = it.message ?: "Could not advertise on local Wi-Fi." }
     }
@@ -74,6 +88,9 @@ class MainActivity : ComponentActivity() {
             runCatching { lanDiscovery.discoverPeers() }
                 .onSuccess { peers ->
                     nearbyPeers = peers
+                    val now = System.currentTimeMillis()
+                    peers.forEach { peer -> runCatching { trustedStore.updateLastSeen(peer.deviceId, now) } }
+                    trustedDevices = runCatching { trustedStore.list() }.getOrDefault(trustedDevices)
                     lanStatus = if (peers.isEmpty()) "No LIFELOG devices found. Make the other device visible on the same Wi-Fi." else "Found ${peers.size} LIFELOG device(s) on this network."
                 }
                 .onFailure { lanStatus = it.message ?: "Wi-Fi discovery failed." }
@@ -100,6 +117,12 @@ class MainActivity : ComponentActivity() {
         GmsBarcodeScanning.getClient(this).startScan()
             .addOnSuccessListener { barcode -> scannedPairingPayload = barcode.rawValue }
             .addOnFailureListener { scannedPairingPayload = null }
+    }
+
+    private fun forgetTrustedDevice(deviceId: String) {
+        runCatching { trustedStore.forget(deviceId) }
+            .onSuccess { trustedDevices = trustedStore.list() }
+            .onFailure { lanStatus = it.message ?: "Could not forget trusted device." }
     }
 
     /** Refresh vault inactivity deadline for foreground user input. */
