@@ -135,3 +135,12 @@
 - The Ed25519 PKCS#8 private key is stored only inside an AES-GCM envelope protected by a non-exportable AES-256 key in Android Keystore. The envelope is versioned, authenticated with fixed domain-separation AAD, length-bounded and rejects trailing bytes. The identity API can sign bounded exact transcript bytes and verify bounded peer signatures.
 - This is a crypto/storage foundation, not complete pairing. The key has not yet been added to the handshake, the LAN service still advertises its existing presence ID, the fingerprint is not yet shown/compared in a two-device approval flow, and trusted-device persistence is not invoked. No sync receiver or transfer is enabled by this commit.
 - Device-level tests are still required for key persistence across process restart, Keystore invalidation/recovery, signature interoperability across Android versions, and identity reset/re-pair behavior. Android and desktop CI must pass before treating this source addition as build-verified.
+
+
+## Android authenticated-pairing cryptographic core
+
+- Added a versioned Android handshake primitive with explicit initiator/responder roles, fresh 32-byte nonces, fresh X25519 ephemeral key pairs, Ed25519 installation identity signatures, and HMAC-SHA256 proof of the short-lived 128-bit invite token.
+- The peer device ID is recomputed from its presented identity public key and checked before acceptance. Signature and token proof are checked before X25519 session-key derivation. The canonical transcript includes both role-ordered hello messages, proofs and signatures; HKDF-SHA256 derives a 256-bit session key bound to the invite secret and transcript.
+- Inputs are length-bounded and proof comparison uses constant-time MessageDigest.isEqual. The derived key and transcript hash are caller-owned secret material and expose a clear method. The invite token is cleared by closing the handshake instance.
+- This is a cryptographic core only. It is not wired to TCP/Bluetooth, QR scanning, two-sided approval, trusted-device persistence, replay/session state, confirmation messages, encrypted archive transfer, or UI. The existing discovery ID remains distinct from the cryptographic identity. Do not mark pairing or sync complete until those integrations and protocol tests are added.
+- CI compile/test status is pending for this commit. Device interoperability tests, negative tests, one-time invite consumption and approval UI remain required.
