@@ -14,6 +14,8 @@ import app.lifelog.domain.*
 import app.lifelog.data.*
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 @Composable
 fun LifelogApp(platformContext: Any? = null) {
@@ -119,7 +121,7 @@ fun LifelogApp(platformContext: Any? = null) {
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
-                            else -> FeatureScreen(selected, featureRecords.filter { it.feature == selected }, { selected = LifelogFeature.JOURNAL }, { featureEditor = null; featureEditorOpen = true }, { record -> featureEditor = record; featureEditorOpen = true }, { id -> scope.launch {
+                            else -> FeatureScreen(selected, entries.toList(), featureRecords.filter { it.feature == selected }, { selected = LifelogFeature.JOURNAL }, { featureEditor = null; featureEditorOpen = true }, { record -> featureEditor = record; featureEditorOpen = true }, { id -> scope.launch {
                                 try {
                                     (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
                                     featureRecords.removeAll { it.id == id }
@@ -320,6 +322,7 @@ private fun StatCard(title: String, value: String, detail: String) {
 @Composable
 private fun FeatureScreen(
     feature: LifelogFeature,
+    entries: List<DiaryEntry>,
     records: List<FeatureRecord>,
     onJournal: () -> Unit,
     onCreate: () -> Unit,
@@ -329,6 +332,52 @@ private fun FeatureScreen(
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
+        when (feature) {
+            LifelogFeature.MOOD -> {
+                val days = FeatureWorkspaceAnalytics.moodCalendar(entries)
+                item { StatCard("Mood days", days.size.toString(), "Days with recorded journal moods") }
+                item { StatCard("Mood entries", days.sumOf { it.entryCount }.toString(), "Total mood-tagged entries") }
+                days.take(14).forEach { day ->
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(day.date, style = MaterialTheme.typography.titleMedium)
+                                Text(day.moodCounts.filterValues { it > 0 }.entries.joinToString(" · ") { it.key.name.lowercase() + ": " + it.value })
+                            }
+                        }
+                    }
+                }
+            }
+            LifelogFeature.TIMELINE -> {
+                val timeline = FeatureWorkspaceAnalytics.timeline(entries, records)
+                item { StatCard("Timeline events", timeline.size.toString(), "Journal and workspace records combined") }
+                timeline.take(30).forEach { event ->
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(event.title, style = MaterialTheme.typography.titleMedium)
+                                Text(event.source + " · " + event.date.substringBefore('T'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                if (event.body.isNotBlank()) Text(event.body, maxLines = 3)
+                            }
+                        }
+                    }
+                }
+            }
+            LifelogFeature.GOALS -> {
+                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+                val summary = FeatureWorkspaceAnalytics.goalSummary(records, today)
+                item { StatCard("Completion", summary.completionPercent.toString() + "%", summary.completed.toString() + " of " + summary.total + " goals completed") }
+                item { StatCard("Active", summary.active.toString(), "Goals not marked complete") }
+                item { StatCard("Overdue", summary.overdue.toString(), "Past target date and not completed") }
+            }
+            LifelogFeature.CAPSULES -> {
+                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+                val availability = FeatureWorkspaceAnalytics.capsules(records, today)
+                item { StatCard("Available", availability.available.size.toString(), "Capsules whose unlock date has arrived") }
+                item { StatCard("Sealed", availability.sealed.size.toString(), "Future-dated capsules") }
+            }
+            else -> Unit
+        }
         item {
             Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
