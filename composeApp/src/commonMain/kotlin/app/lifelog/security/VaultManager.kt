@@ -5,7 +5,8 @@ package app.lifelog.security
  * This is the cryptographic core only; it is not yet connected to diary persistence or
  * platform keystores. The returned master key exists in process memory only.
  */
-class VaultSession internal constructor(val masterKey: ByteArray) {
+class VaultSession internal constructor(private val masterKey: ByteArray) {
+    internal fun <T> useKey(block: (ByteArray) -> T): T = block(masterKey)
     fun destroy() = masterKey.fill(0)
 }
 
