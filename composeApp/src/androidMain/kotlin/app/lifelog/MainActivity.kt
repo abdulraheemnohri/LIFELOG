@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var ocrStatus by mutableStateOf("")
     private var ocrBusy by mutableStateOf(false)
     private var ocrScript by mutableStateOf(AndroidOcrProcessor.LATIN)
+    private var pendingOcrScript = AndroidOcrProcessor.LATIN
     private lateinit var ocrImagePicker: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
         ocrScript = getSharedPreferences("lifelog_ocr", MODE_PRIVATE).getString("script", AndroidOcrProcessor.LATIN)
             ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
         ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) processOcrImage(uri, ocrScript)
+            if (uri != null) processOcrImage(uri, pendingOcrScript)
         }
         setContent {
             LifelogApp(
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity() {
                         getSharedPreferences("lifelog_ocr", MODE_PRIVATE).edit().putString("script", script).apply()
                     }
                 },
-                onStartOcr = { script -> ocrImagePicker.launch("image/*") },
+                onStartOcr = { script ->\n                    pendingOcrScript = script\n                    ocrImagePicker.launch("image/*")\n                },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
