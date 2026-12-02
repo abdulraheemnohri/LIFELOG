@@ -17,7 +17,8 @@
 
 - SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented.
 - Android debug assembly and Windows desktop/JVM test jobs have passed in CI for commit `40692a66`.
-- CI now publishes a 14-day Android debug APK artifact and a Windows desktop application artifact after successful build/package steps; artifact publication is pending its first run.
+- CI successfully published the Android debug APK artifact on the first packaging run.
+- Windows desktop compilation and packaging succeeded, but the first upload glob targeted the wrong output folder. The workflow now searches actual MSI/EXE/ZIP package outputs and fails clearly if none are produced; this fix is awaiting CI verification.
 - No AES-GCM / Argon2id implementation is wired. Vault creation, biometric key release and recovery are not enabled.
 - Persisted settings are local plaintext key/value preferences; security-sensitive controls are still UI preferences only and do not activate biometric key protection, reminders, or sync.
 - No media capture/encryption, export/import, reminders, digital legacy, authenticated pairing or sync transport is implemented.
