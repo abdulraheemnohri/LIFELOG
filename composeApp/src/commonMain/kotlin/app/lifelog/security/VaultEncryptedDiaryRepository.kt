@@ -62,6 +62,12 @@ class VaultEncryptedDiaryRepository(
 
     fun lockVault() = controller.lock()
 
+    /** Configure the local vault auto-lock timeout (1–60 minutes). */
+    fun setAutoLockTimeoutMinutes(minutes: Int) {
+        require(minutes in 1..60) { "Auto-lock timeout must be between 1 and 60 minutes." }
+        controller.setIdleTimeoutMillis(minutes * 60_000L)
+    }
+
     /** Refresh the inactivity deadline after trusted foreground user interaction. */
     fun touchVault() {
         check(controller.state == VaultState.UNLOCKED) { "Vault is locked." }
