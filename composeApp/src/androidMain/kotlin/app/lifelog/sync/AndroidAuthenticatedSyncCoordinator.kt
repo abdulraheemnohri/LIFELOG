@@ -21,6 +21,7 @@ class AndroidAuthenticatedSyncCoordinator(
         userApprovedPeer: Boolean
     ) = withContext(Dispatchers.IO) {
         require(userApprovedPeer) { "Approve the displayed peer fingerprint before syncing." }
+        exchangeMutualApproval(session, MODE_SEND)
         session.approveAndTrust(trustedStore, peerDisplayName, userApproved = true)
         val archive = archiveService.exportArchiveForAuthenticatedSession(repository)
         try {
@@ -39,6 +40,7 @@ class AndroidAuthenticatedSyncCoordinator(
         userApprovedPeer: Boolean
     ): SyncImportResult = withContext(Dispatchers.IO) {
         require(userApprovedPeer) { "Approve the displayed peer fingerprint before syncing." }
+        exchangeMutualApproval(session, MODE_RECEIVE)
         session.approveAndTrust(trustedStore, peerDisplayName, userApproved = true)
         val archive = AndroidSyncArchiveTransfer.receiveArchive(session)
         try {
@@ -49,4 +51,49 @@ class AndroidAuthenticatedSyncCoordinator(
             archive.fill(0)
         }
     }
+    /**
+     * Both devices must approve and choose complementary transfer directions before any
+     * diary archive is sent. Each side sends first, then receives, avoiding deadlock.
+     */
+    private fun exchangeMutualApproval(
+        session: AndroidAuthenticatedSyncSession,
+        localMode: Byte
+    ) {
+        val message = APPROVAL_MAGIC + byteArrayOf(localMode)
+        try {
+            session.send(message)
+        } finally {
+            message.fill(0)
+        }
+        val remote = session.receive()
+        try {
+            require(remote.size == APPROVAL_MAGIC.size + 1) {
+                "Peer approval message has an invalid length."
+            }
+            val magic = remote.copyOfRange(0, APPROVAL_MAGIC.size)
+            try {
+                require(magic.contentEquals(APPROVAL_MAGIC)) {
+                    "Peer did not send a valid sync approval."
+                }
+            } finally {
+                magic.fill(0)
+            }
+            val remoteMode = remote.last()
+            require(
+                (localMode == MODE_SEND && remoteMode == MODE_RECEIVE) ||
+                    (localMode == MODE_RECEIVE && remoteMode == MODE_SEND)
+            ) {
+                "Both devices must approve and choose opposite transfer directions."
+            }
+        } finally {
+            remote.fill(0)
+        }
+    }
+
+    private companion object {
+        val APPROVAL_MAGIC = "LFAPR1".encodeToByteArray()
+        const val MODE_SEND: Byte = 1
+        const val MODE_RECEIVE: Byte = 2
+    }
+
 }
