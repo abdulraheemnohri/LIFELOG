@@ -13,13 +13,14 @@ class VaultController(
     private val vaultManager: VaultManager = VaultManager(),
     private val recordCodec: EncryptedRecordCodec = EncryptedRecordCodec(),
     private val nowMillis: () -> Long,
-    private val idleTimeoutMillis: Long = DEFAULT_IDLE_TIMEOUT_MILLIS
+    idleTimeoutMillis: Long = DEFAULT_IDLE_TIMEOUT_MILLIS
 ) {
+    private var configuredIdleTimeoutMillis: Long = idleTimeoutMillis
     private var session: VaultSession? = null
     private var lastActivityMillis: Long = 0L
 
     init {
-        require(idleTimeoutMillis > 0) { "Idle timeout must be positive." }
+        require(configuredIdleTimeoutMillis > 0) { "Idle timeout must be positive." }
     }
 
     val state: VaultState
@@ -46,6 +47,14 @@ class VaultController(
         session?.destroy()
         session = null
         lastActivityMillis = 0L
+    }
+
+    /** Update the timeout used by future expiry checks without changing the last-activity time. */
+    fun setIdleTimeoutMillis(timeoutMillis: Long) {
+        require(timeoutMillis in MIN_IDLE_TIMEOUT_MILLIS..MAX_IDLE_TIMEOUT_MILLIS) {
+            "Idle timeout must be between one minute and one hour."
+        }
+        configuredIdleTimeoutMillis = timeoutMillis
     }
 
     /** Call on trusted user interaction to refresh the inactivity deadline. */
@@ -77,7 +86,7 @@ class VaultController(
     private fun expireIfIdle() {
         val active = session ?: return
         val elapsed = nowMillis() - lastActivityMillis
-        if (elapsed < 0L || elapsed >= idleTimeoutMillis) {
+        if (elapsed < 0L || elapsed >= configuredIdleTimeoutMillis) {
             active.destroy()
             session = null
             lastActivityMillis = 0L
@@ -86,5 +95,7 @@ class VaultController(
 
     private companion object {
         const val DEFAULT_IDLE_TIMEOUT_MILLIS = 5 * 60 * 1000L
+        const val MIN_IDLE_TIMEOUT_MILLIS = 60 * 1000L
+        const val MAX_IDLE_TIMEOUT_MILLIS = 60 * 60 * 1000L
     }
 }
