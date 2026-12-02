@@ -7,5 +7,6 @@ package app.lifelog.data
  * connection. The shared UI only depends on DiaryRepository operations.
  */
 interface ManagedDiaryRepository : DiaryRepository, AutoCloseable {
+    val storageEngine: String
     override fun close()
 }
