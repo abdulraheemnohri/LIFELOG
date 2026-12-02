@@ -216,3 +216,13 @@
 - Results are displayed in a review dialog and can prefill a new diary entry. The normal encrypted repository save path persists the text only after user confirmation.
 - Xiaomi-OCR-0 model details and Windows 10 Ollama setup are documented in `docs/XIAOMI_OCR_0.md`. The 0.8B model is not embedded in the APK and is not yet connected to the LIFELOG app; Android native deployment and a consent-based desktop connector remain future work.
 - Android OCR build/test status is pending a fresh CI run.
+
+
+## Windows Xiaomi-OCR-0 local connector milestone
+
+- Added a Windows desktop image picker and a local Ollama adapter using the Xiaomi-OCR-0 BF16 model tag `longwayxu/xiaomi-ocr-0:bf16`.
+- Before each image is processed, the user sees a confirmation naming the local destination `127.0.0.1:11434). The connector accepts loopback HTTP only, disables redirects, rejects remote/LAN endpoints and credentials, limits images to 10 MiB and responses to 2 MiB, and applies a five-minute request timeout.
+- The desktop OCR result uses the existing review dialog and pre-fills the normal diary editor; the encrypted repository is written only after the user saves.
+- Added desktop unit tests for loopback endpoint restrictions and JSON response parsing.
+- Model weights and Ollama are not bundled or silently installed. The optional model must be installed separately using `scripts/setup-xiaomi-ocr.ps1`.
+- CI has not yet verified this milestone. No Windows build/test result or live Ollama inference test is claimed. The BF16 community model conversion is experimental; LIFELOG has not benchmarked accuracy or performance.
