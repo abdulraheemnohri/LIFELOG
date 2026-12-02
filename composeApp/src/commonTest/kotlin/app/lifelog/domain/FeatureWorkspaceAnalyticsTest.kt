@@ -1,0 +1,66 @@
+package app.lifelog.domain
+
+import kotlinx.datetime.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class FeatureWorkspaceAnalyticsTest {
+    private val now = Instant.parse("2026-12-02T10:00:00Z")
+
+    @Test fun groupsMoodCalendarByDayAndCountsEachMood() {
+        val entries = listOf(
+            DiaryEntry("a", "A", "", now, Mood.GOOD),
+            DiaryEntry("b", "B", "", now, Mood.GOOD),
+            DiaryEntry("c", "C", "", Instant.parse("2026-12-01T10:00:00Z"), Mood.LOW)
+        )
+        val days = FeatureWorkspaceAnalytics.moodCalendar(entries)
+        assertEquals(2, days.size)
+        assertEquals("2026-12-02", days.first().date)
+        assertEquals(2, days.first().entryCount)
+        assertEquals(2, days.first().moodCounts[Mood.GOOD])
+    }
+
+    @Test fun summarizesGoalsAndOverdueItemsWithoutCountingCompletedAsOverdue() {
+        val records = listOf(
+            goal("1", "OPEN", "2026-12-01"),
+            goal("2", "DONE", "2026-12-01"),
+            goal("3", "IN_PROGRESS", "2026-12-05"),
+            goal("4", "OPEN", null)
+        )
+        val summary = FeatureWorkspaceAnalytics.goalSummary(records, "2026-12-02")
+        assertEquals(4, summary.total)
+        assertEquals(1, summary.completed)
+        assertEquals(3, summary.active)
+        assertEquals(1, summary.overdue)
+        assertEquals(25, summary.completionPercent)
+    }
+
+    @Test fun keepsFutureCapsulesSealedUntilTheirDate() {
+        val records = listOf(
+            capsule("future", "2026-12-03"),
+            capsule("today", "2026-12-02"),
+            capsule("past", "2026-12-01"),
+            capsule("undated", null)
+        )
+        val result = FeatureWorkspaceAnalytics.capsules(records, "2026-12-02")
+        assertEquals(listOf("future"), result.sealed.map { it.id })
+        assertEquals(3, result.available.size)
+    }
+
+    @Test fun combinesJournalAndWorkspaceItemsIntoNewestFirstTimeline() {
+        val entry = DiaryEntry("entry", "Journal", "", now)
+        val record = FeatureRecord(
+            "trip", LifelogFeature.TRAVEL, "Trip", createdAt = Instant.parse("2026-12-01T10:00:00Z")
+        )
+        val timeline = FeatureWorkspaceAnalytics.timeline(listOf(entry), listOf(record))
+        assertEquals(listOf("entry", "trip"), timeline.map { it.id })
+    }
+
+    private fun goal(id: String, status: String, targetDate: String?) = FeatureRecord(
+        id, LifelogFeature.GOALS, id, createdAt = now, targetDate = targetDate, status = status
+    )
+
+    private fun capsule(id: String, targetDate: String?) = FeatureRecord(
+        id, LifelogFeature.CAPSULES, id, createdAt = now, targetDate = targetDate
+    )
+}
