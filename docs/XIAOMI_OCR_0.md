@@ -1,58 +1,53 @@
 # Xiaomi-OCR-0 integration
 
-## What is included in LIFELOG now
+## Android OCR
 
-LIFELOG Android includes an offline image-to-text workflow powered by the bundled Google ML Kit Text Recognition v2 dependency:
+LIFELOG Android includes bundled Google ML Kit Text Recognition v2. Select an image from the Android system picker, review the extracted Latin-script text, then explicitly add it to a new encrypted diary entry. Processing stays on the phone; no image is uploaded.
 
-1. Open the Journal and choose **Scan image with OCR**.
-2. Select an image using Android's system photo picker.
-3. Recognition runs on-device; LIFELOG does not upload the selected image.
-4. Review and correct the extracted text.
-5. Choose **Add to diary** to prefill a new diary entry, then save it through the encrypted vault repository.
+## Windows desktop Xiaomi-OCR-0
 
-The picker grants access only to the selected item. LIFELOG does not request broad photo-library access or camera permission for this workflow. OCR output is not saved automatically; the user must review and save it.
+The Windows desktop Journal now exposes **Scan image with OCR** and uses the local Ollama HTTP API with the model `longwayxu/xiaomi-ocr-0:bf16`.
 
-## Xiaomi-OCR-0 model
+1. Install Ollama for Windows and start it.
+2. In PowerShell, from the LIFELOG repository, run:
 
-The requested Xiaomi-OCR-0 is a 0.8B vision-language model based on Qwen3.5-0.8B. It supports document parsing, OCR-oriented visual question answering, key-information extraction, tables and formulas. The upstream project documents an experimental Ollama BF16 package of approximately 1.8 GB.
+   ```powershell
+   .\scripts\setup-xiaomi-ocr.ps1
+   ```
 
-Upstream project: https://github.com/xiaomi-research/Xiaomi-OCR-0  
-Model card: https://huggingface.co/SeerRay-Lab/Xiaomi-OCR-0  
-Ollama package: https://ollama.com/longwayxu/xiaomi-ocr-0:bf16
+   Add `-RunModel` to pull the model and start an interactive Ollama session.
+3. Confirm Ollama is listening on `http://127.0.0.1:11434`.
+4. In LIFELOG Windows, choose **Scan image with OCR**, select a PNG/JPG/JPEG/WEBP image, and explicitly approve the local-processing confirmation.
+5. Review the extracted text. **Add to diary** opens the normal editor; text is persisted only when the user saves.
 
-### Windows 10 local model setup (optional)
+The connector defaults to `longwayxu/xiaomi-ocr-0:bf16`, accepts images up to 10 MiB and caps the response at 2 MiB. Requests have a five-minute timeout. The endpoint is hard-restricted to HTTP localhost (127.0.0.1 or localhost), redirects are disabled, and remote/LAN hosts, credentials, custom paths and HTTPS URLs are rejected. No configurable remote endpoint is provided.
 
-Install Ollama for Windows, then run the repository helper from PowerShell:
+## Model details and limits
 
-```powershell
-.\scripts\setup-xiaomi-ocr.ps1
-```
+The requested Xiaomi-OCR-0 is a 0.8B vision-language model based on Qwen3.5-0.8B. It targets document parsing, OCR-oriented visual understanding, key-information extraction, tables and formulas. The upstream project documents an experimental Ollama BF16 package of approximately 1.8 GB.
 
-To pull the model and immediately open an interactive session:
+- Upstream project: https://github.com/xiaomi-research/Xiaomi-OCR-0
+- Model card: https://huggingface.co/SeerRay-Lab/Xiaomi-OCR-0
+- Ollama package: https://ollama.com/longwayxu/xiaomi-ocr-0:bf16
 
-```powershell
-.\scripts\setup-xiaomi-ocr.ps1 -RunModel
-```
+The model is not bundled with LIFELOG. The BF16 Ollama conversion is experimental; performance and output quality depend on the Windows computer and have not been benchmarked by LIFELOG. The app does not automatically install Ollama or download model weights.
 
-Keep inference on the same computer where possible. Model files and runtime memory requirements are substantially larger than the bundled on-device OCR engine. Actual speed depends on RAM, CPU, GPU and available acceleration. The upstream BF16 conversion is experimental; do not assume it reproduces the original checkpoint's benchmark scores.
+## Privacy boundary
 
-### Platform and privacy boundary
+- Android uses on-device ML Kit and does not send the selected image to another device.
+- Windows sends the selected image to the user's own Ollama process at loopback address 127.0.0.1 only, after an explicit confirmation dialog.
+- LIFELOG does not send the image to a LAN host or cloud endpoint. The connector rejects non-loopback endpoints and HTTP redirects.
+- OCR output is not saved automatically. The user must review it and save through the normal vault-backed diary editor.
+- As with any local process, other software running under the same Windows account may be able to inspect local process memory or communicate with the local Ollama service. This is not an OS-level sandbox.
 
-- The Android LIFELOG integration in this revision uses bundled ML Kit and is fully on-device.
-- Xiaomi-OCR-0 is documented as a desktop/local-model option, not silently downloaded or run inside the Android APK.
-- The upstream supported examples use Ollama, SGLang or vLLM. They do not provide a verified Android LiteRT/NNAPI deployment package for this app.
-- LIFELOG does not yet send selected images to an Ollama endpoint, either over localhost or LAN. This is intentionally not enabled: sending an image to another machine changes the privacy boundary and requires explicit endpoint configuration, a clear consent prompt, authentication/TLS decisions and transfer limits.
-- No Xiaomi model weights are bundled in the APK. The optional model must be downloaded separately by the user.
+## Remaining OCR work
 
-## Follow-up work before claiming full Xiaomi integration
-
-1. Implement a user-configured, authenticated local inference connector for the desktop app.
-2. Add explicit per-image consent and a visible destination indicator before any network transfer.
-3. Bound image size, request duration and response length; reject redirects to untrusted hosts.
-4. Add PDF page batching, structured Markdown/table preservation and KIE workflows.
-5. Evaluate the chosen quantization against a fixed LIFELOG OCR test corpus before recommending it for production use.
-6. Only add Android native inference after a supported mobile runtime conversion, device-memory profiling and Pixel-class hardware tests.
+1. Urdu and additional non-Latin OCR on Android and Windows.
+2. PDF page batching, page ordering and a reviewable Markdown/table export.
+3. Camera capture on Android and multi-image batch processing.
+4. Benchmark Xiaomi-OCR-0 against a fixed LIFELOG document corpus, including Urdu, English, mixed-language and table samples.
+5. Only add Android native Xiaomi model inference after a supported mobile runtime conversion, memory profiling and Pixel-class device tests.
 
 ## License and attribution
 
-The Xiaomi-OCR-0 upstream repository/model card identifies the project as Apache-2.0 licensed. Review the exact model artifact and its license metadata before redistributing any weights. LIFELOG does not redistribute the model weights.
+The Xiaomi-OCR-0 upstream repository/model card identifies the project as Apache-2.0 licensed. Review the exact model artifact's license metadata before redistributing weights. LIFELOG does not redistribute model weights.
