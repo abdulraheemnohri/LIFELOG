@@ -256,3 +256,12 @@
 - The settings screen continues to explicitly identify biometric unlock and reminders as unavailable; sync and analytics descriptions remain informational rather than presenting nonfunctional switches.
 - This is a correctness/privacy cleanup, not implementation of biometric unlock, reminders, automatic sync or telemetry. Android Keystore vault-key wrapping and Windows DPAPI/CNG remain separate release gates.
 - Source revision: `296dd885b55f97803db3262db5e0b9b0da46a24c5bf33b9b9021fbec045b97c3`. CI verification is pending.
+
+## OCR model controls and branding milestone
+
+- Added a persisted `ocr.enabled` setting. Disabling OCR hides Journal OCR controls and prevents launching image/document recognition from the common UI; the preference is stored in the local settings repository.
+- Android uses bundled ML Kit models and therefore does not require a separate model download. Its settings action explicitly reports that the models ship with the app and are available offline after installation.
+- Windows Settings now exposes a download action that invokes the installed local Ollama CLI to pull `longwayxu/xiaomi-ocr-0:bf16`. Progress lines are shown in the OCR status UI. Ollama must be installed separately; this is not a silent installation or a cloud upload. The model is approximately 1.8 GB.
+- Added an Android vector launcher/round icon for LIFELOG.
+- This milestone does not add Urdu/Arabic OCR, does not bundle Xiaomi-OCR-0 in the app, and does not make model downloads available on Android. Windows model download requires network access and a working Ollama installation.
+- Source commits: `a247d3e2`, `a7fd3c8b`, `ef24c1b7`, `7dad5c05`, `34a59b3e`, `74666942`. CI/build verification remains pending.
