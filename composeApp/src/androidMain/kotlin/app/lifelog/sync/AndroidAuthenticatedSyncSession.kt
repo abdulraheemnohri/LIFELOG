@@ -67,6 +67,29 @@ class AndroidAuthenticatedSyncSession internal constructor(
         }
     }
 
+    /** Persist this peer only after the UI has displayed the fingerprint and approval. */
+    fun approveAndTrust(
+        store: AndroidTrustedDeviceStore,
+        displayName: String,
+        userApproved: Boolean,
+        nowEpochMillis: Long = System.currentTimeMillis()
+    ) {
+        require(userApproved) { "The user must approve this device before it is trusted." }
+        checkOpen()
+        store.trustAfterVerifiedHandshake(
+            TrustedSyncDevice(
+                deviceId = peerDeviceId,
+                displayName = displayName,
+                identityFingerprint = peerFingerprint,
+                trustedAtEpochMillis = nowEpochMillis,
+                lastSeenEpochMillis = nowEpochMillis,
+                lastSyncEpochMillis = null,
+                transports = setOf(transport)
+            ),
+            userApproved = true
+        )
+    }
+
     fun isConnected(): Boolean = !closed && socket.isConnected && !socket.isClosed
 
     private fun checkOpen() {
