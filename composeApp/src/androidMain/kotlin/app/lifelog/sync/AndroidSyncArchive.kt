@@ -59,6 +59,34 @@ class AndroidSyncArchiveService {
      * Imports only new records. Identical IDs/content are ignored. Same-ID/different-content
      * records are reported as conflicts and are never silently overwritten.
      */
+    /**
+     * Produces the versioned LIFEARCH payload for an already-authenticated encrypted session.
+     * The returned bytes are plaintext and MUST only be passed to AndroidAuthenticatedSyncSession.
+     * Callers must clear the returned array after transfer.
+     */
+    suspend fun exportArchiveForAuthenticatedSession(repository: DiaryRepository): ByteArray {
+        val settings = repository.readSettings()
+        val snapshot = SyncArchiveSnapshot(
+            exportedAt = Clock.System.now(),
+            entries = if (settings.syncEnabled("sync.content.diary", true)) repository.listEntries() else emptyList(),
+            featureRecords = repository.listFeatureRecords().filter { it.isSelectedForSync(settings) }
+        )
+        return SyncArchiveCodec.encode(snapshot)
+    }
+
+    /** Imports a LIFEARCH payload received inside the authenticated encrypted session. */
+    suspend fun importArchiveFromAuthenticatedSession(
+        repository: DiaryRepository,
+        archive: ByteArray
+    ): SyncImportResult {
+        val snapshot = SyncArchiveCodec.decode(archive)
+        return importSnapshot(repository, snapshot)
+    }
+
+    /**
+     * Imports only new records. Identical IDs/content are ignored. Same-ID/different-content
+     * records are reported as conflicts and are never silently overwritten.
+     */
     suspend fun importEncryptedArchive(
         repository: DiaryRepository,
         encryptedArchive: ByteArray,
@@ -70,7 +98,13 @@ class AndroidSyncArchiveService {
         } finally {
             plain.fill(0)
         }
+        return importSnapshot(repository, snapshot)
+    }
 
+    private suspend fun importSnapshot(
+        repository: DiaryRepository,
+        snapshot: SyncArchiveSnapshot
+    ): SyncImportResult {
         val selectedSnapshot = snapshot.filterBySyncSelection(repository.readSettings())
         val existingEntries = repository.listEntries().associateBy { it.id }
         val existingFeatures = repository.listFeatureRecords().associateBy { it.id }
