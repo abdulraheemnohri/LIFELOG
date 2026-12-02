@@ -28,6 +28,13 @@ jobs:
           gradle-version: '8.14.3'
       - name: Assemble Android debug APK
         run: gradle :composeApp:assembleDebug
+      - name: Publish Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifelog-android-debug
+          path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   desktop:
     runs-on: windows-latest
@@ -44,3 +51,12 @@ jobs:
           gradle-version: '8.14.3'
       - name: Compile Windows desktop and run JVM tests
         run: gradle :composeApp:desktopTest
+      - name: Package Windows desktop application
+        run: gradle :composeApp:packageDistributionForCurrentOS
+      - name: Publish Windows desktop package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifelog-windows-desktop
+          path: composeApp/build/compose/binaries/main/app/**
+          if-no-files-found: error
+          retention-days: 14
