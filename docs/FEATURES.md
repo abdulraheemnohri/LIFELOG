@@ -44,7 +44,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - They do not yet provide photo/video/voice attachment handling, maps, dream-specific prompts, archive export or recipient workflows.
 
 ### Image OCR
-- Android Journal can select an image through the system photo picker and extract Latin-script text with bundled ML Kit Text Recognition v2.
+- Android Journal can select an image through the system photo picker and extract Latin, Devanagari, Chinese, Japanese or Korean script text with bundled ML Kit Text Recognition v2. The selected script is remembered locally. Arabic-script languages including Urdu are not supported by this ML Kit API.
 - Recognition runs locally on the Android device; no image upload, broad media permission or automatic save is used.
 - Windows desktop Journal can send a selected PNG/JPG/JPEG/WEBP image or a PDF of up to 20 pages to Xiaomi-OCR-0 through the user's local Ollama process at 127.0.0.1:11434, after an explicit confirmation dialog. PDF pages are rasterized and processed sequentially.
 - The desktop connector rejects remote/LAN endpoints, HTTPS, credentials, custom paths and redirects; image, PDF, page dimensions, page count, combined text and response sizes are bounded; requests have a timeout.
