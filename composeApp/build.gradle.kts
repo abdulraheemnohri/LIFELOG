@@ -10,6 +10,11 @@ kotlin {
     androidTarget()
     jvm("desktop")
     sourceSets {
+        val commonMain by getting
+        val commonTest by getting
+        val androidMain by getting
+        val desktopMain by getting
+
         commonMain.dependencies {
             implementation(compose.runtime)
             implementation(compose.foundation)
@@ -18,6 +23,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
             implementation("app.cash.sqldelight:runtime:2.0.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
