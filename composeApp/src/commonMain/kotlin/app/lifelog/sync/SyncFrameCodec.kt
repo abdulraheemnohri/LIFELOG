@@ -27,16 +27,22 @@ object SyncFrameCodec {
         return result
     }
 
+    fun payloadLength(header: ByteArray): Int {
+        require(header.size == HEADER_SIZE) { "Sync frame header is truncated." }
+        for (i in MAGIC.indices) {
+            require(header[i] == MAGIC[i]) { "Peer did not send a LIFELOG sync frame." }
+        }
+        val length = ((header[6].toInt() and 0xff) shl 24) or
+            ((header[7].toInt() and 0xff) shl 16) or
+            ((header[8].toInt() and 0xff) shl 8) or
+            (header[9].toInt() and 0xff)
+        require(length in 1..MAX_PAYLOAD_BYTES) { "Incoming sync frame size is invalid." }
+        return length
+    }
+
     fun decode(frame: ByteArray): ByteArray {
         require(frame.size >= HEADER_SIZE) { "Sync frame header is truncated." }
-        for (i in MAGIC.indices) {
-            require(frame[i] == MAGIC[i]) { "Peer did not send a LIFELOG sync frame." }
-        }
-        val length = ((frame[6].toInt() and 0xff) shl 24) or
-            ((frame[7].toInt() and 0xff) shl 16) or
-            ((frame[8].toInt() and 0xff) shl 8) or
-            (frame[9].toInt() and 0xff)
-        require(length in 1..MAX_PAYLOAD_BYTES) { "Incoming sync frame size is invalid." }
+        val length = payloadLength(frame.copyOfRange(0, HEADER_SIZE))
         require(frame.size == HEADER_SIZE + length) { "Sync frame length does not match its payload." }
         return frame.copyOfRange(HEADER_SIZE, frame.size)
     }
