@@ -46,4 +46,25 @@ class VaultControllerTest {
         assertFails { controller.unlock("wrong passphrase entirely".toCharArray(), envelope) }
         assertEquals(VaultState.LOCKED, controller.state)
     }
+    @Test
+    fun appliesUpdatedIdleTimeoutWithoutResettingLastActivity() {
+        var now = 0L
+        val controller = VaultController(nowMillis = { now }, idleTimeoutMillis = 60_000L)
+        controller.create("correct horse battery staple".toCharArray())
+        now = 70_000L
+        controller.setIdleTimeoutMillis(120_000L)
+        assertEquals(VaultState.UNLOCKED, controller.state)
+        controller.setIdleTimeoutMillis(60_000L)
+        assertEquals(VaultState.LOCKED, controller.state)
+    }
+
+    @Test
+    fun rejectsAutoLockTimeoutOutsideOneToSixtyMinutes() {
+        val controller = VaultController(nowMillis = { 0L })
+        assertFails { controller.setIdleTimeoutMillis(59_999L) }
+        assertFails { controller.setIdleTimeoutMillis(3_600_001L) }
+        controller.setIdleTimeoutMillis(60_000L)
+        controller.setIdleTimeoutMillis(3_600_000L)
+    }
+
 }
