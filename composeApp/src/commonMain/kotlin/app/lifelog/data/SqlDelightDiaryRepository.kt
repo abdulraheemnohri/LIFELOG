@@ -41,6 +41,14 @@ class SqlDelightDiaryRepository(private val database: DiaryDatabase) : DiaryRepo
         queries.deleteById(id)
     }
 
+    override suspend fun readSettings(): Map<String, String> =
+        queries.selectAllSettings().executeAsList().associate { it.setting_key to it.setting_value }
+
+    override suspend fun writeSetting(key: String, value: String) {
+        require(key.isNotBlank()) { "Setting key must not be blank" }
+        queries.upsertSetting(setting_key = key, setting_value = value)
+    }
+
     private fun encodeTags(tags: List<String>): String =
         tags.joinToString(separator = ",") { tag ->
             tag.replace("\\", "\\\\").replace(",", "\\,")
