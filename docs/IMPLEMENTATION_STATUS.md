@@ -12,25 +12,24 @@
 - Desktop JVM tests cover repository create/read/update/delete, tag round-trip, and settings persistence round-trip.
 - App preferences (appearance, compact layout, biometric preference, reminder preference, sync toggles and analytics preference) are persisted in a local SQLite settings table.
 - Deterministic local statistics; no AI or analytics SDK.
+- CI produces a downloadable Android debug APK (artifact retention: 14 days).
 
 ## Important integration and security limits
 
 - SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented.
-- Android debug assembly and Windows desktop/JVM test jobs have passed in CI for commit `40692a66`.
-- CI successfully published the Android debug APK artifact on the first packaging run.
-- Windows desktop compilation and packaging succeeded, but the first upload glob targeted the wrong output folder. The workflow now searches actual MSI/EXE/ZIP package outputs and fails clearly if none are produced; this fix is awaiting CI verification.
+- The Windows desktop/JVM test task passes. The Windows packaging job previously failed because no native application image was being generated; CI now invokes Compose's `createDistributable` task, verifies the generated EXE, and uploads the portable app directory. This correction is pending a successful CI run.
 - No AES-GCM / Argon2id implementation is wired. Vault creation, biometric key release and recovery are not enabled.
 - Persisted settings are local plaintext key/value preferences; security-sensitive controls are still UI preferences only and do not activate biometric key protection, reminders, or sync.
-- No media capture/encryption, export/import, reminders, digital legacy, authenticated pairing or sync transport is implemented.
-- No APK or installer is claimed until CI completes and artifacts are verified.
+- Media capture/encryption, export/import, reminders, digital legacy, authenticated pairing and sync transport are not implemented.
+- Android artifact is a debug build, not a signed production release.
 
-## Next implementation gates
+## Remaining implementation gates
 
-1. Verify the new Android and Windows downloadable artifacts are produced by CI; resolve packaging issues.
-2. Add platform key storage and vetted cryptographic libraries; implement encrypted-at-rest storage before real diary use.
-3. Add explicit schema migration tests and migration/rollback handling for existing databases.
-4. Implement media import/capture and encrypted media storage.
-5. Implement goals, habits, mood, timeline, capsules, dreams and travel workflows.
-6. Implement authenticated pairing, encrypted outbox/inbox and self-hostable relay.
-7. Add export/restore, backup verification, device revocation and digital legacy.
-8. Add accessibility, localization, UI tests and signed release pipeline.
+1. Verify the portable Windows app artifact in CI.
+2. Integrate vetted cryptographic libraries and platform key storage; implement encrypted-at-rest storage before real diary use.
+3. Add schema migration, transactional plaintext conversion, backup and rollback tests.
+4. Implement photo/video/voice capture and encrypted media storage.
+5. Build dedicated goals, habits, mood history, timeline, capsules, dreams and travel workflows.
+6. Implement authenticated device pairing, encrypted sync outbox/inbox and a self-hostable relay.
+7. Add encrypted export/restore, recovery verification, device revocation and digital legacy.
+8. Complete accessibility, localization, UI tests, signing and release automation.
