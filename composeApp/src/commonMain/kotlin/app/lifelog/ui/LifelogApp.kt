@@ -170,12 +170,7 @@ fun LifelogApp(
     DisposableEffect(repository) {
         onDispose { repository?.close() }
     }
-    var biometric by remember { mutableStateOf(true) }
-    var reminders by remember { mutableStateOf(false) }
-    var wifiOnly by remember { mutableStateOf(true) }
-    var syncEnabled by remember { mutableStateOf(false) }
     var compact by remember { mutableStateOf(false) }
-    var analytics by remember { mutableStateOf(false) }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
 
@@ -184,12 +179,7 @@ fun LifelogApp(
         try {
             val saved = repo.readSettings()
             dark = saved["appearance.dark"]?.toBooleanStrictOrNull() ?: dark
-            biometric = saved["privacy.biometric"]?.toBooleanStrictOrNull() ?: biometric
-            reminders = saved["reminders.enabled"]?.toBooleanStrictOrNull() ?: reminders
-            wifiOnly = saved["sync.wifiOnly"]?.toBooleanStrictOrNull() ?: wifiOnly
-            syncEnabled = saved["sync.enabled"]?.toBooleanStrictOrNull() ?: syncEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
-            analytics = saved["privacy.analytics"]?.toBooleanStrictOrNull() ?: analytics
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             repo.setAutoLockTimeoutMinutes(autoLockMinutes)
             syncOptions = saved.filterKeys { it.startsWith("sync.") }
@@ -277,9 +267,7 @@ fun LifelogApp(
                             if (!wide) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Close" else "⚙") }
                         }
                         if (showSettings) SettingsScreen(
-                            biometric, { biometric = it; persistSetting("privacy.biometric", it) }, reminders, { reminders = it; persistSetting("reminders.enabled", it) },
-                            wifiOnly, { wifiOnly = it; persistSetting("sync.wifiOnly", it) }, syncEnabled, { syncEnabled = it; persistSetting("sync.enabled", it) },
-                            compact, { compact = it; persistSetting("appearance.compact", it) }, analytics, { analytics = it; persistSetting("privacy.analytics", it) },
+                            compact, { compact = it; persistSetting("appearance.compact", it) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
@@ -785,12 +773,7 @@ private fun VaultGate(
 
 @Composable
 private fun SettingsScreen(
-    biometric: Boolean, setBiometric: (Boolean) -> Unit,
-    reminders: Boolean, setReminders: (Boolean) -> Unit,
-    wifiOnly: Boolean, setWifiOnly: (Boolean) -> Unit,
-    syncEnabled: Boolean, setSyncEnabled: (Boolean) -> Unit,
     compact: Boolean, setCompact: (Boolean) -> Unit,
-    analytics: Boolean, setAnalytics: (Boolean) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
