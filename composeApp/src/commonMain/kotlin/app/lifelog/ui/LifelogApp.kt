@@ -54,7 +54,8 @@ fun LifelogApp(
     onOcrScriptChange: (String) -> Unit = {},
     onStartOcr: (String) -> Unit = {},
     onStartOcrCamera: (String) -> Unit = {},
-    onClearOcr: () -> Unit = {}
+    onClearOcr: () -> Unit = {},
+    onDownloadOcrModel: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -172,6 +173,7 @@ fun LifelogApp(
     }
     var compact by remember { mutableStateOf(false) }
     var autoLockMinutes by remember { mutableStateOf(5) }
+    var ocrEnabled by remember { mutableStateOf(true) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repository) {
@@ -181,6 +183,7 @@ fun LifelogApp(
             dark = saved["appearance.dark"]?.toBooleanStrictOrNull() ?: dark
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
+            ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
             repo.setAutoLockTimeoutMinutes(autoLockMinutes)
             syncOptions = saved.filterKeys { it.startsWith("sync.") }
         } catch (error: Exception) {
@@ -269,11 +272,13 @@ fun LifelogApp(
                         if (showSettings) SettingsScreen(
                             compact, { compact = it; persistSetting("appearance.compact", it) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
+                            ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
+                            ocrAvailable, onDownloadOcrModel,
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -775,6 +780,8 @@ private fun VaultGate(
 private fun SettingsScreen(
     compact: Boolean, setCompact: (Boolean) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
+    ocrEnabled: Boolean, setOcrEnabled: (Boolean) -> Unit,
+    ocrAvailable: Boolean, onDownloadOcrModel: () -> Unit,
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit
@@ -786,6 +793,11 @@ private fun SettingsScreen(
         item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
         item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
+        item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
+        item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
+        item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
+        item { OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download / manage OCR model") } }
+        item { Text("Android models are bundled with the app and do not need a separate download. Windows downloads Xiaomi-OCR-0 to the local Ollama model store; allow about 1.8 GB of disk space.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item {
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
