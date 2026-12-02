@@ -1,54 +1,74 @@
 package app.lifelog
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lifelog.domain.LifelogFeature
-import app.lifelog.domain.ThemeMode
-
-private val Ink = androidx.compose.ui.graphics.Color(0xFF18221F)
-private val Sage = androidx.compose.ui.graphics.Color(0xFF58766A)
-private val Canvas = androidx.compose.ui.graphics.Color(0xFFF5F4EF)
+import androidx.compose.ui.window.Dialog
+import app.lifelog.domain.*
+import kotlinx.datetime.Clock
 
 @Composable
 fun LifelogApp() {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    val scheme = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB5D2C3), background = androidx.compose.ui.graphics.Color(0xFF111815), surface = androidx.compose.ui.graphics.Color(0xFF1A2420)) else lightColorScheme(primary = Sage, background = Canvas, surface = androidx.compose.ui.graphics.Color.White)
+    var search by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<DiaryEntry?>(null) }
+    var editorOpen by remember { mutableStateOf(false) }
+    val entries = remember { mutableStateListOf<DiaryEntry>() }
+    var biometric by remember { mutableStateOf(true) }
+    var reminders by remember { mutableStateOf(false) }
+    var wifiOnly by remember { mutableStateOf(true) }
+    var syncEnabled by remember { mutableStateOf(false) }
+    var compact by remember { mutableStateOf(false) }
+    var analytics by remember { mutableStateOf(false) }
+    val scheme = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB5D2C3), background = androidx.compose.ui.graphics.Color(0xFF111815), surface = androidx.compose.ui.graphics.Color(0xFF1A2420)) else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF58766A), background = androidx.compose.ui.graphics.Color(0xFFF5F4EF), surface = androidx.compose.ui.graphics.Color.White)
+
     MaterialTheme(colorScheme = scheme) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints {
                 val wide = maxWidth >= 760.dp
                 Row(Modifier.fillMaxSize()) {
-                    if (wide && !showSettings) NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-                        Spacer(Modifier.height(18.dp))
-                        Text("L", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(18.dp))
-                        LifelogFeature.entries.forEach { feature ->
-                            NavigationRailItem(selected == feature, onClick = { selected = feature }, icon = { Text(feature.label.take(1)) }, label = { Text(feature.label) }, alwaysShowLabel = false)
+                    if (wide) {
+                        NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                            Spacer(Modifier.height(12.dp))
+                            Text("L", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp))
+                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.JOURNAL, onClick = { showSettings = false; selected = LifelogFeature.JOURNAL }, icon = { Text("✎") }, label = { Text("Journal") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.MEMORIES, onClick = { showSettings = false; selected = LifelogFeature.MEMORIES }, icon = { Text("▧") }, label = { Text("Memories") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.MOOD, onClick = { showSettings = false; selected = LifelogFeature.MOOD }, icon = { Text("♥") }, label = { Text("Mood") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.TIMELINE, onClick = { showSettings = false; selected = LifelogFeature.TIMELINE }, icon = { Text("◷") }, label = { Text("Timeline") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.INSIGHTS, onClick = { showSettings = false; selected = LifelogFeature.INSIGHTS }, icon = { Text("▥") }, label = { Text("Insights") }, alwaysShowLabel = false)
+                            Spacer(Modifier.weight(1f))
+                            NavigationRailItem(selected = showSettings, onClick = { showSettings = true }, icon = { Text("⚙") }, label = { Text("Settings") }, alwaysShowLabel = false)
                         }
-                        Spacer(Modifier.weight(1f))
-                        NavigationRailItem(showSettings, { showSettings = true }, icon = { Text("⚙") }, label = { Text("Settings") })
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(if (showSettings) "PREFERENCES" else "YOUR PRIVATE SPACE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(if (showSettings) "YOUR PREFERENCES" else "YOUR PRIVATE SPACE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineMedium)
                             }
                             TextButton(onClick = { dark = !dark }) { Text(if (dark) "☀ Light" else "☾ Dark") }
                             if (!wide) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Close" else "⚙") }
                         }
-                        if (showSettings) SettingsScreen()
-                        else DashboardScreen(selected, wide)
-                        if (!wide) NavigationBar {
-                            listOf(LifelogFeature.JOURNAL, LifelogFeature.MEMORIES, LifelogFeature.MOOD, LifelogFeature.TIMELINE, LifelogFeature.GOALS).forEach { feature ->
+                        if (showSettings) SettingsScreen(
+                            biometric, { biometric = it }, reminders, { reminders = it },
+                            wifiOnly, { wifiOnly = it }, syncEnabled, { syncEnabled = it },
+                            compact, { compact = it }, analytics, { analytics = it }
+                        ) else when (selected) {
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> entries.removeAll { it.id == id } }, { id -> entries.replaceAll { e -> if (e.id == id) e.copy(isFavorite = !e.isFavorite) else e } }, wide, compact)
+                            LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
+                            else -> FeatureScreen(selected, entries.size, { selected = LifelogFeature.JOURNAL }, { editing = null; editorOpen = true })
+                        }
+                        if (!wide && !showSettings) NavigationBar {
+                            val nav = listOf(LifelogFeature.JOURNAL, LifelogFeature.MEMORIES, LifelogFeature.MOOD, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS)
+                            nav.forEach { feature ->
                                 NavigationBarItem(selected == feature, { selected = feature }, icon = { Text(feature.label.take(1)) }, label = { Text(feature.label.substringBefore(' ')) })
                             }
                         }
@@ -57,11 +77,38 @@ fun LifelogApp() {
             }
         }
     }
+    if (editorOpen) EntryEditorDialog(
+        initial = editing,
+        onDismiss = { editorOpen = false; editing = null },
+        onSave = { draft ->
+            val now = Clock.System.now()
+            val previous = editing
+            val entry = DiaryEntry(
+                id = previous?.id ?: "entry-${now.toEpochMilliseconds()}-${entries.size}",
+                title = draft.normalizedTitle.ifBlank { "Untitled memory" },
+                body = draft.normalizedBody,
+                createdAt = previous?.createdAt ?: now,
+                mood = draft.mood,
+                tags = draft.tags,
+                isFavorite = previous?.isFavorite ?: false
+            )
+            if (previous == null) entries.add(0, entry) else entries.replaceAll { if (it.id == entry.id) entry else it }
+            editorOpen = false
+            editing = null
+        }
+    )
 }
 
 @Composable
-private fun DashboardScreen(feature: LifelogFeature, wide: Boolean) {
-    LazyColumn(contentPadding = PaddingValues(horizontal = if (wide) 32.dp else 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun JournalScreen(
+    entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit, onCreate: () -> Unit,
+    onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
+    wide: Boolean, compact: Boolean
+) {
+    val filtered = entries.filter { entry ->
+        search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
+    }
+    LazyColumn(contentPadding = PaddingValues(horizontal = if (wide) 32.dp else 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         item {
             Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(24.dp)) {
@@ -69,31 +116,73 @@ private fun DashboardScreen(feature: LifelogFeature, wide: Boolean) {
                     Spacer(Modifier.height(8.dp))
                     Text("Your memories stay yours. Write freely, even offline.")
                     Spacer(Modifier.height(18.dp))
-                    Button(onClick = { }) { Text("＋ New diary entry") }
+                    Button(onClick = onCreate) { Text("＋ New diary entry") }
                 }
             }
         }
-        item { Text("YOUR JOURNAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+        item { OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), label = { Text("Search entries, tags…") }, singleLine = true, shape = RoundedCornerShape(16.dp)) }
+        item { Text("YOUR JOURNAL · ${entries.size} entries", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+        if (filtered.isEmpty()) item {
+            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Today", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(6.dp))
-                    Text("No entries yet. Start with one small moment.")
-                    Spacer(Modifier.height(14.dp))
-                    OutlinedButton(onClick = { }) { Text("Write today's entry") }
+                    Text(if (search.isBlank()) "Your story starts here" else "No matching entries", style = MaterialTheme.typography.titleLarge)
+                    Text(if (search.isBlank()) "Create your first entry and capture a small moment." else "Try another word or tag.")
+                    if (search.isBlank()) OutlinedButton(onClick = onCreate) { Text("Write today's entry") }
                 }
             }
         }
-        item { Text("EXPLORE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
-        items(LifelogFeature.entries.size) { index ->
-            val item = LifelogFeature.entries[index]
-            Card(onClick = { }, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.label.take(1), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) { Text(item.label, style = MaterialTheme.typography.titleMedium); Text(item.subtitle, style = MaterialTheme.typography.bodySmall) }
-                    Text("›", style = MaterialTheme.typography.headlineSmall)
+        items(filtered, key = { it.id }) { entry ->
+            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(if (compact) 14.dp else 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.title, style = MaterialTheme.typography.titleLarge)
+                            Text(entry.createdAt.toString().replace("T", " · ").substringBefore('.'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        }
+                        TextButton(onClick = { onFavorite(entry.id) }) { Text(if (entry.isFavorite) "★" else "☆") }
+                        TextButton(onClick = { onEdit(entry) }) { Text("Edit") }
+                        TextButton(onClick = { onDelete(entry.id) }) { Text("Delete") }
+                    }
+                    if (entry.body.isNotBlank()) Text(entry.body, maxLines = 8, style = MaterialTheme.typography.bodyLarge)
+                    entry.mood?.let { Text("Mood: ${it.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                    if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
+        item { Text("LOCAL PROTOTYPE · Entries are not yet encrypted or saved after closing the app.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun EntryEditorDialog(initial: DiaryEntry?, onDismiss: () -> Unit, onSave: (EntryDraft) -> Unit) {
+    var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
+    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
+    var mood by remember(initial?.id) { mutableStateOf(initial?.mood) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (initial == null) "New memory" else "Edit memory", style = MaterialTheme.typography.headlineSmall)
+                OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(body, { body = it; error = null }, label = { Text("Your memory") }, modifier = Modifier.fillMaxWidth().heightIn(min = 130.dp), minLines = 4)
+                OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("How did it feel?", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    Mood.entries.forEach { item ->
+                        FilterChip(selected = mood == item, onClick = { mood = if (mood == item) null else item }, label = { Text(item.name.take(3)) })
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Button(onClick = {
+                        val draft = EntryDraft(title, body, mood, tags)
+                        when (val result = draft.validate()) {
+                            DraftValidation.Valid -> onSave(draft)
+                            is DraftValidation.Invalid -> error = result.message
+                        }
+                    }) { Text("Save entry") }
                 }
             }
         }
@@ -101,30 +190,79 @@ private fun DashboardScreen(feature: LifelogFeature, wide: Boolean) {
 }
 
 @Composable
-private fun SettingsScreen() {
-    var biometric by remember { mutableStateOf(true) }
-    var reminders by remember { mutableStateOf(false) }
-    var wifiOnly by remember { mutableStateOf(true) }
-    var compact by remember { mutableStateOf(false) }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun InsightsScreen(entries: List<DiaryEntry>) {
+    val stats = remember(entries) { LifeInsightsCalculator.calculate(entries) }
+    LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Your life, in numbers", style = MaterialTheme.typography.headlineSmall) }
+        item { Text("Calculated on this device. No AI, no account, no network.", style = MaterialTheme.typography.bodyMedium) }
+        item { StatCard("Entries", stats.totalEntries.toString(), "Memories written") }
+        item { StatCard("Favorites", stats.favoriteEntries.toString(), "Moments marked special") }
+        item { StatCard("Days journaled", stats.daysWithEntries.toString(), "Distinct dates with entries") }
+        item { Text("Mood distribution", style = MaterialTheme.typography.titleLarge) }
+        Mood.entries.forEach { mood -> item { StatCard(mood.name.lowercase().replaceFirstChar { it.uppercase() }, (stats.moodCounts[mood] ?: 0).toString(), "Entries with this mood") } }
+        item { Text("Common tags", style = MaterialTheme.typography.titleLarge) }
+        if (stats.topTags.isEmpty()) item { Text("Tags will appear here after you add them to entries.") }
+        stats.topTags.forEach { (tag, count) -> item { StatCard("#$tag", count.toString(), "Tagged entries") } }
+    }
+}
+
+@Composable
+private fun StatCard(title: String, value: String, detail: String) {
+    Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall) }
+            Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun FeatureScreen(feature: LifelogFeature, entryCount: Int, onJournal: () -> Unit, onCreate: () -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
+        item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
+        item {
+            Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Feature workspace", style = MaterialTheme.typography.titleLarge)
+                    Text("This module is being built on top of the local diary foundation. The current prototype has $entryCount journal entries in memory.")
+                    Button(onClick = onCreate) { Text("＋ Capture a memory") }
+                    OutlinedButton(onClick = onJournal) { Text("Open journal") }
+                }
+            }
+        }
+        item { Text("This screen is a module entry point. Dedicated workflows, storage and security tests are still required.", style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    biometric: Boolean, setBiometric: (Boolean) -> Unit,
+    reminders: Boolean, setReminders: (Boolean) -> Unit,
+    wifiOnly: Boolean, setWifiOnly: (Boolean) -> Unit,
+    syncEnabled: Boolean, setSyncEnabled: (Boolean) -> Unit,
+    compact: Boolean, setCompact: (Boolean) -> Unit,
+    analytics: Boolean, setAnalytics: (Boolean) -> Unit
+) {
+    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
-        item { SettingToggle("Biometric unlock", "Use your device's secure authentication", biometric) { biometric = it } }
-        item { SettingRow("Automatic lock", "After 1 minute") }
-        item { SettingRow("Encrypted vault", "Encryption setup required before production use") }
-        item { SettingRow("Recovery key", "Create and verify a recovery key") }
-        item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp)) }
-        item { SettingRow("Device pairing", "Pair another trusted device") }
-        item { SettingToggle("Wi-Fi only", "Restrict background sync to Wi-Fi", wifiOnly) { wifiOnly = it } }
-        item { SettingRow("Sync status", "Local-only • no device paired") }
-        item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp)) }
-        item { SettingToggle("Daily reminder", "Choose a private journaling reminder", reminders) { reminders = it } }
-        item { SettingToggle("Compact layout", "Reduce spacing and card height", compact) { compact = it } }
-        item { SettingRow("Appearance", "System / Light / Dark") }
-        item { SettingRow("Language", "System default") }
-        item { SettingRow("Export & backup", "Create an encrypted archive") }
-        item { SettingRow("Digital legacy", "Configure trusted recipient and instructions") }
-        item { SettingRow("About LIFELOG", "Version 0.1.0 • Apache 2.0") }
-        item { Text("No advertising SDKs. No mandatory subscription. No AI processing.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
+        item { SettingToggle("Biometric unlock", "UI preference only; secure key release is not wired", biometric, setBiometric) }
+        item { SettingRow("Automatic lock", "Policy model: 1 minute • platform lock integration pending") }
+        item { SettingRow("Encrypted vault", "AES-GCM key lifecycle is not yet connected") }
+        item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
+        item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
+        item { SettingToggle("Automatic sync", "Off until secure pairing and encrypted transport are ready", syncEnabled, setSyncEnabled) }
+        item { SettingToggle("Wi-Fi only", "Preferred sync network", wifiOnly, setWifiOnly) }
+        item { SettingRow("Device pairing", "No devices paired") }
+        item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
+        item { SettingToggle("Daily reminder", "Reminder scheduling is not yet connected", reminders, setReminders) }
+        item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
+        item { SettingRow("Appearance", "Use the Light / Dark control in the header") }
+        item { SettingRow("Language", "System language • localization pending") }
+        item { SettingRow("Export & backup", "Encrypted archive workflow pending") }
+        item { SettingRow("Digital legacy", "Trusted recipient workflow pending") }
+        item { SettingToggle("Anonymous analytics", "Disabled by default; no analytics SDK is included", analytics, setAnalytics) }
+        item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · no AI processing.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
     }
 }
 
@@ -133,13 +271,17 @@ private fun SettingToggle(title: String, detail: String, checked: Boolean, onCha
     Card(shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall) }
-            Switch(checked, onChange)
+            Switch(checked = checked, onCheckedChange = onChange)
         }
     }
 }
+
 @Composable
 private fun SettingRow(title: String, detail: String) {
     Card(shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall) }
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
