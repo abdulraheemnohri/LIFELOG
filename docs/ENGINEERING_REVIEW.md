@@ -98,3 +98,11 @@ Keep core diary functionality offline-first and AI-free. Donation support can re
 - Biometric unlock and reminders remain clearly marked unavailable; Android biometric unlock is not claimed. The vault remains passphrase-based, with the configured inactivity timeout and Android foreground-exit lock.
 - This cleanup does not close the platform key-protection, backup/recovery, notification scheduling, automatic sync, or telemetry release gates.
 - Source revision: `296dd885b55f97803db3262db5e0b9b0da46a24c5bf33b9b9021fbec045b97c3`; no CI result is claimed for this change.
+
+## OCR model controls and launcher branding review
+
+- Common settings now persist `ocr.enabled`; Journal OCR entry points are gated by this setting. This is a UI capability gate, not a runtime unload of the bundled Android ML Kit libraries.
+- Android ML Kit recognizers are bundled dependencies. The Android model-management action reports that separate downloads are not applicable; no dynamic model downloader is claimed.
+- Windows model download is delegated to `ollama pull longwayxu/xiaomi-ocr-0:bf16` through ProcessBuilder. The user must install Ollama first; the model download is optional and network-dependent. Recognition still permits only loopback Ollama.
+- Added an Android vector launcher icon and configured it as the app and round icon. Desktop packaging icon branding is not yet configured.
+- Download process execution, Windows model download, Android/Windows builds and UI behavior have not been verified by a fresh CI run or physical-device test.
