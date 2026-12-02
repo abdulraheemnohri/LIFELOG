@@ -17,6 +17,7 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Goals and habits workspace
 - Create, edit and delete goal/habit workspace records.
+- Mark a goal complete directly from its workspace card; the update is persisted to the platform database.
 - Store status, target date, notes and tags.
 - Calculate total, completed, active, overdue and completion percentage from saved records.
 - Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses. This is a goal summary, not yet a recurring habit scheduler or streak engine.
@@ -33,8 +34,8 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Time capsules
 - Capsule records can be created, edited and deleted with a target date.
-- Future-dated capsules are classified as sealed; capsules dated today or earlier are available.
-- This is currently a visibility/status rule only. It does not yet encrypt capsule contents or enforce a vault unlock gate.
+- Future-dated capsules are classified as sealed; their body is hidden in the capsule list, edit action is unavailable, and they are excluded from the unified timeline until the unlock date.
+- This is currently a UI visibility/status rule only. It does not encrypt capsule content at rest or prevent direct database access. It does not yet encrypt capsule contents or enforce a vault unlock gate.
 
 ### Other workspaces
 - Media memories, dreams, travel and digital legacy currently have generic local record CRUD only.
