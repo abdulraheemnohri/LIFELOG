@@ -34,6 +34,23 @@ internal object DesktopOcrProcessor {
         .followRedirects(HttpClient.Redirect.NEVER)
         .build()
 
+
+    /** Downloads the optional model into the user's local Ollama model store. */
+    fun downloadModel(onProgress: (String) -> Unit = {}) {
+        val process = try {
+            ProcessBuilder("ollama", "pull", DEFAULT_MODEL)
+                .redirectErrorStream(true)
+                .start()
+        } catch (error: Exception) {
+            throw IllegalStateException("Ollama CLI was not found. Install Ollama for Windows, then retry.", error)
+        }
+        process.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach { line -> onProgress(line.take(500)) }
+        }
+        val exit = process.waitFor()
+        require(exit == 0) { "Ollama model download failed (exit code $exit). Check network access and free disk space." }
+    }
+
     fun recognize(file: File, endpoint: String = DEFAULT_ENDPOINT, model: String = DEFAULT_MODEL): String {
         require(file.isFile && file.canRead()) { "Selected document cannot be read." }
         val extension = file.extension.lowercase()
