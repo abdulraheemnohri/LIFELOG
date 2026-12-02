@@ -38,7 +38,14 @@ fun LifelogApp(
     onForgetTrustedDevice: (String) -> Unit = {},
     onDiscoverPeers: () -> Unit = {},
     onStartLanVisibility: () -> Unit = {},
-    onStopLanVisibility: () -> Unit = {}
+    onStopLanVisibility: () -> Unit = {},
+    pendingPeerFingerprint: String? = null,
+    secureSyncStatus: String = "",
+    dataRefreshSignal: Int = 0,
+    onStartSecureListener: () -> Unit = {},
+    onConnectSecurePeer: (app.lifelog.sync.NearbySyncPeer) -> Unit = {},
+    onApproveSecureSync: (DiaryRepository, Boolean) -> Unit = { _, _ -> },
+    onRejectSecurePeer: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -120,6 +127,11 @@ fun LifelogApp(
         entries.addAll(repo.listEntries())
         featureRecords.clear()
         featureRecords.addAll(repo.listFeatureRecords())
+    }
+    LaunchedEffect(dataRefreshSignal, repository, vaultUnlocked) {
+        if (dataRefreshSignal > 0 && vaultUnlocked) {
+            repository?.let { runCatching { loadPrivateData(it) } }
+        }
     }
     fun unlockOrCreateVault(passphrase: CharArray, create: Boolean) {
         scope.launch {
@@ -331,6 +343,15 @@ fun LifelogApp(
         onDiscoverPeers = onDiscoverPeers,
         onStartLanVisibility = onStartLanVisibility,
         onStopLanVisibility = onStopLanVisibility,
+        pendingPeerFingerprint = pendingPeerFingerprint,
+        secureSyncStatus = secureSyncStatus,
+        onStartSecureListener = onStartSecureListener,
+        onConnectSecurePeer = onConnectSecurePeer,
+        onApproveSecureSync = { send ->
+            val activeRepository = repository
+            if (activeRepository != null) onApproveSecureSync(activeRepository, send)
+        },
+        onRejectSecurePeer = onRejectSecurePeer,
         onDismiss = { syncCenterOpen = false }
     )
     if (editorOpen) EntryEditorDialog(
