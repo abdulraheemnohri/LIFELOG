@@ -73,3 +73,16 @@
 - Added vault metadata store tests for save/load/clear, malformed hex, odd-length values and oversized envelopes; added the multiplatform coroutine test dependency.
 - Corrected malformed low-nibble vault metadata decoding to throw IllegalArgumentException consistently.
 - No Android/Windows build result is confirmed for these commits yet. The GitHub status endpoint currently reports no checks for the inspected commit.
+
+
+## Local encrypted vault integration milestone
+
+- Added a common `VaultEncryptedDiaryRepository` decorator around Android Room and Windows SQLite repositories.
+- The app now requires vault creation on first launch or passphrase unlock on subsequent launches before loading private records.
+- Diary title, body, mood, tags and favorite state are encrypted as an authenticated record payload. Workspace feature, title, body, target date, status and tags are encrypted.
+- Record IDs and creation timestamps remain plaintext for stable row identity and ordering.
+- Existing plaintext rows migrate incrementally after vault creation/unlock. The migration is idempotent per row and can resume after interruption.
+- Private record reads and writes are blocked while the vault is locked. A manual Lock action clears the visible in-memory record lists.
+- Added common tests for migration/encryption round-trip, lock gating and wrong-passphrase rejection.
+- This is not the final platform key-storage implementation: Android Keystore, Windows DPAPI/CNG, proactive background lock, encrypted media and encrypted backup remain outstanding.
+- No build/test result is confirmed for this commit series yet. Verify Android and Windows CI before using this build with important personal records.
