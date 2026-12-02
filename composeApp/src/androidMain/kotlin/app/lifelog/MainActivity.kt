@@ -40,7 +40,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createPairingInvite() {
-        val random = ByteArray(16).also(SecureRandom()::nextBytes)
+        val random = ByteArray(16)
+        SecureRandom().nextBytes(random)
         val token = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         random.fill(0)
         val expiresAt = System.currentTimeMillis() + 5 * 60 * 1000L
