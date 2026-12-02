@@ -31,7 +31,7 @@ object AndroidSyncArchiveTransfer {
         require(archive.isNotEmpty() && archive.size <= MAX_ARCHIVE_BYTES) {
             "Sync archive must be between 1 byte and 128 MiB."
         }
-        val digest = MessageDigest.getInstance("SHA-256").digest(archive)
+        val digest = MessageDigest.getInstance("SHA-256").digest(output)
         val chunkCount = (archive.size + CHUNK_BYTES - 1) / CHUNK_BYTES
         val manifest = ByteBuffer.allocate(manifestMagic.size + 8 + 4 + DIGEST_BYTES)
             .order(ByteOrder.BIG_ENDIAN)
