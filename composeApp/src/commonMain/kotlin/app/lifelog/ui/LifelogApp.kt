@@ -62,7 +62,7 @@ fun LifelogApp() {
                             wifiOnly, { wifiOnly = it }, syncEnabled, { syncEnabled = it },
                             compact, { compact = it }, analytics, { analytics = it }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> entries.removeAll { it.id == id } }, { id -> entries.replaceAll { e -> if (e.id == id) e.copy(isFavorite = !e.isFavorite) else e } }, wide, compact)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> entries.removeAll { it.id == id } }, { id -> entries[index] = entries[index].copy(isFavorite = !entries[index].isFavorite) }, wide, compact)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(selected, entries.size, { selected = LifelogFeature.JOURNAL }, { editing = null; editorOpen = true })
                         }
@@ -92,7 +92,7 @@ fun LifelogApp() {
                 tags = draft.tags,
                 isFavorite = previous?.isFavorite ?: false
             )
-            if (previous == null) entries.add(0, entry) else entries.replaceAll { if (it.id == entry.id) entry else it }
+            if (previous == null) entries.add(0, entry) else entries[index] = entry
             editorOpen = false
             editing = null
         }
