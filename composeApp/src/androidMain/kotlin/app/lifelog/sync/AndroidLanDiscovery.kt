@@ -7,12 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-data class NearbySyncPeer(
-    val serviceName: String,
-    val hostAddress: String,
-    val port: Int
-)
-
 /** Android Network Service Discovery for peers on the current Wi-Fi LAN. */
 class AndroidLanDiscovery(context: Context) {
     private val manager = context.applicationContext.getSystemService(NsdManager::class.java)
