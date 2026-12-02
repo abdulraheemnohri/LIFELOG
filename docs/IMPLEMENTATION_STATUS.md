@@ -182,3 +182,11 @@
 - Send and receive use independent locks so a caller can run full-duplex I/O. Closing the session closes the socket first to unblock a pending read, then clears codec secrets.
 - The older `connect` and `accept` pairing-only APIs remain available and retain their original behavior.
 - This is a transport API, not a finished sync feature: no LIFEARCH serialization/transfer, receiver import transaction, progress/cancellation protocol, UI approval flow, automatic discovery-to-session wiring, Bluetooth session, or Windows counterpart is connected yet. The caller must still obtain explicit user approval before persisting the verified peer as trusted. Device-to-device tests are required before relying on this on real diary data.
+
+## Authenticated Android archive transfer foundation
+
+- Added raw LIFEARCH export/import entry points intended only for use inside the authenticated session. The existing passphrase-encrypted LIFESYNC file/USB archive path remains separate.
+- Added a stop-and-wait transfer protocol over `AndroidAuthenticatedSyncSession`: bounded manifest (maximum 128 MiB), 4 MiB chunks, per-chunk acknowledgements, ordered chunk indexes, final SHA-256 verification and completion acknowledgement. Each protocol message is separately protected by the session AES-GCM record layer.
+- Added a 120-second read timeout after successful pairing so large archive chunks are not constrained by the shorter handshake timeout.
+- Added Android unit coverage for multi-chunk transfer over a local TCP socket pair, in addition to record encryption/replay/tamper tests.
+- The transfer returns plaintext archive bytes to the caller; callers must clear them after import. This transfer layer does not itself call the repository import method, show a user approval screen, resolve conflicts, or update last-sync metadata. Do not expose raw archive bytes in logs or persist them unencrypted.
