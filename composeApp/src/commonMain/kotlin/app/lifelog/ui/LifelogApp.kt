@@ -35,6 +35,7 @@ fun LifelogApp(platformContext: Any? = null) {
         try {
             val repo = createDiaryRepository(platformContext)
             repository = repo
+            repo.initialize()
             entries.clear()
             entries.addAll(repo.listEntries())
             featureRecords.clear()
