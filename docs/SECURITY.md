@@ -43,3 +43,26 @@ Before production:
 - Fuzz parsers and sync envelope handling.
 - Run dependency and static analysis scans.
 - Complete independent cryptographic and application security review.
+
+
+## Current local vault implementation
+
+The application now wraps both platform repositories with a common encrypted-repository boundary:
+
+- A random 256-bit vault master key is wrapped by the user's passphrase using the existing Argon2id + AES-GCM envelope.
+- Diary title/body, mood, tags and favorite state are encrypted as one authenticated record payload.
+- Workspace feature, title/body, target date, status and tags are encrypted as one authenticated record payload.
+- Stable row ID and creation timestamp remain visible to SQLite for identity and ordering. These metadata fields are not secret in this version.
+- Existing plaintext rows are migrated incrementally after vault creation or unlock. Each encrypted row is recognizable and a later unlock can resume a partially completed migration.
+- New record reads and writes are blocked while the vault is locked.
+- The passphrase-wrapped vault envelope remains in the local settings table. It is not the plaintext master key.
+
+## Current limitations and migration precautions
+
+- This version does not yet use Android Keystore or Windows DPAPI/CNG to protect key material.
+- The vault passphrase is the recovery mechanism. Losing it means the vault cannot be unlocked; there is no password reset bypass.
+- Settings and the database schema metadata remain plaintext. Record IDs and timestamps remain visible.
+- Decrypted records are present in application memory while the vault is open. Manual Lock clears the app's visible record lists, but proactive lifecycle/background locking and a UI inactivity timer are still pending.
+- The legacy migration is idempotent per row but is not one cross-platform database transaction. Keep a verified backup before first enabling the vault on important existing data.
+- No biometric unlock, encrypted media attachments, encrypted export/restore, or E2EE sync is implied by this local record encryption milestone.
+- The security implementation requires Android and Windows build/test verification and an independent review before production use.
