@@ -28,7 +28,7 @@ LIFELOG is an offline-first personal journal and memory vault. The product direc
 ## Technology direction
 
 - Kotlin Multiplatform + Compose Multiplatform
-- SQLDelight / SQLite local persistence
+- Android: Room / SQLite local persistence\n- Windows: SQLite JDBC through SQLDelight
 - AES-256-GCM and Argon2id using maintained cryptographic libraries
 - Android Keystore and Windows DPAPI/CNG key protection
 - Authenticated device pairing and ciphertext-only relay
@@ -37,7 +37,7 @@ Do not implement cryptographic primitives manually.
 
 ## Current implementation status
 
-The current prototype has adaptive shared UI, diary CRUD/search, mood/tags/favorites, SQLDelight persistence and deterministic statistics. Desktop JVM repository tests pass. CI publishes an Android debug APK. Windows CI is being updated to create and upload a portable application image. Diary fields and settings are currently stored as plaintext; **do not use this prototype for sensitive real diary content**.
+The current prototype has adaptive shared UI, diary CRUD/search, mood/tags/favorites and deterministic statistics. Android and Windows now select separate database implementations: Room on Android and SQLite JDBC on Windows. Android performs a one-time transactional import from the previous Android SQLDelight database into a new Room database while preserving the old file. CI builds the Android debug APK and Windows portable desktop app. Diary fields and settings are currently stored as plaintext; **do not use this prototype for sensitive real diary content**.
 
 The remaining modules listed above are not represented as complete merely because navigation placeholders exist. Encryption, recovery, media vault, pairing, sync, backup and digital legacy are not yet enabled. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
 
