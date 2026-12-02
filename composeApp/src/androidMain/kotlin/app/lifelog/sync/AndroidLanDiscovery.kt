@@ -12,10 +12,10 @@ class AndroidLanDiscovery(context: Context) {
     private val manager = context.applicationContext.getSystemService(NsdManager::class.java)
         ?: error("Android network service discovery is unavailable.")
 
-    fun advertise(port: Int, onStatus: (String) -> Unit = {}): AutoCloseable {
+    fun advertise(port: Int, deviceId: String, onStatus: (String) -> Unit = {}): AutoCloseable {
         require(port in 1..65535)
         val info = NsdServiceInfo().apply {
-            serviceName = "LIFELOG-" + android.os.Build.MODEL.take(18)
+            require(deviceId.matches(Regex("[A-Za-z0-9_-]{8,80}")))\n            serviceName = "LIFELOG-" + deviceId
             serviceType = SERVICE_TYPE
             setPort(port)
         }
@@ -55,7 +55,7 @@ class AndroidLanDiscovery(context: Context) {
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
                             val host = resolved.host?.hostAddress ?: return
                             val name = resolved.serviceName
-                            if (name.startsWith("LIFELOG-")) peers[name] = NearbySyncPeer(name, host, resolved.port)
+                            if (name.startsWith("LIFELOG-")) {\n                                val deviceId = name.removePrefix("LIFELOG-")\n                                if (deviceId.matches(Regex("[A-Za-z0-9_-]{8,80}"))) peers[deviceId] = NearbySyncPeer(name, host, resolved.port, deviceId)\n                            }
                         }
                     })
                 }
