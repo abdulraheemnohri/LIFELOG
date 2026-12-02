@@ -1,7 +1,7 @@
 # LIFELOG engineering review
 
 Review date: 2026-12-02
-Reviewed branch head: `548d092b2ba7` (`main`)
+Reviewed branch head: `75064b1f44b7` (`main`)
 Repository: `abdulraheemnohri/LIFELOG`
 Branch: `main`
 
@@ -50,7 +50,7 @@ LIFELOG is a functional Android-first diary prototype with a shared Compose UI, 
 
 GitHub Actions run `46923960929` for commit `392e9b0edf4a` passed both jobs: Android sync-security unit tests + debug APK assembly, and Windows desktop tests + portable application image creation.
 
-The current branch head `548d092b2ba7` includes two later commits that add duplicate-ID validation to the LIFEARCH encoder/decoder and tests for duplicate IDs in normal and crafted archives. No workflow run is currently associated with those commits, so these changes are committed but not yet CI-verified. CI compilation is not a substitute for two-device end-to-end testing or an independent security review.
+The current branch head `75064b1f44b7` includes duplicate-ID validation in the LIFEARCH encoder/decoder, tests for duplicate IDs in normal and crafted archives, and a fix to hash the correct archive byte buffer in both sender and receiver digest checks. Workflow run `46924222972` failed on an earlier revision because the sender referenced an undefined buffer variable; the latest commit corrects that compile error. No workflow run is currently associated with `75064b1f44b7`, so the duplicate-ID tests and digest fix are committed but not yet CI-verified. CI compilation is not a substitute for two-device end-to-end testing or an independent security review.
 
 ## Recommended implementation order
 
