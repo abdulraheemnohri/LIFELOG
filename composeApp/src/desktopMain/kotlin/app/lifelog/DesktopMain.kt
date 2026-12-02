@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.swing.JFileChooser
+import javax.swing.JOptionPane
 import javax.swing.filechooser.FileNameExtensionFilter
 
 fun main() = application {
@@ -32,6 +33,14 @@ fun main() = application {
                     }
                     if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                         val selected = chooser.selectedFile
+                        val consent = JOptionPane.showConfirmDialog(
+                            null,
+                            "Send this image only to Ollama at 127.0.0.1:11434 on this computer for Xiaomi-OCR-0 processing? The image will not be sent to a LAN or cloud service.",
+                            "Confirm local OCR",
+                            JOptionPane.YES_NO_OPTION,
+                            JOptionPane.QUESTION_MESSAGE
+                        )
+                        if (consent != JOptionPane.YES_OPTION) return@LifelogApp
                         ocrBusy = true
                         ocrText = null
                         ocrStatus = "Processing with Xiaomi-OCR-0 on this computer…"
