@@ -26,6 +26,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - name: Report source revision
+        run: git rev-parse HEAD
       - name: Run Android sync security unit tests
         run: gradle :composeApp:testDebugUnitTest
       - name: Assemble Android debug APK
@@ -51,6 +53,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - name: Report source revision
+        run: git rev-parse HEAD
       - name: Compile Windows desktop and run JVM tests
         run: gradle :composeApp:desktopTest
       - name: Create portable Windows application image
