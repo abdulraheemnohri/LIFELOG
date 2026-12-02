@@ -37,7 +37,6 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
-            implementation("app.cash.sqldelight:android-driver:2.0.2")
             implementation("org.bouncycastle:bcprov-jdk18on:1.87")
             implementation("androidx.room:room-runtime:2.8.5")
             implementation("androidx.room:room-ktx:2.8.5")
@@ -52,6 +51,10 @@ kotlin {
 
 dependencies {
     add("kspAndroid", "androidx.room:room-compiler:2.8.5")
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 sqldelight {
