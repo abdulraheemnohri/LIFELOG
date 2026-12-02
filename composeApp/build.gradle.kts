@@ -46,12 +46,12 @@ kotlin {
             implementation("com.google.mlkit:text-recognition:16.0.1")
             implementation("com.google.zxing:core:3.5.3")
             implementation("org.bouncycastle:bcprov-jdk18on:1.87")
-            implementation("org.apache.pdfbox:pdfbox:3.0.5")
             implementation("androidx.room:room-runtime:2.8.5")
             implementation("androidx.room:room-ktx:2.8.5")
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation("org.apache.pdfbox:pdfbox:3.0.5")
             implementation("app.cash.sqldelight:sqlite-driver:2.0.2")
             implementation("org.bouncycastle:bcprov-jdk18on:1.87")
         }
