@@ -95,6 +95,83 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
         }
     }
 
+    /**
+     * Establishes an authenticated, persistent TCP session. Unlike connect(), this keeps the
+     * socket open and returns a record-protected channel for subsequent sync messages.
+     */
+    suspend fun connectSession(
+        hostAddress: String,
+        port: Int,
+        invite: PairingInvite
+    ): AndroidAuthenticatedSyncSession = withContext(Dispatchers.IO) {
+        require(hostAddress.isNotBlank()) { "Enter the receiving device's IP address." }
+        require(port in 1..65535) { "Invalid pairing port." }
+        val socket = Socket()
+        try {
+            socket.connect(InetSocketAddress(hostAddress, port), CONNECT_TIMEOUT_MS)
+            socket.soTimeout = READ_TIMEOUT_MS
+            val peer = performExchange(
+                socket.getInputStream(), socket.getOutputStream(), invite,
+                AndroidPairingHandshake.Role.INITIATOR
+            )
+            try {
+                AndroidAuthenticatedSyncSession(
+                    socket = socket,
+                    peerDeviceId = peer.deviceId,
+                    peerFingerprint = peer.identityFingerprint,
+                    transport = peer.transport,
+                    codec = peer.createRecordCodec()
+                )
+            } finally {
+                peer.close()
+            }
+        } catch (failure: Throwable) {
+            runCatching { socket.close() }
+            throw failure
+        }
+    }
+
+    /**
+     * Listens for one authenticated pairing request and returns a persistent protected session.
+     * The listening socket is closed after accept; the accepted connection remains open.
+     */
+    suspend fun acceptSession(
+        port: Int,
+        invite: PairingInvite
+    ): AndroidAuthenticatedSyncSession = withContext(Dispatchers.IO) {
+        require(port in 1..65535) { "Invalid pairing port." }
+        val socket = ServerSocket()
+        try {
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress(port))
+            socket.soTimeout = ACCEPT_TIMEOUT_MS
+            val connected = socket.accept()
+            try {
+                connected.soTimeout = READ_TIMEOUT_MS
+                val peer = performExchange(
+                    connected.getInputStream(), connected.getOutputStream(), invite,
+                    AndroidPairingHandshake.Role.RESPONDER
+                )
+                try {
+                    AndroidAuthenticatedSyncSession(
+                        socket = connected,
+                        peerDeviceId = peer.deviceId,
+                        peerFingerprint = peer.identityFingerprint,
+                        transport = peer.transport,
+                        codec = peer.createRecordCodec()
+                    )
+                } finally {
+                    peer.close()
+                }
+            } catch (failure: Throwable) {
+                runCatching { connected.close() }
+                throw failure
+            }
+        } finally {
+            socket.close()
+        }
+    }
+
     private fun performExchange(
         input: InputStream,
         output: OutputStream,
