@@ -166,7 +166,7 @@ class AndroidLocalSyncTransport(context: Context) {
         require(magic.contentEquals(MAGIC)) { "Peer did not send a LIFELOG sync frame." }
         val size = input.readInt()
         require(size in 1..MAX_FRAME_BYTES) { "Incoming sync frame size is invalid." }
-        return ByteArray(size).also(input::readFully)
+        return ByteArray(size).also { input.readFully(it) }
     }
 
     private companion object {
