@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.lifelog.domain.*
 import app.lifelog.data.*
+import app.lifelog.security.VaultEncryptedDiaryRepository
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
@@ -29,22 +30,49 @@ fun LifelogApp(platformContext: Any? = null) {
     val featureRecords = remember { mutableStateListOf<FeatureRecord>() }
     var featureEditor by remember { mutableStateOf<FeatureRecord?>(null) }
     var featureEditorOpen by remember { mutableStateOf(false) }
-    var repository by remember { mutableStateOf<ManagedDiaryRepository?>(null) }
+    var repository by remember { mutableStateOf<VaultEncryptedDiaryRepository?>(null) }
+    var vaultConfigured by remember { mutableStateOf(false) }
+    var vaultUnlocked by remember { mutableStateOf(false) }
+    var vaultBusy by remember { mutableStateOf(false) }
+    var vaultMessage by remember { mutableStateOf<String?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(platformContext) {
         try {
-            val repo = createDiaryRepository(platformContext)
-            repository = repo
+            val storage = createDiaryRepository(platformContext)
+            val repo = VaultEncryptedDiaryRepository(storage) { Clock.System.now().toEpochMilliseconds() }
             repo.initialize()
-            entries.clear()
-            entries.addAll(repo.listEntries())
-            featureRecords.clear()
-            featureRecords.addAll(repo.listFeatureRecords())
+            repository = repo
+            vaultConfigured = repo.isVaultConfigured
             storageMessage = null
         } catch (error: Exception) {
-            storageMessage = "Local journal could not open: ${error.message ?: "storage error"}"
+            storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
+        }
+    }
+    suspend fun loadPrivateData(repo: VaultEncryptedDiaryRepository) {
+        entries.clear()
+        entries.addAll(repo.listEntries())
+        featureRecords.clear()
+        featureRecords.addAll(repo.listFeatureRecords())
+    }
+    fun unlockOrCreateVault(passphrase: CharArray, create: Boolean) {
+        scope.launch {
+            vaultBusy = true
+            vaultMessage = null
+            try {
+                val repo = repository ?: error("Local database is not ready")
+                if (create) repo.createVault(passphrase) else repo.unlockVault(passphrase)
+                vaultConfigured = true
+                loadPrivateData(repo)
+                vaultUnlocked = true
+                vaultMessage = null
+            } catch (error: Exception) {
+                passphrase.fill('\\u0000')
+                vaultMessage = error.message ?: "Vault operation failed."
+            } finally {
+                vaultBusy = false
+            }
         }
     }
     DisposableEffect(repository) {
@@ -89,6 +117,14 @@ fun LifelogApp(platformContext: Any? = null) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints {
                 val wide = maxWidth >= 760.dp
+                if (!vaultUnlocked) {
+                    VaultGate(
+                        configured = vaultConfigured,
+                        busy = vaultBusy,
+                        message = vaultMessage ?: storageMessage,
+                        onSubmit = { passphrase -> unlockOrCreateVault(passphrase, !vaultConfigured) }
+                    )
+                } else {
                 Row(Modifier.fillMaxSize()) {
                     if (wide) {
                         NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
@@ -111,6 +147,16 @@ fun LifelogApp(platformContext: Any? = null) {
                                 Text(repository?.storageEngine ?: "Opening local database…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = { dark = !dark; persistSetting("appearance.dark", dark) }) { Text(if (dark) "☀ Light" else "☾ Dark") }
+                            TextButton(onClick = {
+                                repository?.lockVault()
+                                vaultUnlocked = false
+                                entries.clear()
+                                featureRecords.clear()
+                                editing = null
+                                featureEditor = null
+                                editorOpen = false
+                                featureEditorOpen = false
+                            }) { Text("Lock vault") }
                             if (!wide) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Close" else "⚙") }
                         }
                         if (showSettings) SettingsScreen(
@@ -150,6 +196,7 @@ fun LifelogApp(platformContext: Any? = null) {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -478,6 +525,69 @@ private fun FeatureRecordDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VaultGate(
+    configured: Boolean,
+    busy: Boolean,
+    message: String?,
+    onSubmit: (CharArray) -> Unit
+) {
+    var passphrase by remember(configured) { mutableStateOf("") }
+    var confirmation by remember(configured) { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("LIFELOG", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+        Text(if (configured) "Unlock your private space" else "Create your private vault", style = MaterialTheme.typography.titleLarge)
+        Text(
+            if (configured) "Your records are encrypted on this device. Enter your vault passphrase to continue."
+            else "Choose a strong passphrase of at least 12 characters. It cannot be recovered if you lose it.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = passphrase,
+            onValueChange = { passphrase = it },
+            label = { Text("Vault passphrase") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            enabled = !busy
+        )
+        if (!configured) {
+            OutlinedTextField(
+                value = confirmation,
+                onValueChange = { confirmation = it },
+                label = { Text("Confirm passphrase") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                enabled = !busy
+            )
+        }
+        if (message != null) Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(12.dp))
+        Button(
+            enabled = !busy && passphrase.isNotEmpty() && (configured || confirmation == passphrase),
+            onClick = {
+                val chars = passphrase.toCharArray()
+                passphrase = ""
+                confirmation = ""
+                onSubmit(chars)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (busy) "Please wait…" else if (configured) "Unlock LIFELOG" else "Create encrypted vault")
+        }
+        if (!configured) Text(
+            "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe.",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
