@@ -37,16 +37,19 @@ LIFELOG is an offline-first personal journal and memory vault. Your diary remain
 
 Cryptographic implementations must use maintained libraries. Do not implement cryptographic primitives manually.
 
-## Security status
+## Current implementation status
 
-This repository is the project starting point. Do not treat the product as production-secure until the implementation, threat-model review, recovery flows, automated tests, and independent security review are complete. See [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
+The current branch contains the shared Compose UI foundation, adaptive phone/tablet/desktop navigation, an in-memory diary editor (create/edit/delete/search/favorites/tags/mood), and deterministic local statistics. This is a development prototype: entries are lost when the process closes, and the settings screen is not yet persisted.
+
+Encryption, secure recovery, media vault, pairing and sync are design contracts/planned work—not enabled production features. Do not store sensitive real diary content in this prototype. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
 
 ## Build
 
-Build instructions will be finalized with the application source and Gradle wrapper. Android debug builds will use:
+The project currently uses a system-installed Gradle in CI; a Gradle wrapper and verified release build are still pending. Open the project in Android Studio with a compatible JDK/Android SDK, or use a system Gradle installation. Android debug build:
 
 ```bash
-./gradlew :composeApp:assembleDebug
+gradle :composeApp:assembleDebug
+gradle :composeApp:run
 ```
 
 Windows desktop development/build will use the Compose Multiplatform desktop tasks documented with the application module.
