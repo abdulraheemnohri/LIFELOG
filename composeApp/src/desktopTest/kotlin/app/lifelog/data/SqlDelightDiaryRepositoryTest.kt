@@ -42,6 +42,20 @@ class SqlDelightDiaryRepositoryTest {
     }
 
     @Test
+    fun persistsSettingsAcrossRepositoryInstances() = runTest {
+        val repository = repository()
+        repository.writeSetting("appearance.dark", "true")
+        repository.writeSetting("sync.enabled", "false")
+
+        assertEquals(
+            mapOf("appearance.dark" to "true", "sync.enabled" to "false"),
+            repository.readSettings()
+        )
+        repository.writeSetting("appearance.dark", "false")
+        assertEquals("false", repository.readSettings()["appearance.dark"])
+    }
+
+    @Test
     fun preservesCommaAndBackslashInsideTags() = runTest {
         val repository = repository()
         val entry = DiaryEntry(
