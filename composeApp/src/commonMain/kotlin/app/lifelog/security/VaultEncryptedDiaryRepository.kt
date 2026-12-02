@@ -1,12 +1,10 @@
 package app.lifelog.security
 
-import app.lifelog.data.DiaryRepository
 import app.lifelog.data.ManagedDiaryRepository
 import app.lifelog.domain.DiaryEntry
 import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.LifelogFeature
 import app.lifelog.domain.Mood
-import kotlinx.datetime.Instant
 
 /**
  * Transparent encryption boundary for the local repository.
