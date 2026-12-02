@@ -25,9 +25,15 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
         val deviceId: String,
         val identityFingerprint: String,
         val transport: String,
-        private val secret: ByteArray
+        private val secret: ByteArray,
+        private val transcriptHash: ByteArray,
+        private val isInitiator: Boolean
     ) : AutoCloseable {
-        /** A copy for the subsequent authenticated-record channel; caller must clear it. */
+        /** Create the ordered AES-GCM record codec bound to this verified handshake. */
+        fun createRecordCodec(): AndroidSecureSyncRecordCodec =
+            AndroidSecureSyncRecordCodec(secret, transcriptHash, isInitiator)
+
+        /** A copy for a separately managed key schedule; caller must clear it. */
         fun copySessionKey(): ByteArray = secret.copyOf()
 
         /** Persist trust only after the UI has displayed the fingerprint and user approved. */
@@ -54,6 +60,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
 
         override fun close() {
             secret.fill(0)
+            transcriptHash.fill(0)
         }
     }
 
@@ -138,7 +145,9 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                 deviceId = derived.peerDeviceId,
                 identityFingerprint = derived.peerFingerprint,
                 transport = "wifi",
-                secret = derived.sessionKey.copyOf()
+                secret = derived.sessionKey.copyOf(),
+                transcriptHash = derived.transcriptHash.copyOf(),
+                isInitiator = role == AndroidPairingHandshake.Role.INITIATOR
             )
             return result
         } finally {
