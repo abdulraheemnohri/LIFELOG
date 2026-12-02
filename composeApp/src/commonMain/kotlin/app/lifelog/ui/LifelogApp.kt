@@ -14,6 +14,7 @@ import app.lifelog.domain.*
 import app.lifelog.data.*
 import app.lifelog.security.VaultEncryptedDiaryRepository
 import app.lifelog.sync.SyncCenterDialog
+import app.lifelog.sync.SyncOptionsDialog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
@@ -36,6 +37,8 @@ fun LifelogApp(
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var syncCenterOpen by remember { mutableStateOf(false) }
+    var syncOptionsOpen by remember { mutableStateOf(false) }
+    var syncOptions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var search by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<DiaryEntry?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
@@ -157,8 +160,20 @@ fun LifelogApp(
             syncEnabled = saved["sync.enabled"]?.toBooleanStrictOrNull() ?: syncEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             analytics = saved["privacy.analytics"]?.toBooleanStrictOrNull() ?: analytics
+            syncOptions = saved.filterKeys { it.startsWith("sync.") }
         } catch (error: Exception) {
             settingsMessage = "Settings could not be loaded: ${error.message ?: "storage error"}"
+        }
+    }
+    fun persistSyncOption(key: String, value: String) {
+        syncOptions = syncOptions + (key to value)
+        scope.launch {
+            try {
+                (repository ?: error("Local database is not ready")).writeSetting(key, value)
+                settingsMessage = null
+            } catch (error: Exception) {
+                settingsMessage = "Sync option was not saved: ${error.message ?: "storage error"}"
+            }
         }
     }
     fun persistSetting(key: String, value: Boolean) {
@@ -224,7 +239,8 @@ fun LifelogApp(
                             wifiOnly, { wifiOnly = it; persistSetting("sync.wifiOnly", it) }, syncEnabled, { syncEnabled = it; persistSetting("sync.enabled", it) },
                             compact, { compact = it; persistSetting("appearance.compact", it) }, analytics, { analytics = it; persistSetting("privacy.analytics", it) },
                             settingsMessage,
-                            onOpenSyncCenter = { syncCenterOpen = true }
+                            onOpenSyncCenter = { syncCenterOpen = true },
+                            onOpenSyncOptions = { syncOptionsOpen = true }
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
@@ -288,6 +304,11 @@ fun LifelogApp(
                 } catch (error: Exception) { storageMessage = "Save failed: ${error.message ?: "storage error"}" }
             }
         }
+    )
+    if (syncOptionsOpen) SyncOptionsDialog(
+        saved = syncOptions,
+        onSave = { key, value -> persistSyncOption(key, value) },
+        onDismiss = { syncOptionsOpen = false }
     )
     if (syncCenterOpen) SyncCenterDialog(
         invitePayload = pairingInvitePayload,
@@ -670,7 +691,8 @@ private fun SettingsScreen(
     compact: Boolean, setCompact: (Boolean) -> Unit,
     analytics: Boolean, setAnalytics: (Boolean) -> Unit,
     settingsMessage: String?,
-    onOpenSyncCenter: () -> Unit
+    onOpenSyncCenter: () -> Unit,
+    onOpenSyncOptions: () -> Unit
 ) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
@@ -686,10 +708,11 @@ private fun SettingsScreen(
                     Text("Sync Center", style = MaterialTheme.typography.titleMedium)
                     Text("Pair Android devices with a QR code or a high-entropy manual pairing code.", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = onOpenSyncCenter, modifier = Modifier.fillMaxWidth()) { Text("Open device pairing") }
+                    OutlinedButton(onClick = onOpenSyncOptions, modifier = Modifier.fillMaxWidth()) { Text("Sync methods & selected data") }
                 }
             }
         }
-        item { SettingRow("Automatic sync", "Not active yet. Android transport foundations are being built first; authenticated pairing and encrypted change bundles are still required.") }
+        item { SettingRow("Automatic sync", "Configure sync interval, Wi-Fi/charging conditions and launch checks in Sync options. The scheduler will activate after authenticated pairing is complete.") }
         item { SettingRow("Wi-Fi hotspot", "Android TCP transport foundation is available in the codebase. Sync is not enabled until encrypted pairing and import are complete.") }
         item { SettingRow("Bluetooth & USB", "Bluetooth Classic transport and USB/MTP encrypted-archive file helpers are foundations only. No device is paired.") }
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
