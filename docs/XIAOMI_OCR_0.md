@@ -20,7 +20,7 @@ The Windows desktop Journal now exposes **Scan image with OCR** and uses the loc
 4. In LIFELOG Windows, choose **Scan image with OCR**, select a PNG/JPG/JPEG/WEBP image, and explicitly approve the local-processing confirmation.
 5. Review the extracted text. **Add to diary** opens the normal editor; text is persisted only when the user saves.
 
-The connector defaults to `longwayxu/xiaomi-ocr-0:bf16`, accepts images up to 10 MiB and caps the response at 2 MiB. Requests have a five-minute timeout. The endpoint is hard-restricted to HTTP localhost (127.0.0.1 or localhost), redirects are disabled, and remote/LAN hosts, credentials, custom paths and HTTPS URLs are rejected. No configurable remote endpoint is provided.
+The connector defaults to `longwayxu/xiaomi-ocr-0:bf16`, accepts images up to 10 MiB and caps the response at 2 MiB. Requests have a five-minute timeout. The endpoint is hard-restricted to HTTP on the literal IPv4 loopback address 127.0.0.1, redirects are disabled, and remote/LAN hosts, credentials, custom paths and HTTPS URLs are rejected. No configurable remote endpoint is provided.
 
 ## Model details and limits
 
