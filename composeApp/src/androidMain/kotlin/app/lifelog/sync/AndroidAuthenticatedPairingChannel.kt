@@ -21,6 +21,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
     private val identityStore = AndroidDeviceIdentityStore(context)
     private val replayGuard = AndroidPairingInviteReplayGuard(context)
     @Volatile private var activeListener: ServerSocket? = null
+    @Volatile private var activePairingSocket: Socket? = null
 
     class VerifiedPeer internal constructor(
         val deviceId: String,
@@ -105,6 +106,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
         require(hostAddress.isNotBlank()) { "Enter the receiving device's IP address." }
         require(port in 1..65535) { "Invalid pairing port." }
         val socket = Socket()
+        activePairingSocket = socket
         try {
             socket.connect(InetSocketAddress(hostAddress, port), CONNECT_TIMEOUT_MS)
             socket.soTimeout = READ_TIMEOUT_MS
@@ -120,13 +122,15 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                     peerFingerprint = peer.identityFingerprint,
                     transport = peer.transport,
                     codec = peer.createRecordCodec()
-                )
+                ).also { if (activePairingSocket === socket) activePairingSocket = null }
             } finally {
                 peer.close()
             }
         } catch (failure: Throwable) {
             runCatching { socket.close() }
             throw failure
+        } finally {
+            if (activePairingSocket === socket) activePairingSocket = null
         }
     }
 
@@ -149,6 +153,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
             socket.bind(InetSocketAddress(port))
             socket.soTimeout = ACCEPT_TIMEOUT_MS
             val connected = socket.accept()
+            activePairingSocket = connected
             try {
                 connected.soTimeout = READ_TIMEOUT_MS
                 val peer = performExchange(
@@ -163,13 +168,15 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                         peerFingerprint = peer.identityFingerprint,
                         transport = peer.transport,
                         codec = peer.createRecordCodec()
-                    )
+                    ).also { if (activePairingSocket === connected) activePairingSocket = null }
                 } finally {
                     peer.close()
                 }
             } catch (failure: Throwable) {
                 runCatching { connected.close() }
                 throw failure
+            } finally {
+                if (activePairingSocket === connected) activePairingSocket = null
             }
         } finally {
             synchronized(this@AndroidAuthenticatedPairingChannel) {
@@ -181,10 +188,14 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
 
     /** Stops a pending listener and releases a blocking accept(). */
     fun stopListening() {
-        val listener = synchronized(this) {
-            activeListener.also { activeListener = null }
+        val sockets = synchronized(this) {
+            val values = activeListener to activePairingSocket
+            activeListener = null
+            activePairingSocket = null
+            values
         }
-        runCatching { listener?.close() }
+        runCatching { sockets.first?.close() }
+        runCatching { sockets.second?.close() }
     }
 
     private fun performExchange(
