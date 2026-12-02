@@ -25,6 +25,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.lifelog.ocr.AndroidOcrProcessor
@@ -63,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private var ocrScript by mutableStateOf(AndroidOcrProcessor.LATIN)
     private var pendingOcrScript = AndroidOcrProcessor.LATIN
     private lateinit var ocrImagePicker: ActivityResultLauncher<String>
+    private lateinit var ocrCameraCapture: ActivityResultLauncher<Uri>
+    private var pendingOcrCameraFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +75,16 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
         ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) processOcrImage(uri, pendingOcrScript)
+        }
+        ocrCameraCapture = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+            val file = pendingOcrCameraFile
+            pendingOcrCameraFile = null
+            if (saved && file != null && file.isFile) {
+                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                processOcrImage(uri, pendingOcrScript, deleteAfterProcessing = true)
+            } else {
+                file?.delete()
+            }
         }
         setContent {
             LifelogApp(
@@ -112,6 +126,7 @@ class MainActivity : ComponentActivity() {
                     pendingOcrScript = script
                     ocrImagePicker.launch("image/*")
                 },
+                onStartOcrCamera = { script -> startOcrCamera(script) },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
@@ -119,7 +134,24 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun processOcrImage(uri: Uri, script: String) {
+    private fun startOcrCamera(script: String) {
+        if (ocrBusy) return
+        pendingOcrScript = script
+        runCatching {
+            val directory = File(cacheDir, "ocr").apply { mkdirs() }
+            val file = File.createTempFile("lifelog-ocr-", ".jpg", directory)
+            pendingOcrCameraFile?.delete()
+            pendingOcrCameraFile = file
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            ocrCameraCapture.launch(uri)
+        }.onFailure { error ->
+            pendingOcrCameraFile?.delete()
+            pendingOcrCameraFile = null
+            ocrStatus = error.message ?: "Could not start the camera."
+        }
+    }
+
+    private fun processOcrImage(uri: Uri, script: String, deleteAfterProcessing: Boolean = false) {
         if (ocrBusy) return
         lifecycleScope.launch {
             ocrBusy = true
@@ -135,6 +167,8 @@ class MainActivity : ComponentActivity() {
                 ocrStatus = error.message ?: "OCR could not read this image."
             } finally {
                 ocrBusy = false
+                if (deleteAfterProcessing) pendingOcrCameraFile?.delete()
+                if (deleteAfterProcessing) pendingOcrCameraFile = null
             }
         }
     }
