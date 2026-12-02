@@ -57,7 +57,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Mood calendar heatmap, trends and mood-specific notes.
 - Time capsule encryption and authenticated unlock.
 - Encrypted backup/export/import and restore verification.
-- Authenticated device pairing, E2EE sync and self-hostable relay.
+- Production-ready cross-platform sync, media sync, Bluetooth pairing, USB automation, conflict resolution, tombstones and Windows sync. Experimental Android Wi-Fi pairing and encrypted archive sync are implemented but require physical-device validation.
 - Digital legacy recipient designation, delayed release and recovery.
 - Accessibility audit, localization, UI/instrumentation coverage and signed release automation.
 
