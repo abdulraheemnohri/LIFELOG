@@ -46,6 +46,9 @@ This document distinguishes working local functionality from roadmap items. A na
 ### Image OCR
 - Android Journal can select an image through the system photo picker or capture a full-resolution photo through the system camera app, then extract Latin, Devanagari, Chinese, Japanese or Korean script text with bundled ML Kit Text Recognition v2. The selected script is remembered locally. These bundled script engines add roughly 16 MB total to the APK (about 4 MB per script architecture for each of four additional scripts). Arabic-script languages including Urdu are not supported by this ML Kit API.
 - Recognition runs locally on the Android device; no image upload, broad media permission or automatic save is used.
+- Settings includes a persisted Enable OCR switch. When disabled, the Journal hides OCR actions and cannot launch recognition.
+- Android recognition engines are bundled with the APK, so no separate model download is required and OCR works offline after installation. The Android settings action explains this instead of pretending to download a second copy.
+- Windows Settings provides a model download action that runs `ollama pull longwayxu/xiaomi-ocr-0:bf16` and stores the model in Ollama's local model store. Ollama must already be installed; the download requires network access and roughly 1.8 GB of disk space. Recognition remains restricted to the local Ollama endpoint.
 - Windows desktop Journal can send a selected PNG/JPG/JPEG/WEBP image or a PDF of up to 20 pages to Xiaomi-OCR-0 through the user's local Ollama process at 127.0.0.1:11434, after an explicit confirmation dialog. PDF pages are rasterized and processed sequentially.
 - The desktop connector rejects remote/LAN endpoints, HTTPS, credentials, custom paths and redirects; image, PDF, page dimensions, page count, combined text and response sizes are bounded; requests have a timeout.
 - Extracted text is shown for review and can prefill a new encrypted diary entry. Nothing is saved until the user confirms in the diary editor.
@@ -55,6 +58,9 @@ This document distinguishes working local functionality from roadmap items. A na
 - Light/dark appearance and compact journal layout are persisted locally.
 - Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
 - Biometric unlock, notification scheduling and background sync are not implemented. Their old preference keys are no longer read or written as if they controlled real features; the settings screen labels these capabilities as unavailable. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
+
+## Branding
+- Added a LIFELOG vector launcher icon to the Android application manifest.
 
 ## Not implemented / release gates
 
