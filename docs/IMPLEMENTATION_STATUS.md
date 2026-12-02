@@ -190,3 +190,10 @@
 - Added a 120-second read timeout after successful pairing so large archive chunks are not constrained by the shorter handshake timeout.
 - Added Android unit coverage for multi-chunk transfer over a local TCP socket pair, in addition to record encryption/replay/tamper tests.
 - The transfer returns plaintext archive bytes to the caller; callers must clear them after import. This transfer layer does not itself call the repository import method, show a user approval screen, resolve conflicts, or update last-sync metadata. Do not expose raw archive bytes in logs or persist them unencrypted.
+
+## Explicit-approval sync coordinator
+
+- Added `AndroidAuthenticatedSyncCoordinator` with separate sender and receiver operations. Both require an explicit `userApprovedPeer=true` decision before trusting the peer or transferring diary data.
+- The coordinator stores the authenticated peer identity/fingerprint through the encrypted trusted-device registry, exports or receives a LIFEARCH payload through the encrypted chunk protocol, imports only after transfer verification, and updates last-sync metadata only after successful transfer/import.
+- Session API now provides `approveAndTrust`; callers must show the exact peer fingerprint to the user before passing approval. The boolean is an API guard, not a substitute for a real confirmation UI.
+- These services are not yet wired into MainActivity/Sync Center. Users still cannot initiate/approve a live session from the app UI. Device-to-device interoperability and interrupted-transfer recovery remain outstanding.
