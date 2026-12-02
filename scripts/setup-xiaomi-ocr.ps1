@@ -23,5 +23,5 @@ if ($RunModel) {
     ollama run $model
 } else {
     Write-Host "To start it later, run: ollama run $model"
-    Write-Host "This only installs the model in Ollama. It does not connect it to the LIFELOG Android app."
+    Write-Host "The LIFELOG Windows desktop OCR action uses this model through Ollama on 127.0.0.1:11434. Android continues to use its bundled on-device ML Kit OCR."
 }
