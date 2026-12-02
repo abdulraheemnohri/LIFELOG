@@ -74,12 +74,13 @@ class AndroidAuthenticatedSyncSession internal constructor(
     }
 
     override fun close() {
+        if (closed) return
+        closed = true
+        // Close first so a thread blocked in receive() is released before waiting on its lock.
+        runCatching { socket.close() }
         synchronized(sendLock) {
             synchronized(receiveLock) {
-                if (closed) return
-                closed = true
                 codec.close()
-                runCatching { socket.close() }
             }
         }
     }
