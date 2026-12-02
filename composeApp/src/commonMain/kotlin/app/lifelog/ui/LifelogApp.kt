@@ -421,7 +421,7 @@ private fun JournalScreen(
                     Text("Your memories stay yours. Write freely, even offline.")
                     Spacer(Modifier.height(18.dp))
                     Button(onClick = onCreate) { Text("＋ New diary entry") }
-                    if (ocrAvailable) OutlinedButton(onClick = onStartOcr, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image with OCR") }
+                    if (ocrAvailable) OutlinedButton(onClick = onStartOcr, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image or PDF with OCR") }
                     if (ocrAvailable) Text("Local image text recognition · review before saving", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -683,7 +683,7 @@ private fun OcrResultDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Image text recognition", style = MaterialTheme.typography.headlineSmall)
+                Text("Document text recognition", style = MaterialTheme.typography.headlineSmall)
                 Text(status, style = MaterialTheme.typography.bodySmall, color = if (text.isNullOrBlank() && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (!text.isNullOrBlank()) {
