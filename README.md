@@ -73,4 +73,4 @@ Apache License 2.0. See [LICENSE](LICENSE).
 
 
 ## OCR
-Android supports offline image-to-text recognition from the Journal. Review extracted text and add it to an encrypted diary entry. Xiaomi-OCR-0 desktop model setup and integration boundaries: [docs/XIAOMI_OCR_0.md](docs/XIAOMI_OCR_0.md).
+Android supports offline image-to-text recognition from the Journal. Windows desktop can optionally use Xiaomi-OCR-0 through a user-installed local Ollama service at 127.0.0.1; image processing requires confirmation and never targets a LAN/cloud endpoint. Review extracted text and save through the encrypted diary editor. Setup and limitations: [docs/XIAOMI_OCR_0.md](docs/XIAOMI_OCR_0.md).
