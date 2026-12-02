@@ -803,7 +803,7 @@ private fun SettingsScreen(
         item { SettingRow("Export & backup", "Encrypted archive workflow pending") }
         item { SettingRow("Digital legacy", "Trusted recipient workflow pending") }
         item { SettingRow("Analytics", "No analytics SDK or telemetry is included in this build.") }
-        item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · no AI processing.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
+        item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · OCR is optional and runs locally.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
     }
 }
 
