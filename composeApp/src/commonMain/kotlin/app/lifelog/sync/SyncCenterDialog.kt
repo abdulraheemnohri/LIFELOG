@@ -110,14 +110,14 @@ fun SyncCenterDialog(
                 Text("Enter the 22-character code shown on the other device. This is the same high-entropy secret carried by its QR code.")
                 OutlinedTextField(
                     value = manualCode,
-                    onValueChange = { manualCode = it.filter { c -> c.isLetterOrDigit() || c == '-' || c == '_' }.take(22); message = null },
+                    onValueChange = { manualCode = it.filter { c -> c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_' }.take(22); message = null },
                     label = { Text("Pairing code") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(
                     onClick = {
-                        message = if (manualCode.length == 22 && manualCode.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
+                        message = if (PairingInviteCodec.isValidToken(manualCode)) {
                             "Code format accepted. The devices are not paired until both approve and complete the secure connection."
                         } else "Enter the complete 22-character code."
                     },
