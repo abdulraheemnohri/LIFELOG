@@ -1,0 +1,44 @@
+# LIFELOG local device synchronization
+
+## Product direction
+
+LIFELOG is Android-first. The Android application, data model, vault lifecycle, media handling, backup/restore and sync experience are completed and verified before Windows receives feature work. Windows remains a later client of the same portable sync protocol.
+
+Synchronization is local-first. No LIFELOG cloud account, hosted relay, paid server or internet connection is required.
+
+## Android transport foundation
+
+`AndroidLocalSyncTransport` provides bounded, framed byte transfer over:
+
+1. **Wi-Fi / phone hotspot:** one device listens on TCP port 38471; the other connects to its hotspot/LAN IP. The receiving device must allow the sender to join the same network. Hotspot activation and Wi-Fi credentials remain under Android system control.
+2. **Bluetooth Classic:** RFCOMM client/server sockets use the LIFELOG service UUID. Both devices must be Bluetooth paired and Android Nearby devices permission must be granted. This transport is suited to small changes, not large media libraries.
+3. **USB cable:** Android reads/writes a LIFELOG archive through the Storage Access Framework. Connect the phone to the computer and select Android File Transfer / File Transfer (MTP), then move the archive. This is an explicit file hand-off; it is not a claim that an Android app can silently mount every computer's USB/MTP filesystem.
+
+All transports accept opaque byte frames only. They do not inspect diary data or decide which record wins. The frame is length-prefixed and bounded to 128 MiB to reject malformed or oversized transfers.
+
+## Security requirements before enabling Sync
+
+The transport primitives are not a complete sync feature. The UI must not report devices as paired or sync as complete until all of these are implemented:
+
+- A versioned portable LIFELOG archive format, independent of Room and SQLite schemas.
+- End-to-end authenticated encryption of the complete archive before it reaches Wi-Fi, Bluetooth or a document provider. Never send diary plaintext, a raw database file, or an unwrapped vault master key.
+- A high-entropy pairing secret or authenticated key agreement, fresh random salt and nonce, AES-256-GCM authentication, and explicit peer approval on both devices.
+- Device identity and replay protection, bounded decompression (prefer no compression initially), integrity verification, and an atomic import/rollback strategy.
+- A preview of incoming changes and conflict policy. Never silently overwrite a newer local record.
+- Durable per-record change tracking / tombstones so deletions synchronize correctly.
+- Same protocol test vectors on Android and Windows before Windows sync is implemented.
+
+## Conflict policy
+
+The intended default is conservative: merge independent records by stable UUID; retain both copies when the same record was edited on both devices; propagate deletion tombstones only after peer acknowledgement; never use wall-clock timestamps alone as the sole conflict authority. A user-visible conflict screen resolves collisions.
+
+## Current status
+
+- Implemented: Android TCP transport for same Wi-Fi network / phone hotspot.
+- Implemented: Android Bluetooth Classic RFCOMM framed transport primitives.
+- Implemented: Android encrypted-archive file read/write helpers for USB/MTP hand-off.
+- Implemented: Android manifest declarations for Internet and Bluetooth Classic connection permissions.
+- Not yet implemented: encrypted sync bundle codec, pairing and peer approval UI, change journal, conflict resolution, sync scheduler, media transfer, and Windows sync client.
+- Not yet implemented: runtime permission request flow and end-to-end device-to-device integration tests.
+
+Do not treat the three transport primitives as production-ready synchronization. They are the Android transport layer foundation only.
