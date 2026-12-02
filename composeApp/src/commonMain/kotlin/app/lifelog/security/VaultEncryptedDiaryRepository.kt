@@ -54,6 +54,9 @@ class VaultEncryptedDiaryRepository(
         try {
             controller.unlock(passphrase, envelope)
             migratePlaintextRows()
+        } catch (error: Throwable) {
+            controller.lock()
+            throw error
         } finally {
             envelope.fill(0)
         }
