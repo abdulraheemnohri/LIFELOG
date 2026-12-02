@@ -25,9 +25,10 @@ class AndroidAuthenticatedSyncCoordinator(
         val archive = archiveService.exportArchiveForAuthenticatedSession(repository)
         try {
             AndroidSyncArchiveTransfer.sendArchive(session, archive)
-            AndroidSyncArchiveTransfer.awaitImportReceipt(session)
+            val receipt = AndroidSyncArchiveTransfer.awaitImportReceipt(session)
             session.approveAndTrust(trustedStore, peerDisplayName, userApproved = true)
             trustedStore.updateLastSync(session.peerDeviceId, System.currentTimeMillis())
+            receipt
         } finally {
             archive.fill(0)
         }
