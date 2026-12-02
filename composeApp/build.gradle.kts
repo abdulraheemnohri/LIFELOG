@@ -22,6 +22,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation("app.cash.sqldelight:sqlite-driver:2.0.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
