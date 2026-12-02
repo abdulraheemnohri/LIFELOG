@@ -1,6 +1,8 @@
 package app.lifelog.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -12,11 +14,14 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.withTransaction
 import app.lifelog.domain.DiaryEntry
 import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.LifelogFeature
 import app.lifelog.domain.Mood
 import kotlinx.datetime.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Entity(tableName = "diary_entry")
 data class RoomDiaryEntry(
@@ -111,10 +116,67 @@ private object RoomTagCodec {
 }
 
 private class AndroidRoomDiaryRepository(
-    private val database: LifelogRoomDatabase
+    private val database: LifelogRoomDatabase,
+    private val appContext: Context
 ) : ManagedDiaryRepository {
     override val storageEngine: String = "Android Room · lifelog-room.db"
     private val dao = database.diaryDao()
+
+    /** Import the previous Android SQLDelight database once without deleting its file. */
+    override suspend fun initialize() {
+        if (readSettings()[LEGACY_IMPORT_MARKER] == "complete") return
+        withContext(Dispatchers.IO) {
+            val legacyFile = appContext.getDatabasePath(LEGACY_DATABASE_NAME)
+            if (!legacyFile.isFile) {
+                writeSetting(LEGACY_IMPORT_MARKER, "complete")
+                return@withContext
+            }
+            val legacy = SQLiteDatabase.openDatabase(legacyFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+            try {
+                val oldEntries = readLegacyEntries(legacy)
+                val oldFeatures = readLegacyFeatures(legacy)
+                val oldSettings = readLegacySettings(legacy)
+                database.withTransaction {
+                    oldEntries.forEach { dao.saveEntry(it) }
+                    oldFeatures.forEach { dao.saveFeatureRecord(it) }
+                    oldSettings.forEach { dao.saveSetting(it) }
+                    dao.saveSetting(RoomAppSetting(LEGACY_IMPORT_MARKER, "complete"))
+                }
+            } finally {
+                legacy.close()
+            }
+        }
+    }
+
+    private fun readLegacyEntries(legacy: SQLiteDatabase): List<RoomDiaryEntry> =
+        legacy.rawQuery("SELECT id, title, body, created_at, mood, tags, is_favorite FROM diary_entry", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(RoomDiaryEntry(
+                    id = cursor.getString(0), title = cursor.getString(1), body = cursor.getString(2),
+                    createdAt = cursor.getString(3), mood = if (cursor.isNull(4)) null else cursor.getString(4),
+                    encodedTags = cursor.getString(5), isFavorite = cursor.getLong(6) != 0L
+                ))
+            }
+        }
+
+    private fun readLegacyFeatures(legacy: SQLiteDatabase): List<RoomFeatureRecord> = try {
+        legacy.rawQuery("SELECT id, feature_key, title, body, created_at, target_date, status, tags FROM feature_record", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(RoomFeatureRecord(
+                    id = cursor.getString(0), featureKey = cursor.getString(1), title = cursor.getString(2),
+                    body = cursor.getString(3), createdAt = cursor.getString(4),
+                    targetDate = if (cursor.isNull(5)) null else cursor.getString(5),
+                    status = cursor.getString(6), encodedTags = cursor.getString(7)
+                ))
+            }
+        }
+    } catch (_: SQLiteException) { emptyList() }
+
+    private fun readLegacySettings(legacy: SQLiteDatabase): List<RoomAppSetting> = try {
+        legacy.rawQuery("SELECT setting_key, setting_value FROM app_setting", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(RoomAppSetting(cursor.getString(0), cursor.getString(1))) }
+        }
+    } catch (_: SQLiteException) { emptyList() }
 
     override suspend fun listEntries(): List<DiaryEntry> = dao.listEntries().map {
         DiaryEntry(
@@ -187,6 +249,11 @@ private class AndroidRoomDiaryRepository(
     override suspend fun deleteFeatureRecord(id: String) = dao.deleteFeatureRecord(id)
 
     override fun close() = database.close()
+
+    private companion object {
+        const val LEGACY_DATABASE_NAME = "lifelog.db"
+        const val LEGACY_IMPORT_MARKER = "migration.androidSqlDelightToRoom.v1"
+    }
 }
 
 actual fun createDiaryRepository(context: Any?): ManagedDiaryRepository {
@@ -197,5 +264,5 @@ actual fun createDiaryRepository(context: Any?): ManagedDiaryRepository {
         LifelogRoomDatabase::class.java,
         "lifelog-room.db"
     ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING).build()
-    return AndroidRoomDiaryRepository(database)
+    return AndroidRoomDiaryRepository(database, appContext)
 }
