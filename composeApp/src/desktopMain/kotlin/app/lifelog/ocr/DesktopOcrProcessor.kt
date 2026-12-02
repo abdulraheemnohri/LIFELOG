@@ -21,10 +21,14 @@ internal object DesktopOcrProcessor {
 
     fun recognize(file: File, endpoint: String = DEFAULT_ENDPOINT, model: String = DEFAULT_MODEL): String {
         require(file.isFile && file.canRead()) { "Selected image cannot be read." }
+        require(file.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp")) {
+            "Choose a PNG, JPG, JPEG or WEBP image."
+        }
         require(file.length() in 1..MAX_IMAGE_BYTES.toLong()) { "Image must be between 1 byte and 10 MiB." }
         require(model.matches(Regex("[A-Za-z0-9._:/-]{1,160}"))) { "Invalid local model name." }
         val base = validateLoopbackEndpoint(endpoint)
         val bytes = file.readBytes()
+        require(bytes.size in 1..MAX_IMAGE_BYTES) { "Image must be between 1 byte and 10 MiB." }
         val encoded = Base64.getEncoder().encodeToString(bytes)
         val prompt = "Read this image as a document. Extract all visible text faithfully. Preserve line breaks, headings, table rows and key-value pairs where possible. Do not summarize or invent missing text. Return only the extracted content."
         val body = """{"model":"${jsonEscape(model)}","prompt":"${jsonEscape(prompt)}","images":["$encoded"],"stream":false}"""
@@ -68,7 +72,7 @@ internal object DesktopOcrProcessor {
         require(uri.scheme == "http" && uri.userInfo == null && uri.query == null && uri.fragment == null) {
             "Only a plain HTTP localhost Ollama endpoint is supported."
         }
-        require(uri.host == "127.0.0.1" || uri.host == "localhost" || uri.host == "::1") {
+        require(uri.host == "127.0.0.1" || uri.host == "localhost") {
             "For privacy, OCR is restricted to Ollama running on this computer (localhost)."
         }
         require(uri.port == -1 || uri.port in 1..65535) { "Invalid local Ollama port." }
