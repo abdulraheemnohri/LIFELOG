@@ -144,3 +144,13 @@
 - Inputs are length-bounded and proof comparison uses constant-time MessageDigest.isEqual. The derived key and transcript hash are caller-owned secret material and expose a clear method. The invite token is cleared by closing the handshake instance.
 - This is a cryptographic core only. It is not wired to TCP/Bluetooth, QR scanning, two-sided approval, trusted-device persistence, replay/session state, confirmation messages, encrypted archive transfer, or UI. The existing discovery ID remains distinct from the cryptographic identity. Do not mark pairing or sync complete until those integrations and protocol tests are added.
 - CI compile/test status is pending for this commit. Device interoperability tests, negative tests, one-time invite consumption and approval UI remain required.
+
+
+## Pairing hello codec and local invite replay guard
+
+- Moved the versioned pairing hello wire representation into common Kotlin code so Android and desktop can share the exact bounded format.
+- Added common tests for round-trip fields, invalid roles and lengths, bad magic, truncation, trailing bytes and oversized messages.
+- Android handshake encode/decode now delegates to the shared codec.
+- Added an Android persistent invite replay guard. It stores SHA-256 digests of consumed invite tokens (not the raw tokens), prunes expired entries, bounds retained entries, and atomically persists a consumed token before allowing the caller to continue.
+- The replay guard is a local building block only and is not yet invoked by QR/manual invite acceptance or the handshake flow. It does not replace server/receiver-side replay handling, active-session timeouts, or authenticated two-device approval.
+- CI for the shared codec and Android adapter is still running; the replay guard commit has also triggered CI. Do not treat these latest changes as build-verified until those workflow runs finish successfully.
