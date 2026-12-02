@@ -174,3 +174,11 @@
 - Each plaintext record is limited to 8 MiB; stream transport must wrap it with the existing `SyncFrameCodec` framing. Keys, nonce prefixes and transcript copies are cleared when the codec is closed.
 - `AndroidAuthenticatedPairingChannel.VerifiedPeer.createRecordCodec()` now creates this codec without exposing the transcript hash to UI code.
 - This remains a codec building block, not a completed live sync session: the current TCP pairing socket is closed after key confirmation, and no record channel, archive transfer, receiver import, or end-to-end sync UI is wired yet. Do not treat a successful pairing as evidence that records have synchronized.
+
+## Persistent authenticated Android TCP sync session
+
+- Added additive `connectSession(...)` and `acceptSession(...)` APIs. They complete the existing mutual-authentication and key-confirmation handshake, then retain the accepted TCP socket instead of closing it.
+- Added `AndroidAuthenticatedSyncSession`. Its `send` method encrypts each bounded plaintext record with the transcript-bound AES-GCM codec and sends it inside the shared `LSYNC1` stream frame. Its `receive` method validates the frame limit and authenticates/decrypts the next ordered record before returning plaintext.
+- Send and receive use independent locks so a caller can run full-duplex I/O. Closing the session closes the socket first to unblock a pending read, then clears codec secrets.
+- The older `connect` and `accept` pairing-only APIs remain available and retain their original behavior.
+- This is a transport API, not a finished sync feature: no LIFEARCH serialization/transfer, receiver import transaction, progress/cancellation protocol, UI approval flow, automatic discovery-to-session wiring, Bluetooth session, or Windows counterpart is connected yet. The caller must still obtain explicit user approval before persisting the verified peer as trusted. Device-to-device tests are required before relying on this on real diary data.
