@@ -108,7 +108,10 @@ class MainActivity : ComponentActivity() {
                         getSharedPreferences("lifelog_ocr", MODE_PRIVATE).edit().putString("script", script).apply()
                     }
                 },
-                onStartOcr = { script ->\n                    pendingOcrScript = script\n                    ocrImagePicker.launch("image/*")\n                },
+                onStartOcr = { script ->
+                    pendingOcrScript = script
+                    ocrImagePicker.launch("image/*")
+                },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
