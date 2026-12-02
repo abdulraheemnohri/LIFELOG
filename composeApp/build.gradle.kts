@@ -15,6 +15,7 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(compose.components.resources)
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
         }
         commonTest.dependencies { implementation(kotlin("test")) }
         androidMain.dependencies { implementation("androidx.activity:activity-compose:1.10.1") }
@@ -25,7 +26,13 @@ kotlin {
 android {
     namespace = "app.lifelog"
     compileSdk = 36
-    defaultConfig { applicationId = "app.lifelog"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "0.1.0" }
+    defaultConfig {
+        applicationId = "app.lifelog"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
 }
 
 compose.desktop {
