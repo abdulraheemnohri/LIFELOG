@@ -70,3 +70,7 @@ LIFELOG is free to use. Donations are voluntary. No advertising SDKs or mandator
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+
+## OCR
+Android supports offline image-to-text recognition from the Journal. Review extracted text and add it to an encrypted diary entry. Xiaomi-OCR-0 desktop model setup and integration boundaries: [docs/XIAOMI_OCR_0.md](docs/XIAOMI_OCR_0.md).
