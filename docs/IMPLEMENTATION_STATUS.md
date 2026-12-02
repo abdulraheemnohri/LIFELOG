@@ -261,7 +261,7 @@
 
 - Added a persisted `ocr.enabled` setting. Disabling OCR hides Journal OCR controls and prevents launching image/document recognition from the common UI; the preference is stored in the local settings repository.
 - Android uses bundled ML Kit models and therefore does not require a separate model download. Its settings action explicitly reports that the models ship with the app and are available offline after installation.
-- Windows Settings now exposes a download action that invokes the installed local Ollama CLI to pull `longwayxu/xiaomi-ocr-0:bf16`. Progress lines are shown in the OCR status UI. Ollama must be installed separately; this is not a silent installation or a cloud upload. The model is approximately 1.8 GB.
+- Windows Settings now exposes a download action that invokes the installed local Ollama CLI to pull `longwayxu/xiaomi-ocr-0:bf16`. Download output is streamed to the desktop process console; completion or failure is reported in a desktop dialog. Ollama must be installed separately; this is not a silent installation or a cloud upload. The model is approximately 1.8 GB.
 - Added an Android vector launcher/round icon for LIFELOG.
 - This milestone does not add Urdu/Arabic OCR, does not bundle Xiaomi-OCR-0 in the app, and does not make model downloads available on Android. Windows model download requires network access and a working Ollama installation.
 - Source commits: `a247d3e2`, `a7fd3c8b`, `ef24c1b7`, `7dad5c05`, `34a59b3e`, `74666942`. CI/build verification remains pending.
