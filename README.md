@@ -2,61 +2,68 @@
 
 **Your private digital diary for Android and Windows.**
 
-LIFELOG is an offline-first personal journal and memory vault. Your diary remains on your devices. Optional synchronization uses end-to-end encryption so the relay stores ciphertext rather than readable diary content.
+LIFELOG is an offline-first personal journal and memory vault. The product direction is local-first, private, no-AI and donation-supported.
 
 ## Product principles
 
-- Offline-first: core journaling works without an account or internet connection.
-- Privacy by design: encryption keys remain under user control and are never uploaded to the sync relay.
+- Offline-first: journaling works without an account or internet connection.
+- Privacy by design: encryption is a required production gate; keys must remain user-controlled.
 - Cross-platform: Android and Windows desktop from a shared Kotlin Multiplatform codebase.
-- No AI: Life Insights are deterministic statistics, not AI-generated analysis.
-- Portable: encrypted backup, restore, and user-controlled digital legacy export.
+- No AI: Life Insights are deterministic local statistics.
+- Portable: encrypted backup, restore and user-controlled digital legacy are planned.
 - Donation-supported: no forced subscription for core features.
 
-## Planned modules
+## Product modules
 
-- Daily diary, rich text, tags, search, calendar and favorites
+- Daily journal, editor, tags, search, mood and favorites
 - Photo, video and voice memories
-- Mood tracker and deterministic Life Insights
+- Mood history and deterministic Life Insights
 - Life timeline and milestones
 - Goals, habits and progress tracking
 - Time capsules
 - Dream journal and travel diary
-- Digital legacy and encrypted archive export
-- Automatic encrypted synchronization between paired devices
+- Encrypted archive and digital legacy
+- Optional end-to-end encrypted sync
 
 ## Technology direction
 
 - Kotlin Multiplatform + Compose Multiplatform
 - SQLDelight / SQLite local persistence
-- AES-256-GCM authenticated encryption
-- Argon2id password-based key derivation
+- AES-256-GCM and Argon2id using maintained cryptographic libraries
 - Android Keystore and Windows DPAPI/CNG key protection
-- X25519 authenticated device pairing; Ed25519 device signatures
-- TLS 1.3 transport for the optional sync relay
+- Authenticated device pairing and ciphertext-only relay
 
-Cryptographic implementations must use maintained libraries. Do not implement cryptographic primitives manually.
+Do not implement cryptographic primitives manually.
 
 ## Current implementation status
 
-The current branch contains the shared Compose UI foundation, adaptive navigation, a diary editor, and deterministic local statistics. SQLDelight/SQLite storage is wired into the Compose journal: it loads existing records and persists create/edit/delete/favorite actions on device. Repository tests are in the desktop JVM test source set and cover diary CRUD, tag serialization, and settings persistence. Appearance and preference toggles are persisted locally. Android debug assembly and Windows desktop/JVM tests have passed in CI. The workflow successfully uploaded the Android debug APK. Windows packaging completed, and a corrected installer discovery/upload step is awaiting CI verification, and diary fields are currently stored as plaintext; do not use real sensitive content until the encrypted vault is implemented.
+The current prototype has adaptive shared UI, diary CRUD/search, mood/tags/favorites, SQLDelight persistence and deterministic statistics. Desktop JVM repository tests pass. CI publishes an Android debug APK. Windows CI is being updated to create and upload a portable application image. Diary fields and settings are currently stored as plaintext; **do not use this prototype for sensitive real diary content**.
 
-Encryption, secure recovery, media vault, pairing and sync are design contracts/planned work—not enabled production features. Do not store sensitive real diary content in this prototype. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
+The remaining modules listed above are not represented as complete merely because navigation placeholders exist. Encryption, recovery, media vault, pairing, sync, backup and digital legacy are not yet enabled. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
 
 ## Build
 
-The project currently uses a system-installed Gradle in CI; a Gradle wrapper and verified release build are still pending. Open the project in Android Studio with a compatible JDK/Android SDK, or use a system Gradle installation. Android debug build:
+A system-installed Gradle is currently used in CI. Android debug build:
 
 ```bash
 gradle :composeApp:assembleDebug
-gradle :composeApp:run
 ```
 
-Windows desktop development/build will use the Compose Multiplatform desktop tasks documented with the application module.
+Run desktop repository tests:
+
+```bash
+gradle :composeApp:desktopTest
+```
+
+Create a portable Windows app image on Windows:
+
+```powershell
+gradle :composeApp:createDistributable
+```
 
 ## Monetization
 
-LIFELOG is free to use. Donations are voluntary and may be made through GitHub Sponsors or user-selected local payment methods. No advertising SDKs or forced subscriptions are planned.
+LIFELOG is free to use. Donations are voluntary. No advertising SDKs or mandatory subscriptions are planned.
 
 ## License
 
