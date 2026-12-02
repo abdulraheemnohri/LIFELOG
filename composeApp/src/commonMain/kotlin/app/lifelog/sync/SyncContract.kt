@@ -9,3 +9,6 @@ interface EncryptedSyncTransport {
     suspend fun upload(encryptedChanges: List<ByteArray>)
     suspend fun download(): List<ByteArray>
 }
+
+/** A device advertised by LIFELOG over the current local network. */
+data class NearbySyncPeer(val serviceName: String, val hostAddress: String, val port: Int)
