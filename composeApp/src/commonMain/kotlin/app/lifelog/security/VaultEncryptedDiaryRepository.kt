@@ -60,6 +60,22 @@ class VaultEncryptedDiaryRepository(
         }
     }
 
+    /** Changes the passphrase without re-encrypting diary records or replacing the active session. */
+    suspend fun changePassphrase(currentPassphrase: CharArray, newPassphrase: CharArray) {
+        val envelope = metadata.loadEnvelope()
+            ?: throw IllegalStateException("No vault is configured.")
+        try {
+            val replacement = VaultManager().changePassphrase(currentPassphrase, newPassphrase, envelope)
+            try {
+                metadata.saveEnvelope(replacement)
+            } finally {
+                replacement.fill(0)
+            }
+        } finally {
+            envelope.fill(0)
+        }
+    }
+
     fun lockVault() = controller.lock()
 
     /** Configure the local vault auto-lock timeout (1–60 minutes). */
