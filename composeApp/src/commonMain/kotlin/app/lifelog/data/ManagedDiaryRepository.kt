@@ -8,5 +8,9 @@ package app.lifelog.data
  */
 interface ManagedDiaryRepository : DiaryRepository, AutoCloseable {
     val storageEngine: String
+
+    /** Performs safe, one-time platform data import before the UI reads records. */
+    suspend fun initialize() = Unit
+
     override fun close()
 }
