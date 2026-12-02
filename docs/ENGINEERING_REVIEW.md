@@ -68,8 +68,8 @@ Keep core diary functionality offline-first and AI-free. Donation support can re
 
 ## OCR and latest verification boundary
 
-- Android now has a bundled ML Kit Text Recognition v2 workflow: select one image through the system picker, recognize Latin-script text on-device, review the result, and explicitly add it to a new encrypted diary entry.
-- The requested Xiaomi-OCR-0 model is a separate 0.8B vision-language model. Its optional Windows/Ollama setup is documented in `docs/XIAOMI_OCR_0.md` and `scripts/setup-xiaomi-ocr.ps1`; model weights are not bundled in LIFELOG and the app does not yet call an Ollama endpoint.
-- The Android sync archive sender/receiver digest references were corrected in commit `75064b1f44b7`; the previous failure at commit `41de6fc14bad` was against an earlier revision and should not be treated as a verification of current code.
-- The latest OCR changes have no associated CI run in the connected Actions listing. Android compilation, APK assembly and OCR behavior therefore remain unverified. Windows desktop CI previously passed, but the new Android OCR screen is Android-only.
-- Remaining high-priority release gates include a consent-based Xiaomi local-model connector, Urdu/non-Latin OCR support, real-device sync validation, conflict resolution, deletion tombstones, encrypted media and backups, platform-backed vault key protection, and Windows/Android sync interoperability.
+- Android has bundled ML Kit Text Recognition v2: select one image through the system picker, recognize Latin-script text on-device, review the result, and explicitly add it to a new encrypted diary entry.
+- Windows desktop now has a consent-gated Xiaomi-OCR-0 connector to the local Ollama process at 127.0.0.1:11434. It rejects remote/LAN endpoints and redirects, bounds image/response sizes, applies a request timeout, and routes output through the existing review/editor flow.
+- Xiaomi-OCR-0 weights and Ollama are not bundled; the optional BF16 model is a community conversion and has not been benchmarked by LIFELOG. Urdu OCR, PDF batching and Android native model inference remain unimplemented.
+- Desktop unit tests cover loopback endpoint policy and response parsing. The latest Windows and Android CI status is not yet confirmed; no live Ollama inference or physical-device OCR test has been performed.
+- Remaining high-priority release gates include Urdu/non-Latin OCR, PDF/image batching, real-device sync validation, conflict resolution, deletion tombstones, encrypted media and backups, platform-backed vault key protection, and Windows/Android sync interoperability.
