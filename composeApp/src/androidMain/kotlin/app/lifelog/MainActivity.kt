@@ -6,6 +6,10 @@ import kotlinx.coroutines.launch
 import app.lifelog.sync.AndroidLanDiscovery
 import app.lifelog.sync.NearbySyncPeer
 import app.lifelog.sync.AndroidTrustedDeviceStore
+import app.lifelog.sync.AndroidDeviceIdentityStore
+import app.lifelog.sync.AndroidAuthenticatedPairingChannel
+import app.lifelog.sync.AndroidAuthenticatedSyncSession
+import app.lifelog.sync.AndroidAuthenticatedSyncCoordinator
 import app.lifelog.sync.TrustedSyncDevice
 import java.util.UUID
 import app.lifelog.sync.PairingInvite
@@ -32,16 +36,18 @@ class MainActivity : ComponentActivity() {
     private var pairingQrSize by mutableIntStateOf(0)
     private var nearbyPeers by mutableStateOf<List<NearbySyncPeer>>(emptyList())
     private var trustedDevices by mutableStateOf<List<TrustedSyncDevice>>(emptyList())
-    private val localDeviceId: String by lazy {
-        val prefs = getSharedPreferences("lifelog_device_identity", MODE_PRIVATE)
-        prefs.getString("device_id", null) ?: UUID.randomUUID().toString().replace("-", "").also {
-            check(prefs.edit().putString("device_id", it).commit()) { "Could not save this device identity." }
-        }
-    }
+    private val identityStore by lazy { AndroidDeviceIdentityStore(this) }
+    private val localDeviceId: String by lazy { identityStore.getIdentity().deviceId }
     private val trustedStore by lazy { AndroidTrustedDeviceStore(this) }
     private var lanStatus by mutableStateOf("Not visible on local Wi-Fi")
     private var lanRegistration: AutoCloseable? = null
     private val lanDiscovery by lazy { AndroidLanDiscovery(this) }
+    private val pairingChannel by lazy { AndroidAuthenticatedPairingChannel(this) }
+    private val syncCoordinator by lazy { AndroidAuthenticatedSyncCoordinator() }
+    private var pendingSyncSession by mutableStateOf<AndroidAuthenticatedSyncSession?>(null)
+    private var pendingPeerFingerprint by mutableStateOf<String?>(null)
+    private var secureSyncStatus by mutableStateOf("")
+    private var dataRefreshSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,15 +69,115 @@ class MainActivity : ComponentActivity() {
                 onForgetTrustedDevice = { forgetTrustedDevice(it) },
                 onDiscoverPeers = { discoverLanPeers() },
                 onStartLanVisibility = { startLanVisibility() },
-                onStopLanVisibility = { stopLanVisibility() }
+                onStopLanVisibility = { stopLanVisibility() },
+                pendingPeerFingerprint = pendingPeerFingerprint,
+                secureSyncStatus = secureSyncStatus,
+                dataRefreshSignal = dataRefreshSignal,
+                onStartSecureListener = { startSecurePairingListener() },
+                onConnectSecurePeer = { peer -> connectSecurePeer(peer) },
+                onApproveSecureSync = { repository, send -> approveAndRunSync(repository, send) },
+                onRejectSecurePeer = { rejectPendingPeer() }
             )
         }
+    }
+
+
+    private fun startSecurePairingListener() {
+        val invite = PairingInviteCodec.parse(pairingInvitePayload, System.currentTimeMillis())
+        if (invite == null) {
+            secureSyncStatus = "Generate a fresh QR invite before starting secure pairing."
+            return
+        }
+        pendingSyncSession?.close()
+        pendingSyncSession = null
+        pendingPeerFingerprint = null
+        secureSyncStatus = "Waiting for a device to connect on this Wi-Fi network…"
+        lifecycleScope.launch {
+            runCatching { pairingChannel.acceptSession(38472, invite) }
+                .onSuccess { session ->
+                    pendingSyncSession?.close()
+                    pendingSyncSession = session
+                    pendingPeerFingerprint = session.peerFingerprint
+                    secureSyncStatus = "Authenticated device connected. Compare the fingerprint on both devices, then approve."
+                }
+                .onFailure { error ->
+                    secureSyncStatus = error.message ?: "Secure pairing failed or timed out."
+                }
+        }
+    }
+
+    private fun connectSecurePeer(peer: NearbySyncPeer) {
+        val invite = PairingInviteCodec.parse(scannedPairingPayload, System.currentTimeMillis())
+        if (invite == null) {
+            secureSyncStatus = "Scan a currently valid QR invite first."
+            return
+        }
+        secureSyncStatus = "Connecting securely to ${peer.serviceName}…"
+        lifecycleScope.launch {
+            runCatching { pairingChannel.connectSession(peer.hostAddress, peer.port, invite) }
+                .onSuccess { session ->
+                    pendingSyncSession?.close()
+                    pendingSyncSession = session
+                    pendingPeerFingerprint = session.peerFingerprint
+                    secureSyncStatus = "Authenticated device connected. Compare the fingerprint on both devices, then approve."
+                }
+                .onFailure { error ->
+                    secureSyncStatus = error.message ?: "Secure connection failed."
+                }
+        }
+    }
+
+    private fun approveAndRunSync(repository: app.lifelog.data.DiaryRepository, send: Boolean) {
+        val session = pendingSyncSession
+        if (session == null || !session.isConnected()) {
+            secureSyncStatus = "No authenticated peer session is active. Pair again."
+            return
+        }
+        secureSyncStatus = "Waiting for approval on the other device…"
+        lifecycleScope.launch {
+            runCatching {
+                if (send) {
+                    syncCoordinator.sendDiaryArchive(
+                        session, repository, trustedStore,
+                        "LIFELOG device ${session.peerDeviceId.take(8)}",
+                        userApprovedPeer = true
+                    )
+                    "Encrypted diary archive sent successfully."
+                } else {
+                    val result = syncCoordinator.receiveAndImportDiaryArchive(
+                        session, repository, trustedStore,
+                        "LIFELOG device ${session.peerDeviceId.take(8)}",
+                        userApprovedPeer = true
+                    )
+                    dataRefreshSignal++
+                    "Sync finished: ${result.importedEntries} diary entries and ${result.importedFeatureRecords} workspace records imported; ${result.conflictingRecordIds.size} conflicts need review."
+                }
+            }.onSuccess { message ->
+                secureSyncStatus = message
+                trustedDevices = runCatching { trustedStore.list() }.getOrDefault(trustedDevices)
+                pendingSyncSession?.close()
+                pendingSyncSession = null
+                pendingPeerFingerprint = null
+            }.onFailure { error ->
+                secureSyncStatus = error.message ?: "Sync failed. No successful transfer was confirmed."
+                pendingSyncSession?.close()
+                pendingSyncSession = null
+                pendingPeerFingerprint = null
+            }
+        }
+    }
+
+    private fun rejectPendingPeer() {
+        pendingSyncSession?.close()
+        pendingSyncSession = null
+        pendingPeerFingerprint = null
+        secureSyncStatus = "Connection rejected. No diary archive was sent."
     }
 
     private fun startLanVisibility() {
         runCatching {
             lanRegistration?.close()
-            lanRegistration = lanDiscovery.advertise(38471, localDeviceId) { status -> runOnUiThread { lanStatus = status } }
+            lanRegistration = lanDiscovery.advertise(38472, localDeviceId) { status -> runOnUiThread { lanStatus = status } }
             lanStatus = "Starting local Wi-Fi visibility…"
         }.onFailure { lanStatus = it.message ?: "Could not advertise on local Wi-Fi." }
     }
@@ -134,6 +240,9 @@ class MainActivity : ComponentActivity() {
     /** Lock before the Activity becomes hidden, including app switching and screen lock. */
     override fun onStop() {
         stopLanVisibility()
+        pendingSyncSession?.close()
+        pendingSyncSession = null
+        pendingPeerFingerprint = null
         backgroundLockSignal++
         super.onStop()
     }
