@@ -39,4 +39,33 @@ class DesktopOcrProcessorTest {
             DesktopOcrProcessor.extractJsonString("""{"response":null}""", "response")
         }
     }
+    @Test
+    fun supportsPdfAndCommonImageDocumentExtensions() {
+        listOf("png", "jpg", "jpeg", "webp", "pdf", "PDF").forEach {
+            kotlin.test.assertTrue(DesktopOcrProcessor.isSupportedDocumentExtension(it))
+        }
+        listOf("docx", "svg", "exe", "").forEach {
+            kotlin.test.assertFalse(DesktopOcrProcessor.isSupportedDocumentExtension(it))
+        }
+    }
+
+    @Test
+    fun boundsPdfPageCountAndPageDimensions() {
+        DesktopOcrProcessor.validatePdfPageCount(1)
+        DesktopOcrProcessor.validatePdfPageCount(20)
+        assertFailsWith<IllegalArgumentException> {
+            DesktopOcrProcessor.validatePdfPageCount(0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DesktopOcrProcessor.validatePdfPageCount(21)
+        }
+        DesktopOcrProcessor.validatePdfPageDimensions(612f, 792f)
+        assertFailsWith<IllegalArgumentException> {
+            DesktopOcrProcessor.validatePdfPageDimensions(2_001f, 792f)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DesktopOcrProcessor.validatePdfPageDimensions(Float.NaN, 792f)
+        }
+    }
+
 }
