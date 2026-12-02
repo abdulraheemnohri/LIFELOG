@@ -248,3 +248,11 @@
 - Desktop unit tests cover runtime timeout changes and invalid bounds.
 - Source revision for this milestone: `657915f116ad`. CI verification for the latest revision is pending.
 
+
+
+## Settings integrity cleanup
+
+- Removed dormant biometric, reminders, sync-toggle and analytics preference state from the common UI. These values previously persisted booleans without activating the corresponding platform capability.
+- The settings screen continues to explicitly identify biometric unlock and reminders as unavailable; sync and analytics descriptions remain informational rather than presenting nonfunctional switches.
+- This is a correctness/privacy cleanup, not implementation of biometric unlock, reminders, automatic sync or telemetry. Android Keystore vault-key wrapping and Windows DPAPI/CNG remain separate release gates.
+- Source revision: `296dd885b55f97803db3262db5e0b9b0da46a24c5bf33b9b9021fbec045b97c3`. CI verification is pending.
