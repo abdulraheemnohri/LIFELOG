@@ -265,3 +265,11 @@
 - Added an Android vector launcher/round icon for LIFELOG.
 - This milestone does not add Urdu/Arabic OCR, does not bundle Xiaomi-OCR-0 in the app, and does not make model downloads available on Android. Windows model download requires network access and a working Ollama installation.
 - Source commits: `a247d3e2`, `a7fd3c8b`, `ef24c1b7`, `7dad5c05`, `34a59b3e`, `74666942`. CI/build verification remains pending.
+
+## Vault passphrase rotation foundation
+
+- Added a vault-manager operation that validates the current passphrase and re-wraps the same random vault master key with a new passphrase, fresh salt and AES-GCM nonce. Diary/workspace record ciphertext is not re-encrypted during this operation.
+- Added a repository API that replaces the stored wrapped-key envelope while keeping the current unlocked session active.
+- Added desktop crypto tests for master-key continuity and rejection of the previous passphrase, plus a common repository test that verifies encrypted diary records remain readable after rotation and reopening with the new passphrase.
+- Passphrase rotation is currently an API/test milestone; a user-facing Settings dialog is not wired yet. Android Keystore biometric unlock and Windows DPAPI/CNG protection remain separate work.
+- Latest code commit workflow was queued when checked; no successful build/test result is confirmed yet.
