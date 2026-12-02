@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -42,7 +42,7 @@ jobs:
       - name: Configure Git for SHA-256 repository
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -51,21 +51,19 @@ jobs:
           gradle-version: '8.14.3'
       - name: Compile Windows desktop and run JVM tests
         run: gradle :composeApp:desktopTest
-      - name: Package Windows desktop application
-        run: gradle :composeApp:packageDistributionForCurrentOS
-      - name: Verify Windows installer output
+      - name: Create portable Windows application image
+        run: gradle :composeApp:createDistributable
+      - name: Verify Windows application image
         shell: pwsh
         run: |
-          $packages = Get-ChildItem -Path "composeApp/build/compose/binaries/main" -Recurse -Include *.msi,*.exe,*.zip -File
-          if (-not $packages) { throw "No Windows installer/package was produced." }
-          $packages | ForEach-Object { Write-Host $_.FullName }
-      - name: Publish Windows desktop package
+          $app = "composeApp/build/compose/binaries/main/app"
+          $executable = Get-ChildItem -Path $app -Recurse -Filter *.exe -File
+          if (-not $executable) { throw "No Windows application executable was produced in $app." }
+          $executable | ForEach-Object { Write-Host $_.FullName }
+      - name: Publish portable Windows application
         uses: actions/upload-artifact@v4
         with:
-          name: lifelog-windows-desktop
-          path: |
-            composeApp/build/compose/binaries/main/**/*.msi
-            composeApp/build/compose/binaries/main/**/*.exe
-            composeApp/build/compose/binaries/main/**/*.zip
+          name: lifelog-windows-portable
+          path: composeApp/build/compose/binaries/main/app/**
           if-no-files-found: error
           retention-days: 14
