@@ -77,7 +77,7 @@ fun SyncCenterDialog(
                 }
                 HorizontalDivider()
                 Text("Trusted devices", style = MaterialTheme.typography.titleMedium)
-                Text("Saved on this phone. Availability is detected when the same device ID appears during a local-network scan.", style = MaterialTheme.typography.bodySmall)
+                Text("Saved on this phone. Presence is detected when the same device ID appears during a local-network scan. This does not prove that its sync receiver is ready.", style = MaterialTheme.typography.bodySmall)
                 if (trustedDevices.isEmpty()) {
                     Text("No trusted devices saved yet. A device will appear here only after authenticated pairing and your approval.", style = MaterialTheme.typography.bodySmall)
                 } else {
@@ -87,7 +87,7 @@ fun SyncCenterDialog(
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(trusted.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                    Text(if (available) "Available now" else "Offline", color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                    Text(if (available) "Seen on Wi-Fi" else "Not seen", color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text("Device ID: " + trusted.deviceId, style = MaterialTheme.typography.bodySmall)
                                 Text("Identity: " + trusted.identityFingerprint, style = MaterialTheme.typography.bodySmall)
