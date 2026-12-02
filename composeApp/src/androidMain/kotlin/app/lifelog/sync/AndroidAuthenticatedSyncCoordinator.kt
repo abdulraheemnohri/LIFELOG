@@ -26,6 +26,7 @@ class AndroidAuthenticatedSyncCoordinator(
         val archive = archiveService.exportArchiveForAuthenticatedSession(repository)
         try {
             AndroidSyncArchiveTransfer.sendArchive(session, archive)
+            val receipt = AndroidSyncArchiveTransfer.awaitImportReceipt(session)
             trustedStore.updateLastSync(session.peerDeviceId, System.currentTimeMillis())
         } finally {
             archive.fill(0)
@@ -44,7 +45,13 @@ class AndroidAuthenticatedSyncCoordinator(
         session.approveAndTrust(trustedStore, peerDisplayName, userApproved = true)
         val archive = AndroidSyncArchiveTransfer.receiveArchive(session)
         try {
-            val result = archiveService.importArchiveFromAuthenticatedSession(repository, archive)
+            val result = try {
+                archiveService.importArchiveFromAuthenticatedSession(repository, archive)
+            } catch (failure: Throwable) {
+                runCatching { AndroidSyncArchiveTransfer.sendImportReceipt(session, null) }
+                throw failure
+            }
+            AndroidSyncArchiveTransfer.sendImportReceipt(session, result)
             trustedStore.updateLastSync(session.peerDeviceId, System.currentTimeMillis())
             result
         } finally {
