@@ -10,4 +10,6 @@ interface DiaryRepository {
     suspend fun listEntries(): List<DiaryEntry>
     suspend fun saveEntry(entry: DiaryEntry)
     suspend fun deleteEntry(id: String)
+    suspend fun readSettings(): Map<String, String>
+    suspend fun writeSetting(key: String, value: String)
 }
