@@ -11,6 +11,8 @@ import java.security.MessageDigest
  * detects transfer truncation/reassembly mistakes before import. This class does not import
  * records, approve peers, or persist transfer state.
  */
+data class SyncImportReceipt(val importedEntries: Int, val importedFeatureRecords: Int, val conflictingRecords: Int)
+
 object AndroidSyncArchiveTransfer {
     private val manifestMagic = "LFTX1".encodeToByteArray()
     private val chunkMagic = "LFCH1".encodeToByteArray()
@@ -156,6 +158,47 @@ object AndroidSyncArchiveTransfer {
         } finally {
             expectedDigestToClear?.fill(0)
             manifest.fill(0)
+        }
+    }
+
+    /** Receiver sends an application-level receipt only after repository import succeeds. */
+    fun sendImportReceipt(session: AndroidAuthenticatedSyncSession, result: SyncImportResult?) {
+        val payload = ByteBuffer.allocate(ackMagic.size + 1 + 12)
+            .order(ByteOrder.BIG_ENDIAN)
+            .put(ackMagic)
+            .put(if (result == null) 0 else 1)
+            .putInt(result?.importedEntries ?: 0)
+            .putInt(result?.importedFeatureRecords ?: 0)
+            .putInt(result?.conflictingRecordIds?.size ?: 0)
+            .array()
+        try {
+            session.send(payload)
+        } finally {
+            payload.fill(0)
+        }
+    }
+
+    /** Sender waits for a repository-level receipt; transport delivery alone is not enough. */
+    fun awaitImportReceipt(session: AndroidAuthenticatedSyncSession): SyncImportReceipt {
+        val payload = session.receive()
+        try {
+            require(payload.size == ackMagic.size + 1 + 12) { "Invalid sync import receipt." }
+            val input = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN)
+            val magic = ByteArray(ackMagic.size)
+            input.get(magic)
+            require(MessageDigest.isEqual(magic, ackMagic)) { "Invalid sync import receipt." }
+            val success = input.get().toInt() == 1
+            val entries = input.int
+            val features = input.int
+            val conflicts = input.int
+            require(entries >= 0 && features >= 0 && conflicts >= 0) { "Invalid sync import receipt counts." }
+            require(success || (entries == 0 && features == 0 && conflicts == 0)) {
+                "Failed import receipt contains unexpected counts."
+            }
+            require(success) { "The receiving device could not import the archive." }
+            return SyncImportReceipt(entries, features, conflicts)
+        } finally {
+            payload.fill(0)
         }
     }
 
