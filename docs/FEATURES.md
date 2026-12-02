@@ -46,8 +46,10 @@ This document distinguishes working local functionality from roadmap items. A na
 ### Image OCR
 - Android Journal can select an image through the system photo picker and extract Latin-script text with bundled ML Kit Text Recognition v2.
 - Recognition runs locally on the Android device; no image upload, broad media permission or automatic save is used.
-- Extracted text is shown for review and can prefill a new encrypted diary entry.
-- Xiaomi-OCR-0 is documented as an optional local desktop model. Its weights are not bundled and the LIFELOG app does not yet connect to an Ollama/SGLang/vLLM endpoint. See `docs/XIAOMI_OCR_0.md`.
+- Windows desktop Journal can send a selected PNG/JPG/JPEG/WEBP image to Xiaomi-OCR-0 through the user's local Ollama process at 127.0.0.1:11434, after an explicit confirmation dialog.
+- The desktop connector rejects remote/LAN endpoints, HTTPS, credentials, custom paths and redirects; image and response sizes are bounded and requests have a timeout.
+- Extracted text is shown for review and can prefill a new encrypted diary entry. Nothing is saved until the user confirms in the diary editor.
+- Model weights are not bundled; Ollama and the optional model must be installed separately. Urdu OCR, PDF batching and Android Xiaomi native inference remain pending. See `docs/XIAOMI_OCR_0.md`.
 
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
