@@ -657,7 +657,7 @@ private fun SettingsScreen(
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
         item { SettingRow("Biometric unlock", "Not active: platform biometric key protection has not been implemented.") }
-        item { SettingRow("Automatic lock", "Five-minute inactivity timeout is checked during vault operations. Android background lifecycle locking is still pending.") }
+        item { SettingRow("Automatic lock", "Five-minute inactivity timeout. Android refreshes on user interaction, checks expiry every 15 seconds, and locks when the app leaves the foreground.") }
         item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
