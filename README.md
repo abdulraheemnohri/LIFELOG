@@ -39,7 +39,7 @@ Cryptographic implementations must use maintained libraries. Do not implement cr
 
 ## Current implementation status
 
-The current branch contains the shared Compose UI foundation, adaptive navigation, a diary editor, and deterministic local statistics. SQLDelight/SQLite storage is wired into the Compose journal: it loads existing records and persists create/edit/delete/favorite actions on device. Repository tests are in the desktop JVM test source set. Build verification is still pending, and diary fields are currently stored as plaintext; do not use real sensitive content until the encrypted vault is implemented.
+The current branch contains the shared Compose UI foundation, adaptive navigation, a diary editor, and deterministic local statistics. SQLDelight/SQLite storage is wired into the Compose journal: it loads existing records and persists create/edit/delete/favorite actions on device. Repository tests are in the desktop JVM test source set and cover diary CRUD, tag serialization, and settings persistence. Appearance and preference toggles are persisted locally. Build verification is still pending, and diary fields are currently stored as plaintext; do not use real sensitive content until the encrypted vault is implemented.
 
 Encryption, secure recovery, media vault, pairing and sync are design contracts/planned work—not enabled production features. Do not store sensitive real diary content in this prototype. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
 
