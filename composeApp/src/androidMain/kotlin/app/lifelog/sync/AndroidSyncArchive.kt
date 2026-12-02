@@ -248,7 +248,7 @@ private object SyncArchiveCrypto {
     }
 }
 
-private object SyncArchiveCodec {
+internal object SyncArchiveCodec {
     private val magic = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x41, 0x52, 0x43, 0x48) // LIFEARCH
     private const val VERSION = 1
     private const val MAX_ARCHIVE_BYTES = 128 * 1024 * 1024 - 64
@@ -257,6 +257,7 @@ private object SyncArchiveCodec {
     private const val MAX_TAGS = 30
 
     fun encode(snapshot: SyncArchiveSnapshot): ByteArray {
+        validateUniqueRecordIds(snapshot)
         require(snapshot.entries.size + snapshot.featureRecords.size <= MAX_RECORDS) { "Too many records in sync archive." }
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use { out ->
@@ -328,6 +329,16 @@ private object SyncArchiveCodec {
             require(input.available() == 0) { "Unexpected trailing data in LIFELOG archive." }
             return SyncArchiveSnapshot(exportedAt, entries, features)
         }
+    }
+
+    private fun validateUniqueRecordIds(snapshot: SyncArchiveSnapshot) {
+        val entryIds = snapshot.entries.map { it.id }
+        require(entryIds.all { it.isNotBlank() }) { "Diary record IDs must not be blank." }
+        require(entryIds.toSet().size == entryIds.size) { "Duplicate diary record IDs in sync archive." }
+
+        val featureIds = snapshot.featureRecords.map { it.id }
+        require(featureIds.all { it.isNotBlank() }) { "Workspace record IDs must not be blank." }
+        require(featureIds.toSet().size == featureIds.size) { "Duplicate workspace record IDs in sync archive." }
     }
 
     private fun writeTags(out: DataOutputStream, tags: List<String>) {
