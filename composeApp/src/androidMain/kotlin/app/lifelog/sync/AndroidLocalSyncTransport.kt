@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -38,7 +40,7 @@ class AndroidLocalSyncTransport(context: Context) {
         require(port in 1..65535) { "Invalid sync port." }
         Socket().use { socket ->
             socket.connect(InetSocketAddress(hostAddress, port), CONNECT_TIMEOUT_MS)
-            writeFrame(socket, encryptedFrame)
+            writeFrame(socket.getOutputStream(), encryptedFrame)
         }
     }
 
@@ -52,8 +54,7 @@ class AndroidLocalSyncTransport(context: Context) {
             server.reuseAddress = true
             server.soTimeout = ACCEPT_TIMEOUT_MS
             server.accept().use { socket ->
-                socket.soTimeout = READ_TIMEOUT_MS
-                onEncryptedFrame(readFrame(socket))
+                onEncryptedFrame(readFrame(socket.getInputStream()))
             }
         }
     }
@@ -81,8 +82,7 @@ class AndroidLocalSyncTransport(context: Context) {
         val adapter = bluetoothAdapter()
         adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID).use { server ->
             server.accept().use { socket ->
-                socket.soTimeout = READ_TIMEOUT_MS
-                onEncryptedFrame(readFrame(socket))
+                onEncryptedFrame(readFrame(socket.getInputStream()))
             }
         }
     }
@@ -146,8 +146,8 @@ class AndroidLocalSyncTransport(context: Context) {
         }
     }
 
-    private fun writeFrame(socket: Socket, frame: ByteArray) {
-        DataOutputStream(socket.getOutputStream()).use { output ->
+    private fun writeFrame(stream: OutputStream, frame: ByteArray) {
+        DataOutputStream(stream).use { output ->
             output.write(MAGIC)
             output.writeInt(frame.size)
             output.write(frame)
@@ -155,8 +155,8 @@ class AndroidLocalSyncTransport(context: Context) {
         }
     }
 
-    private fun readFrame(socket: Socket): ByteArray {
-        val input = DataInputStream(socket.getInputStream())
+    private fun readFrame(stream: InputStream): ByteArray {
+        val input = DataInputStream(stream)
         val magic = ByteArray(MAGIC.size)
         try {
             input.readFully(magic)
@@ -176,7 +176,6 @@ class AndroidLocalSyncTransport(context: Context) {
         const val DEFAULT_WIFI_PORT = 38471
         const val CONNECT_TIMEOUT_MS = 15_000
         const val ACCEPT_TIMEOUT_MS = 120_000
-        const val READ_TIMEOUT_MS = 120_000
-        const val MAX_FRAME_BYTES = 128 * 1024 * 1024
+                const val MAX_FRAME_BYTES = 128 * 1024 * 1024
     }
 }
