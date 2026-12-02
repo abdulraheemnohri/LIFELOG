@@ -119,8 +119,12 @@ class AndroidSecureSyncRecordCodec(
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(secret, "HmacSHA256"))
         val label = PREFIX_LABEL + byteArrayOf(direction)
-        return try { mac.doFinal(label).copyOfRange(0, NONCE_PREFIX_BYTES) }
-        finally { label.fill(0) }
+        val digest = mac.doFinal(label)
+        return try { digest.copyOfRange(0, NONCE_PREFIX_BYTES) }
+        finally {
+            digest.fill(0)
+            label.fill(0)
+        }
     }
 
     private fun checkOpen() = check(!closed) { "Sync record codec is closed." }
