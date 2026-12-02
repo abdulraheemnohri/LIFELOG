@@ -6,6 +6,7 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Journal
 - Create, edit and delete entries.
+- Diary title, body, mood, tags and favorite state are now encrypted by the local vault before repository persistence; record ID and timestamp remain visible.
 - Store title, body, timestamp, mood, tags and favorite state in the platform database.
 - Search titles, body text and tags.
 - Validate entry length and tag limits.
@@ -38,6 +39,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - This is currently a UI visibility/status rule only. It does not encrypt capsule content at rest or prevent direct database access. It does not yet encrypt capsule contents or enforce a vault unlock gate.
 
 ### Other workspaces
+- Workspace record feature, title, body, target date, status and tags are encrypted by the local vault before repository persistence.
 - Media memories, dreams, travel and digital legacy currently have generic local record CRUD only.
 - They do not yet provide photo/video/voice attachment handling, maps, dream-specific prompts, archive export or recipient workflows.
 
@@ -47,9 +49,9 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ## Not implemented / release gates
 
-- Encrypted-at-rest database records and encrypted media.
-- Android Keystore and Windows DPAPI/CNG integration.
-- Working biometric unlock, vault lock lifecycle and recovery key flow.
+- Encrypted media attachments and encrypted settings/metadata.
+- Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
+- Biometric unlock, proactive background/inactivity locking and recovery key flow.
 - Recurring habits, check-in history, streaks and reminders.
 - Media capture, encrypted attachment storage and media viewer.
 - Mood calendar heatmap, trends and mood-specific notes.
