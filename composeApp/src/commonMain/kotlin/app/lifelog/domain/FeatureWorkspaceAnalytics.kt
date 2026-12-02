@@ -71,11 +71,16 @@ object FeatureWorkspaceAnalytics {
         )
     }
 
-    fun timeline(entries: List<DiaryEntry>, records: List<FeatureRecord>): List<TimelineItem> {
+    fun timeline(entries: List<DiaryEntry>, records: List<FeatureRecord>, today: String): List<TimelineItem> {
         val diaryItems = entries.map {
             TimelineItem(it.id, it.title, it.body, it.createdAt.toString(), "Journal")
         }
-        val workspaceItems = records.map {
+        val workspaceItems = records
+            .filterNot { record ->
+                record.feature == LifelogFeature.CAPSULES &&
+                    record.targetDate?.let { isAfter(it, today) } == true
+            }
+            .map {
             TimelineItem(it.id, it.title, it.body, it.createdAt.toString(), it.feature.label)
         }
         return (diaryItems + workspaceItems).sortedByDescending { it.date }
