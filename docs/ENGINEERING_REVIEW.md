@@ -69,7 +69,15 @@ Keep core diary functionality offline-first and AI-free. Donation support can re
 ## OCR and latest verification boundary
 
 - Android has bundled ML Kit Text Recognition v2: select one image through the system picker, recognize Latin-script text on-device, review the result, and explicitly add it to a new encrypted diary entry.
-- Windows desktop now has a consent-gated Xiaomi-OCR-0 connector to the local Ollama process at 127.0.0.1:11434. It rejects remote/LAN endpoints and redirects, bounds image/response sizes, applies a request timeout, and routes output through the existing review/editor flow.
-- Xiaomi-OCR-0 weights and Ollama are not bundled; the optional BF16 model is a community conversion and has not been benchmarked by LIFELOG. Urdu OCR, PDF batching and Android native model inference remain unimplemented.
-- Desktop unit tests cover loopback endpoint policy and response parsing. The latest Windows and Android CI status is not yet confirmed; no live Ollama inference or physical-device OCR test has been performed.
+- Windows desktop now has a consent-gated Xiaomi-OCR-0 connector to the local Ollama process at 127.0.0.1:11434. It accepts selected images and PDFs (up to 20 pages), rasterizes PDF pages sequentially, rejects remote/LAN endpoints and redirects, bounds file/page/image/response/combined-text sizes, applies a request timeout, and routes output through the existing review/editor flow.
+- Xiaomi-OCR-0 weights and Ollama are not bundled; the optional BF16 model is a community conversion and has not been benchmarked by LIFELOG. Urdu OCR, Android camera capture and Android native Xiaomi model inference remain unimplemented.
+- Desktop unit tests cover loopback endpoint policy, response parsing, supported document extensions and PDF page bounds. No live Ollama inference, complex-PDF test or physical-device OCR test has been performed.
 - Remaining high-priority release gates include Urdu/non-Latin OCR, PDF/image batching, real-device sync validation, conflict resolution, deletion tombstones, encrypted media and backups, platform-backed vault key protection, and Windows/Android sync interoperability.
+
+
+## Latest document OCR implementation review
+
+- Windows PDF OCR is implemented in the desktop/JVM source set with PDFBox 3.0.5; Android does not depend on PDFBox.
+- PDF page rendering is sequential at 120 DPI. The connector enforces a 25 MiB source PDF limit, 20-page limit, 2,000-point maximum page dimensions, 10 MiB rendered-page image limit, 2 MiB per-response limit and 8 MiB combined-text limit.
+- Extracted pages are labeled and passed to the existing review-before-save diary flow. The model and Ollama runtime remain user-installed and local; no cloud or LAN endpoint is accepted.
+- Source revision reviewed: `45a128536ba8`. GitHub Actions reports no push workflow run associated with that revision at review time. Android compilation and Windows desktop tests/package are therefore unverified for this milestone.
