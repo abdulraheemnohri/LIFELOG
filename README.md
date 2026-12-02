@@ -30,8 +30,8 @@ LIFELOG is an offline-first personal journal and memory vault. The product direc
 - Kotlin Multiplatform + Compose Multiplatform
 - Android: Room / SQLite local persistence\n- Windows: SQLite JDBC through SQLDelight
 - AES-256-GCM and Argon2id using maintained cryptographic libraries
-- Android Keystore and Windows DPAPI/CNG key protection
-- Argon2id + AES-256-GCM encrypted sync archives; authenticated pairing and Windows client are pending
+- Android Keystore protection for device identity and trusted-device metadata; Windows DPAPI/CNG vault key protection remains pending
+- Argon2id + AES-256-GCM encrypted file archives; authenticated AES-GCM Wi-Fi sessions are experimental on Android; Windows sync is pending
 
 Do not implement cryptographic primitives manually.
 
