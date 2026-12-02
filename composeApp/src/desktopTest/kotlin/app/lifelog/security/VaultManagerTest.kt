@@ -37,6 +37,22 @@ class VaultManagerTest {
     }
 
     @Test
+    fun passphraseChangePreservesMasterKeyAndRejectsOldPassphrase() {
+        val manager = VaultManager()
+        val created = manager.create("original passphrase strong".toCharArray())
+        val changed = manager.changePassphrase(
+            "original passphrase strong".toCharArray(),
+            "replacement passphrase strong".toCharArray(),
+            created.envelope
+        )
+        val unlocked = manager.unlock("replacement passphrase strong".toCharArray(), changed)
+        created.session.useKey { original -> unlocked.useKey { replacement -> assertContentEquals(original, replacement) } }
+        assertFails { manager.unlock("original passphrase strong".toCharArray(), changed) }
+        created.session.destroy()
+        unlocked.destroy()
+    }
+
+    @Test
     fun rejectsTamperedEnvelope() {
         val manager = VaultManager()
         val created = manager.create("correct horse battery staple".toCharArray())
