@@ -27,6 +27,8 @@ fun SyncCenterDialog(
     onScanQr: () -> Unit,
     nearbyPeers: List<NearbySyncPeer>,
     lanStatus: String,
+    trustedDevices: List<TrustedSyncDevice> = emptyList(),
+    onForgetTrustedDevice: (String) -> Unit = {},
     onDiscoverPeers: () -> Unit,
     onStartLanVisibility: () -> Unit,
     onStopLanVisibility: () -> Unit,
@@ -69,6 +71,30 @@ fun SyncCenterDialog(
                                 Text(peer.serviceName, style = MaterialTheme.typography.titleSmall)
                                 Text(peer.hostAddress + ":" + peer.port, style = MaterialTheme.typography.bodySmall)
                                 Text("Discovered only — pairing approval is still required.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Text("Trusted devices", style = MaterialTheme.typography.titleMedium)
+                Text("Saved on this phone. Availability is detected when the same device ID appears during a local-network scan.", style = MaterialTheme.typography.bodySmall)
+                if (trustedDevices.isEmpty()) {
+                    Text("No trusted devices saved yet. A device will appear here only after authenticated pairing and your approval.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    trustedDevices.forEach { trusted ->
+                        val available = nearbyPeers.any { it.deviceId == trusted.deviceId }
+                        Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(trusted.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    Text(if (available) "Available now" else "Offline", color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("Device ID: " + trusted.deviceId, style = MaterialTheme.typography.bodySmall)
+                                Text("Identity: " + trusted.identityFingerprint, style = MaterialTheme.typography.bodySmall)
+                                Text("Last seen: " + (trusted.lastSeenEpochMillis?.toString() ?: "Never"), style = MaterialTheme.typography.bodySmall)
+                                Text("Last sync: " + (trusted.lastSyncEpochMillis?.toString() ?: "Never"), style = MaterialTheme.typography.bodySmall)
+                                Text("Methods: " + trusted.transports.sorted().joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { onForgetTrustedDevice(trusted.deviceId) }) { Text("Forget device") }
                             }
                         }
                     }
