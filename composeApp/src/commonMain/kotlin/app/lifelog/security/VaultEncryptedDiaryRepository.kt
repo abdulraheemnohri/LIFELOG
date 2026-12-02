@@ -81,7 +81,8 @@ class VaultEncryptedDiaryRepository(
 
     override suspend fun listFeatureRecords(feature: LifelogFeature?): List<FeatureRecord> {
         requireUnlocked()
-        return delegate.listFeatureRecords(feature).map(::decryptFeatureRecord)
+        val records = delegate.listFeatureRecords(null).map(::decryptFeatureRecord)
+        return if (feature == null) records else records.filter { it.feature == feature }
     }
 
     override suspend fun saveFeatureRecord(record: FeatureRecord) {
@@ -159,6 +160,7 @@ class VaultEncryptedDiaryRepository(
         val sealed = controller.encryptRecord("feature_record", record.id, 1, payload)
         payload.fill(0)
         return record.copy(
+            feature = LifelogFeature.JOURNAL,
             title = PREFIX + hex(sealed), body = "", targetDate = null,
             status = "ENCRYPTED", tags = emptyList()
         ).also { sealed.fill(0) }
@@ -195,8 +197,9 @@ class VaultEncryptedDiaryRepository(
             entry.mood == null && entry.tags.isEmpty() && !entry.isFavorite
 
     private fun isEncryptedFeature(record: FeatureRecord) =
-        record.title.startsWith(PREFIX) && record.body.isEmpty() &&
-            record.targetDate == null && record.status == "ENCRYPTED" && record.tags.isEmpty()
+        record.feature == LifelogFeature.JOURNAL && record.title.startsWith(PREFIX) &&
+            record.body.isEmpty() && record.targetDate == null &&
+            record.status == "ENCRYPTED" && record.tags.isEmpty()
 
     /** Length-prefixed hex fields avoid delimiter ambiguity and platform-specific serializers. */
     private fun pack(fields: List<String>): ByteArray {
