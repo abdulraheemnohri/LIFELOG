@@ -26,6 +26,9 @@ fun LifelogApp(platformContext: Any? = null) {
     var editing by remember { mutableStateOf<DiaryEntry?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     val entries = remember { mutableStateListOf<DiaryEntry>() }
+    val featureRecords = remember { mutableStateListOf<FeatureRecord>() }
+    var featureEditor by remember { mutableStateOf<FeatureRecord?>(null) }
+    var featureEditorOpen by remember { mutableStateOf(false) }
     var repository by remember { mutableStateOf<DiaryRepository?>(null) }
     var databaseDriver by remember { mutableStateOf<SqlDriver?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
@@ -39,6 +42,8 @@ fun LifelogApp(platformContext: Any? = null) {
             repository = repo
             entries.clear()
             entries.addAll(repo.listEntries())
+            featureRecords.clear()
+            featureRecords.addAll(repo.listFeatureRecords())
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local journal could not open: ${error.message ?: "storage error"}"
@@ -117,7 +122,13 @@ fun LifelogApp(platformContext: Any? = null) {
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
-                            else -> FeatureScreen(selected, entries.size, { selected = LifelogFeature.JOURNAL }, { editing = null; editorOpen = true })
+                            else -> FeatureScreen(selected, featureRecords.filter { it.feature == selected }, { selected = LifelogFeature.JOURNAL }, { featureEditor = null; featureEditorOpen = true }, { record -> featureEditor = record; featureEditorOpen = true }, { id -> scope.launch {
+                                try {
+                                    (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
+                                    featureRecords.removeAll { it.id == id }
+                                    storageMessage = null
+                                } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" }
+                            } })
                         }
                         if (!wide && !showSettings) NavigationBar {
                             val nav = listOf(LifelogFeature.JOURNAL, LifelogFeature.MEMORIES, LifelogFeature.MOOD, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS)
@@ -130,6 +141,33 @@ fun LifelogApp(platformContext: Any? = null) {
             }
         }
     }
+    if (featureEditorOpen) FeatureRecordDialog(
+        feature = selected,
+        initial = featureEditor,
+        onDismiss = { featureEditorOpen = false; featureEditor = null },
+        onSave = { title, body, targetDate, status, tags ->
+            scope.launch {
+                try {
+                    val repo = repository ?: error("Local database is not ready")
+                    val previous = featureEditor
+                    val now = Clock.System.now()
+                    val record = FeatureRecord(
+                        id = previous?.id ?: "feature-${now.toEpochMilliseconds()}-${featureRecords.size}",
+                        feature = selected, title = title, body = body,
+                        createdAt = previous?.createdAt ?: now,
+                        targetDate = targetDate.ifBlank { null }, status = status,
+                        tags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(30)
+                    )
+                    repo.saveFeatureRecord(record)
+                    val index = featureRecords.indexOfFirst { it.id == record.id }
+                    if (index >= 0) featureRecords[index] = record else featureRecords.add(0, record)
+                    featureEditorOpen = false
+                    featureEditor = null
+                    storageMessage = null
+                } catch (error: Exception) { storageMessage = "Save failed: ${error.message ?: "storage error"}" }
+            }
+        }
+    )
     if (editorOpen) EntryEditorDialog(
         initial = editing,
         onDismiss = { editorOpen = false; editing = null },
@@ -283,21 +321,92 @@ private fun StatCard(title: String, value: String, detail: String) {
 }
 
 @Composable
-private fun FeatureScreen(feature: LifelogFeature, entryCount: Int, onJournal: () -> Unit, onCreate: () -> Unit) {
+private fun FeatureScreen(
+    feature: LifelogFeature,
+    records: List<FeatureRecord>,
+    onJournal: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (FeatureRecord) -> Unit,
+    onDelete: (String) -> Unit
+) {
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
         item {
             Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Feature workspace", style = MaterialTheme.typography.titleLarge)
-                    Text("This module is being built on top of the local diary foundation. The current prototype has $entryCount journal entries in memory.")
-                    Button(onClick = onCreate) { Text("＋ Capture a memory") }
+                    Text("${records.size} saved items", style = MaterialTheme.typography.titleLarge)
+                    Text("Workspace records are stored locally on this device. Encryption is not enabled yet.")
+                    Button(onClick = onCreate) { Text("＋ Add to ${feature.label}") }
                     OutlinedButton(onClick = onJournal) { Text("Open journal") }
                 }
             }
         }
-        item { Text("This screen is a module entry point. Dedicated workflows, storage and security tests are still required.", style = MaterialTheme.typography.bodySmall) }
+        if (records.isEmpty()) item {
+            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Nothing here yet", style = MaterialTheme.typography.titleMedium)
+                    Text("Add your first item to start building this part of your life archive.")
+                }
+            }
+        }
+        items(records, key = { it.id }) { record ->
+            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(record.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(record.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (record.body.isNotBlank()) Text(record.body, style = MaterialTheme.typography.bodyMedium)
+                    record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
+                    if (record.tags.isNotEmpty()) Text(record.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { onEdit(record) }) { Text("Edit") }
+                        TextButton(onClick = { onDelete(record.id) }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+        item { Text("LOCAL STORAGE · Content is currently plaintext. Do not store sensitive information.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+    }
+}
+
+@Composable
+private fun FeatureRecordDialog(
+    feature: LifelogFeature,
+    initial: FeatureRecord?,
+    onDismiss: () -> Unit,
+    onSave: (title: String, body: String, targetDate: String, status: String, tags: String) -> Unit
+) {
+    var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
+    var targetDate by remember(initial?.id) { mutableStateOf(initial?.targetDate.orEmpty()) }
+    var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
+    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (initial == null) "New ${feature.label} item" else "Edit ${feature.label} item", style = MaterialTheme.typography.headlineSmall)
+                OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(body, { body = it }, label = { Text("Details / notes") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                OutlinedTextField(targetDate, { targetDate = it; error = null }, label = { Text("Target date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(status, { status = it }, label = { Text("Status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Button(onClick = {
+                        when {
+                            title.isBlank() -> error = "Enter a title."
+                            status.isBlank() -> error = "Enter a status."
+                            targetDate.isNotBlank() && !targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> error = "Use YYYY-MM-DD for the target date."
+                            else -> onSave(title.trim(), body, targetDate.trim(), status.trim(), tags)
+                        }
+                    }) { Text("Save") }
+                }
+            }
+        }
     }
 }
 
