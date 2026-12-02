@@ -17,8 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.datetime.Clock
 
-private const val PAIRING_PREFIX = "LIFELOG-PAIR:1:"
-
 @Composable
 fun SyncCenterDialog(
     invitePayload: String?,
@@ -36,7 +34,7 @@ fun SyncCenterDialog(
 ) {
     var manualCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
-    val scanned = remember(scannedPayload) { validateInvite(scannedPayload) }
+    val scanned = remember(scannedPayload) { PairingInviteCodec.parse(scannedPayload, Clock.System.now().toEpochMilliseconds()) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -78,7 +76,7 @@ fun SyncCenterDialog(
                 HorizontalDivider()
                 Text("Option 1 · QR code", style = MaterialTheme.typography.titleMedium)
                 Text("Like WhatsApp Web: show a QR code here, then scan it from the other LIFELOG device.")
-                if (invitePayload != null && validateInvite(invitePayload) != null) {
+                if (invitePayload != null && PairingInviteCodec.parse(invitePayload, Clock.System.now().toEpochMilliseconds()) != null) {
                     PairingQrCode(qrMatrix, qrSize)
                     val token = invitePayload.substringAfterLast(':')
                     Text("Manual pairing code", style = MaterialTheme.typography.titleSmall)
@@ -104,7 +102,7 @@ fun SyncCenterDialog(
                 }
                 scanned?.let {
                     Text("QR scanned and format verified", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                    Text("Pairing code: " + it.chunked(4).joinToString(" "))
+                    Text("Pairing code: " + it.token.chunked(4).joinToString(" "))
                     Text("The invite is valid, but the devices are not paired yet. Secure peer approval and transport handshake are still required.")
                 }
                 HorizontalDivider()
@@ -166,13 +164,3 @@ private fun PairingQrCode(matrix: IntArray?, matrixSize: Int) {
     }
 }
 
-private fun validateInvite(payload: String?): String? {
-    if (payload == null || !payload.startsWith(PAIRING_PREFIX)) return null
-    val fields = payload.removePrefix(PAIRING_PREFIX).split(':')
-    if (fields.size != 2) return null
-    val expiry = fields[0].toLongOrNull() ?: return null
-    val token = fields[1]
-    if (expiry <= Clock.System.now().toEpochMilliseconds()) return null
-    if (token.length != 22 || token.any { !(it.isLetterOrDigit() || it == '-' || it == '_') }) return null
-    return token
-}
