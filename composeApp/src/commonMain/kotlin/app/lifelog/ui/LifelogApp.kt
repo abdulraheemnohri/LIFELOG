@@ -105,6 +105,7 @@ fun LifelogApp(platformContext: Any? = null) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (showSettings) "YOUR PREFERENCES" else "YOUR PRIVATE SPACE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineMedium)
+                                Text(repository?.storageEngine ?: "Opening local database…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = { dark = !dark; persistSetting("appearance.dark", dark) }) { Text(if (dark) "☀ Light" else "☾ Dark") }
                             if (!wide) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Close" else "⚙") }
