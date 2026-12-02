@@ -105,3 +105,15 @@
 - Added a manual pairing-code entry path using the same high-entropy token carried by the QR invite.
 - The UI validates invite structure and expiry and clearly reports that a valid invite is not yet a paired device.
 - This is pairing UI and invite-format groundwork only. Two-sided authenticated approval, network handshake, persistent device identity, revocation, and encrypted sync transfer remain unimplemented. No records are transferred by this screen.
+
+
+## Android Sync options and same-Wi-Fi discovery milestone
+
+- Added a persistent Sync Options screen accessible from Settings.
+- Added preferences for same-Wi-Fi-only mode; Wi-Fi, phone hotspot, Bluetooth, USB/MTP and optional user-operated relay methods.
+- Added automatic-sync preferences: enable/disable, interval, Wi-Fi-only condition, charging condition and app-open check.
+- Added per-category include/exclude settings for diary, photos, videos, voice diaries, mood, goals/habits, timeline, time capsules, travel, dreams, settings and attachments.
+- Added conflict-policy, import-confirmation and media-on-Wi-Fi preferences.
+- Added Android NSD/mDNS service advertisement and local-network peer discovery controls in Sync Center.
+- Added network-state permissions needed for Android service discovery.
+- Important: preferences are persisted but do not yet schedule or perform automatic sync. Category selections are not yet applied to archive export. NSD discovery only finds a service advertisement; it does not authenticate, pair or transfer records. The secure pairing handshake, live sync receiver, WorkManager scheduler, tombstones, media pipeline and cross-device tests remain pending.
