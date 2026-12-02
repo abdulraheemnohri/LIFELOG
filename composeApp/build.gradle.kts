@@ -14,6 +14,7 @@ kotlin {
         val commonMain by getting
         val commonTest by getting
         val androidMain by getting
+        val androidUnitTest by getting
         val desktopMain by getting
         val desktopTest by getting
 
@@ -35,6 +36,9 @@ kotlin {
             implementation(kotlin("test"))
             implementation("app.cash.sqldelight:sqlite-driver:2.0.2")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+        }
+        androidUnitTest.dependencies {
+            implementation(kotlin("test"))
         }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
