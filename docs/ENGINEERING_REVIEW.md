@@ -90,3 +90,11 @@ Keep core diary functionality offline-first and AI-free. Donation support can re
 - An Android unit test covers the supported script catalog. No new CI run is associated with the source commits at review time; APK compilation and real camera capture remain unverified on a physical device.
 - Google API reference: https://developers.google.com/ml-kit/vision/text-recognition/v2/android
 
+
+
+## Settings integrity review
+
+- Removed unused persisted preference state for biometric unlock, reminders, sync enablement/Wi-Fi-only and analytics. These settings did not activate the named capabilities and could misleadingly imply otherwise.
+- Biometric unlock and reminders remain clearly marked unavailable; Android biometric unlock is not claimed. The vault remains passphrase-based, with the configured inactivity timeout and Android foreground-exit lock.
+- This cleanup does not close the platform key-protection, backup/recovery, notification scheduling, automatic sync, or telemetry release gates.
+- Source revision: `296dd885b55f97803db3262db5e0b9b0da46a24c5bf33b9b9021fbec045b97c3`; no CI result is claimed for this change.
