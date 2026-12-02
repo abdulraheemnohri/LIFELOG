@@ -63,3 +63,13 @@
 - Normalized malformed vault-envelope hex decoding to consistently throw an argument-validation exception.
 - These are application-level visibility controls, not cryptographic access controls. Database contents remain plaintext and can be read by someone with direct access to the app's private files.
 - The connected GitHub status query returned no check statuses for the latest commit; Android and Windows build success is therefore unverified.
+
+
+## Latest follow-up commits
+
+- Added persisted one-tap goal completion from the Goals workspace.
+- Hardened future-dated capsule visibility: body hidden in the workspace, editing disabled until the target date, and the capsule omitted from the cross-module timeline until then.
+- Added regression coverage for the capsule timeline rule.
+- Added vault metadata store tests for save/load/clear, malformed hex, odd-length values and oversized envelopes; added the multiplatform coroutine test dependency.
+- Corrected malformed low-nibble vault metadata decoding to throw IllegalArgumentException consistently.
+- No Android/Windows build result is confirmed for these commits yet. The GitHub status endpoint currently reports no checks for the inspected commit.
