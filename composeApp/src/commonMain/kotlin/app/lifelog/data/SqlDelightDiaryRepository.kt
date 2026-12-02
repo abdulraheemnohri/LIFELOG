@@ -2,12 +2,14 @@ package app.lifelog.data
 
 import app.lifelog.db.DiaryDatabase
 import app.lifelog.domain.DiaryEntry
+import app.lifelog.domain.FeatureRecord
+import app.lifelog.domain.LifelogFeature
 import app.lifelog.domain.Mood
 import kotlinx.datetime.Instant
 
 /**
- * Durable SQLite-backed repository. This adapter stores plain text locally and is
- * intentionally NOT advertised as an encrypted vault until the crypto layer is wired.
+ * Durable SQLite-backed repository. Diary and feature record fields are plaintext in
+ * this prototype and must not be treated as a secure vault.
  */
 class SqlDelightDiaryRepository(private val database: DiaryDatabase) : DiaryRepository {
     private val queries = database.diaryEntryQueries
@@ -47,6 +49,43 @@ class SqlDelightDiaryRepository(private val database: DiaryDatabase) : DiaryRepo
     override suspend fun writeSetting(key: String, value: String) {
         require(key.isNotBlank()) { "Setting key must not be blank" }
         queries.upsertSetting(setting_key = key, setting_value = value)
+    }
+
+    override suspend fun listFeatureRecords(feature: LifelogFeature?): List<FeatureRecord> {
+        val rows = if (feature == null) {
+            queries.selectAllFeatureRecords().executeAsList()
+        } else {
+            queries.selectFeatureRecordsByKey(feature.name).executeAsList()
+        }
+        return rows.map { row ->
+            FeatureRecord(
+                id = row.id,
+                feature = LifelogFeature.valueOf(row.feature_key),
+                title = row.title,
+                body = row.body,
+                createdAt = Instant.parse(row.created_at),
+                targetDate = row.target_date,
+                status = row.status,
+                tags = decodeTags(row.tags)
+            )
+        }
+    }
+
+    override suspend fun saveFeatureRecord(record: FeatureRecord) {
+        queries.upsertFeatureRecord(
+            id = record.id,
+            feature_key = record.feature.name,
+            title = record.title,
+            body = record.body,
+            created_at = record.createdAt.toString(),
+            target_date = record.targetDate,
+            status = record.status,
+            tags = encodeTags(record.tags)
+        )
+    }
+
+    override suspend fun deleteFeatureRecord(id: String) {
+        queries.deleteFeatureRecord(id)
     }
 
     private fun encodeTags(tags: List<String>): String =
