@@ -166,7 +166,7 @@ object AndroidSyncArchiveTransfer {
         val payload = ByteBuffer.allocate(ackMagic.size + 1 + 12)
             .order(ByteOrder.BIG_ENDIAN)
             .put(ackMagic)
-            .put(if (result == null) 0 else 1)
+            .put(if (result == null) 0.toByte() else 1.toByte())
             .putInt(result?.importedEntries ?: 0)
             .putInt(result?.importedFeatureRecords ?: 0)
             .putInt(result?.conflictingRecordIds?.size ?: 0)
