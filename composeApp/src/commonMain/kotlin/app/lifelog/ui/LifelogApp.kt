@@ -121,7 +121,7 @@ fun LifelogApp(platformContext: Any? = null) {
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
-                            else -> FeatureScreen(selected, entries.toList(), featureRecords.filter { it.feature == selected }, { selected = LifelogFeature.JOURNAL }, { featureEditor = null; featureEditorOpen = true }, { record -> featureEditor = record; featureEditorOpen = true }, { id -> scope.launch {
+                            else -> FeatureScreen(selected, entries.toList(), featureRecords, { selected = LifelogFeature.JOURNAL }, { featureEditor = null; featureEditorOpen = true }, { record -> featureEditor = record; featureEditorOpen = true }, { id -> scope.launch {
                                 try {
                                     (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
                                     featureRecords.removeAll { it.id == id }
@@ -329,6 +329,7 @@ private fun FeatureScreen(
     onEdit: (FeatureRecord) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val currentRecords = records.filter { it.feature == feature }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
@@ -381,14 +382,14 @@ private fun FeatureScreen(
         item {
             Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${records.size} saved items", style = MaterialTheme.typography.titleLarge)
+                    Text("${currentRecords.size} saved items", style = MaterialTheme.typography.titleLarge)
                     Text("Workspace records are stored locally on this device. Encryption is not enabled yet.")
                     Button(onClick = onCreate) { Text("＋ Add to ${feature.label}") }
                     OutlinedButton(onClick = onJournal) { Text("Open journal") }
                 }
             }
         }
-        if (records.isEmpty()) item {
+        if (currentRecords.isEmpty()) item {
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Nothing here yet", style = MaterialTheme.typography.titleMedium)
@@ -396,7 +397,7 @@ private fun FeatureScreen(
                 }
             }
         }
-        items(records, key = { it.id }) { record ->
+        items(currentRecords, key = { it.id }) { record ->
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
