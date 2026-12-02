@@ -1,6 +1,10 @@
 package app.lifelog
 
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import app.lifelog.sync.AndroidLanDiscovery
+import app.lifelog.sync.NearbySyncPeer
 import android.util.Base64
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.security.SecureRandom
@@ -21,6 +25,10 @@ class MainActivity : ComponentActivity() {
     private var scannedPairingPayload by mutableStateOf<String?>(null)
     private var pairingQrMatrix by mutableStateOf<IntArray?>(null)
     private var pairingQrSize by mutableIntStateOf(0)
+    private var nearbyPeers by mutableStateOf<List<NearbySyncPeer>>(emptyList())
+    private var lanStatus by mutableStateOf("Not visible on local Wi-Fi")
+    private var lanRegistration: AutoCloseable? = null
+    private val lanDiscovery by lazy { AndroidLanDiscovery(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,8 +42,39 @@ class MainActivity : ComponentActivity() {
                 pairingQrMatrix = pairingQrMatrix,
                 pairingQrSize = pairingQrSize,
                 onCreatePairingInvite = { createPairingInvite() },
-                onScanPairingQr = { scanPairingQr() }
+                onScanPairingQr = { scanPairingQr() },
+                nearbyPeers = nearbyPeers,
+                lanStatus = lanStatus,
+                onDiscoverPeers = { discoverLanPeers() },
+                onStartLanVisibility = { startLanVisibility() },
+                onStopLanVisibility = { stopLanVisibility() }
             )
+        }
+    }
+
+    private fun startLanVisibility() {
+        runCatching {
+            lanRegistration?.close()
+            lanRegistration = lanDiscovery.advertise(38471) { status -> runOnUiThread { lanStatus = status } }
+            lanStatus = "Starting local Wi-Fi visibility…"
+        }.onFailure { lanStatus = it.message ?: "Could not advertise on local Wi-Fi." }
+    }
+
+    private fun stopLanVisibility() {
+        runCatching { lanRegistration?.close() }
+        lanRegistration = null
+        lanStatus = "Not visible on local Wi-Fi"
+    }
+
+    private fun discoverLanPeers() {
+        lifecycleScope.launch {
+            lanStatus = "Searching this Wi-Fi network…"
+            runCatching { lanDiscovery.discoverPeers() }
+                .onSuccess { peers ->
+                    nearbyPeers = peers
+                    lanStatus = if (peers.isEmpty()) "No LIFELOG devices found. Make the other device visible on the same Wi-Fi." else "Found ${peers.size} LIFELOG device(s) on this network."
+                }
+                .onFailure { lanStatus = it.message ?: "Wi-Fi discovery failed." }
         }
     }
 
@@ -69,6 +108,7 @@ class MainActivity : ComponentActivity() {
 
     /** Lock before the Activity becomes hidden, including app switching and screen lock. */
     override fun onStop() {
+        stopLanVisibility()
         backgroundLockSignal++
         super.onStop()
     }
