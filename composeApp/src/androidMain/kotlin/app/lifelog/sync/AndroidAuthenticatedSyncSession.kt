@@ -20,12 +20,13 @@ class AndroidAuthenticatedSyncSession internal constructor(
 ) : AutoCloseable {
     private val input = DataInputStream(socket.getInputStream())
     private val output = socket.getOutputStream()
+    private val sendLock = Any()
+    private val receiveLock = Any()
     @Volatile private var closed = false
 
     /** Encrypts and sends one ordered record. Calls are serialized to preserve sequence order. */
-    @Synchronized
     @Throws(IOException::class)
-    fun send(plaintext: ByteArray) {
+    fun send(plaintext: ByteArray) = synchronized(sendLock) {
         checkOpen()
         val encrypted = codec.seal(plaintext)
         try {
@@ -45,9 +46,8 @@ class AndroidAuthenticatedSyncSession internal constructor(
      * Reads exactly one bounded frame and authenticates/decrypts its record.
      * Socket read timeout is inherited from the pairing connection.
      */
-    @Synchronized
     @Throws(IOException::class)
-    fun receive(): ByteArray {
+    fun receive(): ByteArray = synchronized(receiveLock) {
         checkOpen()
         val header = ByteArray(SyncFrameCodec.HEADER_SIZE)
         input.readFully(header)
@@ -73,12 +73,15 @@ class AndroidAuthenticatedSyncSession internal constructor(
         check(!closed && !socket.isClosed) { "Authenticated sync session is closed." }
     }
 
-    @Synchronized
     override fun close() {
-        if (closed) return
-        closed = true
-        codec.close()
-        runCatching { socket.close() }
+        synchronized(sendLock) {
+            synchronized(receiveLock) {
+                if (closed) return
+                closed = true
+                codec.close()
+                runCatching { socket.close() }
+            }
+        }
     }
 
     private companion object {
