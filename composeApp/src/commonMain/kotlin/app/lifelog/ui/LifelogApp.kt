@@ -451,7 +451,7 @@ private fun FeatureScreen(
             Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("${currentRecords.size} saved items", style = MaterialTheme.typography.titleLarge)
-                    Text("Workspace records are stored locally on this device. Encryption is not enabled yet.")
+                    Text("Workspace records are stored locally and protected by the LIFELOG vault while it is unlocked.")
                     Button(onClick = onCreate) { Text("＋ Add to ${feature.label}") }
                     OutlinedButton(onClick = onJournal) { Text("Open journal") }
                 }
@@ -490,7 +490,7 @@ private fun FeatureScreen(
                 }
             }
         }
-        item { Text("LOCAL STORAGE · Content is currently plaintext. Do not store sensitive information.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+        item { Text("LOCAL VAULT · Journal and workspace records are encrypted at rest. Record IDs and timestamps remain visible.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall) }
     }
 }
 
@@ -610,13 +610,13 @@ private fun SettingsScreen(
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
         item { SettingRow("Biometric unlock", "Not active: platform biometric key protection has not been implemented.") }
-        item { SettingRow("Automatic lock", "Policy model: 1 minute • platform lock integration pending") }
-        item { SettingRow("Encrypted vault", "AES-GCM key lifecycle is not yet connected") }
+        item { SettingRow("Automatic lock", "Five-minute inactivity timeout is checked during vault operations. Android background lifecycle locking is still pending.") }
+        item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
-        item { SettingRow("Automatic sync", "Unavailable until authenticated pairing and end-to-end encrypted transport are implemented.") }
-        item { SettingRow("Wi-Fi only", "Sync is not active, so network preferences are not applied.") }
-        item { SettingRow("Device pairing", "No devices paired") }
+        item { SettingRow("Automatic sync", "Not active yet. Android transport foundations are being built first; authenticated pairing and encrypted change bundles are still required.") }
+        item { SettingRow("Wi-Fi hotspot", "Android TCP transport foundation is available in the codebase. Sync is not enabled until encrypted pairing and import are complete.") }
+        item { SettingRow("Bluetooth & USB", "Bluetooth Classic transport and USB/MTP encrypted-archive file helpers are foundations only. No device is paired.") }
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingRow("Daily reminder", "Not active: notification permission and reminder scheduling are not implemented.") }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
