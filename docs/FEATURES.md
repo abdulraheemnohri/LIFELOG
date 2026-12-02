@@ -53,6 +53,7 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
+- Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
 - Biometric protection, notification scheduling and background sync remain placeholders. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
 
 ## Not implemented / release gates
