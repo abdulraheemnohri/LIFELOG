@@ -40,22 +40,23 @@ fun main() = application {
                             JOptionPane.YES_NO_OPTION,
                             JOptionPane.QUESTION_MESSAGE
                         )
-                        if (consent != JOptionPane.YES_OPTION) return@LifelogApp
-                        ocrBusy = true
-                        ocrText = null
-                        ocrStatus = "Processing with Xiaomi-OCR-0 on this computer…"
-                        scope.launch {
-                            try {
-                                val recognized = withContext(Dispatchers.IO) {
-                                    DesktopOcrProcessor.recognize(File(selected.absolutePath))
+                        if (consent == JOptionPane.YES_OPTION) {
+                            ocrBusy = true
+                            ocrText = null
+                            ocrStatus = "Processing with Xiaomi-OCR-0 on this computer…"
+                            scope.launch {
+                                try {
+                                    val recognized = withContext(Dispatchers.IO) {
+                                        DesktopOcrProcessor.recognize(File(selected.absolutePath))
+                                    }
+                                    ocrText = recognized
+                                    ocrStatus = "OCR complete. Review the extracted text before saving."
+                                } catch (error: Exception) {
+                                    ocrText = null
+                                    ocrStatus = "OCR failed: ${error.message ?: "unknown local model error"}"
+                                } finally {
+                                    ocrBusy = false
                                 }
-                                ocrText = recognized
-                                ocrStatus = "OCR complete. Review the extracted text before saving."
-                            } catch (error: Exception) {
-                                ocrText = null
-                                ocrStatus = "OCR failed: ${error.message ?: "unknown local model error"}"
-                            } finally {
-                                ocrBusy = false
                             }
                         }
                     }
