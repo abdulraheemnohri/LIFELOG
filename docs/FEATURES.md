@@ -1,13 +1,63 @@
 # LIFELOG feature implementation map
 
-## Journal
-Create/edit/delete diary entries, mood and comma-separated tags, favorites and text filtering are implemented in the initial local UI state. Data is not yet persisted; closing the app clears this prototype state.
+This document distinguishes working local functionality from roadmap items. A navigation destination or generic record form does not mean the full feature is production-complete.
 
-## Local Life Insights
-Pure deterministic calculations: entry count, favorites, mood totals, distinct entry dates and most-used tags. Computation runs locally without AI or network requests.
+## Working now
 
-## Planned modules
-Media memories (photo/video/voice), mood calendar, life timeline, time capsules, goals/habits, dreams, travel, encrypted export, digital legacy and multi-device sync remain behind feature navigation and require dedicated storage/security workflows.
+### Journal
+- Create, edit and delete entries.
+- Store title, body, timestamp, mood, tags and favorite state in the platform database.
+- Search titles, body text and tags.
+- Validate entry length and tag limits.
+- Android uses Room; Windows uses its own SQLite JDBC/SQLDelight database.
+
+### Local Life Insights
+- Deterministic entry, favorite, mood, date and tag counts.
+- Calculations run locally; no AI model, analytics SDK or network request is used.
+
+### Goals and habits workspace
+- Create, edit and delete goal/habit workspace records.
+- Store status, target date, notes and tags.
+- Calculate total, completed, active, overdue and completion percentage from saved records.
+- Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses. This is a goal summary, not yet a recurring habit scheduler or streak engine.
+
+### Mood tracker
+- Journal moods are grouped by recorded calendar date.
+- Per-day entry counts and mood distributions are shown locally.
+- This is not yet a dedicated mood-only record, calendar heatmap or reminder system.
+
+### Life timeline
+- Combines journal entries and workspace records from all modules.
+- Orders events newest-first and shows the source module and date.
+- This is a local feed, not yet a rich media timeline or calendar integration.
+
+### Time capsules
+- Capsule records can be created, edited and deleted with a target date.
+- Future-dated capsules are classified as sealed; capsules dated today or earlier are available.
+- This is currently a visibility/status rule only. It does not yet encrypt capsule contents or enforce a vault unlock gate.
+
+### Other workspaces
+- Media memories, dreams, travel and digital legacy currently have generic local record CRUD only.
+- They do not yet provide photo/video/voice attachment handling, maps, dream-specific prompts, archive export or recipient workflows.
+
+### Settings
+- Light/dark appearance and compact journal layout are persisted locally.
+- Other visible privacy, reminder and sync options are informational placeholders; they do not enable biometric protection, notification scheduling, telemetry or network sync.
+
+## Not implemented / release gates
+
+- Encrypted-at-rest database records and encrypted media.
+- Android Keystore and Windows DPAPI/CNG integration.
+- Working biometric unlock, vault lock lifecycle and recovery key flow.
+- Recurring habits, check-in history, streaks and reminders.
+- Media capture, encrypted attachment storage and media viewer.
+- Mood calendar heatmap, trends and mood-specific notes.
+- Time capsule encryption and authenticated unlock.
+- Encrypted backup/export/import and restore verification.
+- Authenticated device pairing, E2EE sync and self-hostable relay.
+- Digital legacy recipient designation, delayed release and recovery.
+- Accessibility audit, localization, UI/instrumentation coverage and signed release automation.
 
 ## Privacy defaults
-No analytics or crash reporting is enabled by this prototype. No diary content is sent to a server. Do not enter sensitive real-life diary data until encrypted persistent storage and secure key management are implemented.
+
+No diary content is sent to a server. No analytics or crash-reporting SDK is enabled. Current database fields and settings are plaintext. Do not store sensitive real-life content until encryption and platform key protection are integrated and tested.
