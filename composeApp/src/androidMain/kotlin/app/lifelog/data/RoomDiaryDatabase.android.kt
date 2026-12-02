@@ -113,6 +113,7 @@ private object RoomTagCodec {
 private class AndroidRoomDiaryRepository(
     private val database: LifelogRoomDatabase
 ) : ManagedDiaryRepository {
+    override val storageEngine: String = "Android Room · lifelog-room.db"
     private val dao = database.diaryDao()
 
     override suspend fun listEntries(): List<DiaryEntry> = dao.listEntries().map {
