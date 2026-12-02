@@ -53,3 +53,13 @@
 
 - GitHub source commits were created for the analytics domain, tests, UI integration and feature matrix.
 - A workflow run result was not available through the connected GitHub Actions query at the time of this update. Do not interpret the commits as a verified Android or Windows build until the repository's Actions page reports success.
+
+
+## Follow-up workspace hardening
+
+- Goal cards now provide a direct persisted "Mark complete" action.
+- Future-dated time capsules no longer expose their body in the capsule card, cannot be opened through the edit action, and are excluded from the unified timeline until their target date.
+- Added a regression test ensuring future capsules remain absent from the timeline.
+- Normalized malformed vault-envelope hex decoding to consistently throw an argument-validation exception.
+- These are application-level visibility controls, not cryptographic access controls. Database contents remain plaintext and can be read by someone with direct access to the app's private files.
+- The connected GitHub status query returned no check statuses for the latest commit; Android and Windows build success is therefore unverified.
