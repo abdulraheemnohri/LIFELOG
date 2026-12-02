@@ -60,13 +60,15 @@ class MainActivity : ComponentActivity() {
     private var ocrText by mutableStateOf<String?>(null)
     private var ocrStatus by mutableStateOf("")
     private var ocrBusy by mutableStateOf(false)
+    private var ocrScript by mutableStateOf(AndroidOcrProcessor.LATIN)
     private lateinit var ocrImagePicker: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
+        ocrScript = getSharedPreferences("lifelog_ocr", MODE_PRIVATE).getString("script", AndroidOcrProcessor.LATIN)\n            ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
         ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) processOcrImage(uri)
+            if (uri != null) processOcrImage(uri, ocrScript)
         }
         setContent {
             LifelogApp(
@@ -97,7 +99,9 @@ class MainActivity : ComponentActivity() {
                 ocrStatus = ocrStatus,
                 ocrBusy = ocrBusy,
                 ocrAvailable = true,
-                onStartOcr = { ocrImagePicker.launch("image/*") },
+                ocrScript = ocrScript,
+                onOcrScriptChange = { script ->\n                    if (script in AndroidOcrProcessor.supportedScripts) {\n                        ocrScript = script\n                        getSharedPreferences("lifelog_ocr", MODE_PRIVATE).edit().putString("script", script).apply()\n                    }\n                },
+                onStartOcr = { script -> ocrImagePicker.launch("image/*") },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
@@ -105,7 +109,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun processOcrImage(uri: Uri) {
+    private fun processOcrImage(uri: Uri, script: String) {
         if (ocrBusy) return
         lifecycleScope.launch {
             ocrBusy = true
@@ -113,7 +117,7 @@ class MainActivity : ComponentActivity() {
             ocrStatus = "Reading image on this device…"
             try {
                 val text = withContext(Dispatchers.IO) {
-                    AndroidOcrProcessor.recognize(this@MainActivity, uri)
+                    AndroidOcrProcessor.recognize(this@MainActivity, uri, script)
                 }
                 ocrText = text
                 ocrStatus = if (text.isBlank()) "No readable text was detected. Try a sharper, well-lit image." else "Text extracted locally. Review it before saving."
