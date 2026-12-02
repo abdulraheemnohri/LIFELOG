@@ -53,6 +53,33 @@ fun LifelogApp(platformContext: Any? = null) {
     var syncEnabled by remember { mutableStateOf(false) }
     var compact by remember { mutableStateOf(false) }
     var analytics by remember { mutableStateOf(false) }
+    var settingsMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(repository) {
+        val repo = repository ?: return@LaunchedEffect
+        try {
+            val saved = repo.readSettings()
+            dark = saved["appearance.dark"]?.toBooleanStrictOrNull() ?: dark
+            biometric = saved["privacy.biometric"]?.toBooleanStrictOrNull() ?: biometric
+            reminders = saved["reminders.enabled"]?.toBooleanStrictOrNull() ?: reminders
+            wifiOnly = saved["sync.wifiOnly"]?.toBooleanStrictOrNull() ?: wifiOnly
+            syncEnabled = saved["sync.enabled"]?.toBooleanStrictOrNull() ?: syncEnabled
+            compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
+            analytics = saved["privacy.analytics"]?.toBooleanStrictOrNull() ?: analytics
+        } catch (error: Exception) {
+            settingsMessage = "Settings could not be loaded: ${error.message ?: "storage error"}"
+        }
+    }
+    fun persistSetting(key: String, value: Boolean) {
+        scope.launch {
+            try {
+                (repository ?: error("Local database is not ready")).writeSetting(key, value.toString())
+                settingsMessage = null
+            } catch (error: Exception) {
+                settingsMessage = "Setting was not saved: ${error.message ?: "storage error"}"
+            }
+        }
+    }
     val scheme = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB5D2C3), background = androidx.compose.ui.graphics.Color(0xFF111815), surface = androidx.compose.ui.graphics.Color(0xFF1A2420)) else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF58766A), background = androidx.compose.ui.graphics.Color(0xFFF5F4EF), surface = androidx.compose.ui.graphics.Color.White)
 
     MaterialTheme(colorScheme = scheme) {
@@ -79,13 +106,14 @@ fun LifelogApp(platformContext: Any? = null) {
                                 Text(if (showSettings) "YOUR PREFERENCES" else "YOUR PRIVATE SPACE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineMedium)
                             }
-                            TextButton(onClick = { dark = !dark }) { Text(if (dark) "☀ Light" else "☾ Dark") }
+                            TextButton(onClick = { dark = !dark; persistSetting("appearance.dark", dark) }) { Text(if (dark) "☀ Light" else "☾ Dark") }
                             if (!wide) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Close" else "⚙") }
                         }
                         if (showSettings) SettingsScreen(
-                            biometric, { biometric = it }, reminders, { reminders = it },
-                            wifiOnly, { wifiOnly = it }, syncEnabled, { syncEnabled = it },
-                            compact, { compact = it }, analytics, { analytics = it }
+                            biometric, { biometric = it; persistSetting("privacy.biometric", it) }, reminders, { reminders = it; persistSetting("reminders.enabled", it) },
+                            wifiOnly, { wifiOnly = it; persistSetting("sync.wifiOnly", it) }, syncEnabled, { syncEnabled = it; persistSetting("sync.enabled", it) },
+                            compact, { compact = it; persistSetting("appearance.compact", it) }, analytics, { analytics = it; persistSetting("privacy.analytics", it) },
+                            settingsMessage
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
@@ -280,9 +308,11 @@ private fun SettingsScreen(
     wifiOnly: Boolean, setWifiOnly: (Boolean) -> Unit,
     syncEnabled: Boolean, setSyncEnabled: (Boolean) -> Unit,
     compact: Boolean, setCompact: (Boolean) -> Unit,
-    analytics: Boolean, setAnalytics: (Boolean) -> Unit
+    analytics: Boolean, setAnalytics: (Boolean) -> Unit,
+    settingsMessage: String?
 ) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
         item { SettingToggle("Biometric unlock", "UI preference only; secure key release is not wired", biometric, setBiometric) }
         item { SettingRow("Automatic lock", "Policy model: 1 minute • platform lock integration pending") }
