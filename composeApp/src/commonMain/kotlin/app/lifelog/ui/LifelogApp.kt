@@ -14,12 +14,17 @@ import app.lifelog.domain.*
 import app.lifelog.data.*
 import app.lifelog.security.VaultEncryptedDiaryRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
-fun LifelogApp(platformContext: Any? = null) {
+fun LifelogApp(
+    platformContext: Any? = null,
+    interactionSignal: Int = 0,
+    backgroundLockSignal: Int = 0
+) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -48,6 +53,48 @@ fun LifelogApp(platformContext: Any? = null) {
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
+        }
+    }
+
+    // Activity touch events refresh the vault's five-minute inactivity deadline.
+    LaunchedEffect(interactionSignal, repository, vaultUnlocked) {
+        if (vaultUnlocked && interactionSignal > 0) {
+            runCatching { repository?.touchVault() }
+        }
+    }
+
+    // Poll the controller so an idle timeout actually clears private content from the UI.
+    LaunchedEffect(repository, vaultUnlocked) {
+        if (vaultUnlocked) {
+            while (true) {
+                delay(15_000)
+                if (repository?.isUnlocked != true) {
+                    vaultUnlocked = false
+                    entries.clear()
+                    featureRecords.clear()
+                    editing = null
+                    featureEditor = null
+                    editorOpen = false
+                    featureEditorOpen = false
+                    vaultMessage = "Vault locked after inactivity. Unlock to continue."
+                    break
+                }
+            }
+        }
+    }
+
+    // Android Activity.onStop increments this signal before the app leaves the foreground.
+    LaunchedEffect(backgroundLockSignal) {
+        if (backgroundLockSignal > 0) {
+            repository?.lockVault()
+            vaultUnlocked = false
+            entries.clear()
+            featureRecords.clear()
+            editing = null
+            featureEditor = null
+            editorOpen = false
+            featureEditorOpen = false
+            vaultMessage = "Vault locked because LIFELOG left the foreground."
         }
     }
     suspend fun loadPrivateData(repo: VaultEncryptedDiaryRepository) {
