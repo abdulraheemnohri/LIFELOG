@@ -47,6 +47,7 @@ class VaultEncryptedDiaryRepositoryTest {
         assertTrue(rawEntry.title.startsWith("LIFEENC1:"))
         assertFalse(rawEntry.title.contains("Private"))
         assertEquals("", rawEntry.body)
+        assertEquals(LifelogFeature.JOURNAL, rawFeature.feature)
         assertTrue(rawFeature.title.startsWith("LIFEENC1:"))
         assertFalse(rawFeature.title.contains("dream"))
         assertEquals("", rawFeature.body)
