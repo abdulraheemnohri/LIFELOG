@@ -423,22 +423,22 @@ private fun SettingsScreen(
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
-        item { SettingToggle("Biometric unlock", "UI preference only; secure key release is not wired", biometric, setBiometric) }
+        item { SettingRow("Biometric unlock", "Not active: platform biometric key protection has not been implemented.") }
         item { SettingRow("Automatic lock", "Policy model: 1 minute • platform lock integration pending") }
         item { SettingRow("Encrypted vault", "AES-GCM key lifecycle is not yet connected") }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
-        item { SettingToggle("Automatic sync", "Off until secure pairing and encrypted transport are ready", syncEnabled, setSyncEnabled) }
-        item { SettingToggle("Wi-Fi only", "Preferred sync network", wifiOnly, setWifiOnly) }
+        item { SettingRow("Automatic sync", "Unavailable until authenticated pairing and end-to-end encrypted transport are implemented.") }
+        item { SettingRow("Wi-Fi only", "Sync is not active, so network preferences are not applied.") }
         item { SettingRow("Device pairing", "No devices paired") }
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
-        item { SettingToggle("Daily reminder", "Reminder scheduling is not yet connected", reminders, setReminders) }
+        item { SettingRow("Daily reminder", "Not active: notification permission and reminder scheduling are not implemented.") }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
         item { SettingRow("Appearance", "Use the Light / Dark control in the header") }
         item { SettingRow("Language", "System language • localization pending") }
         item { SettingRow("Export & backup", "Encrypted archive workflow pending") }
         item { SettingRow("Digital legacy", "Trusted recipient workflow pending") }
-        item { SettingToggle("Anonymous analytics", "Disabled by default; no analytics SDK is included", analytics, setAnalytics) }
+        item { SettingRow("Analytics", "No analytics SDK or telemetry is included in this build.") }
         item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · no AI processing.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
     }
 }
