@@ -15,6 +15,10 @@
 - Shared typed feature-record model and SQLDelight CRUD storage for workspace records (timeline, goals, habits, capsules, dreams, travel and memory notes), including status, target date and tags; an additive database migration and repository tests were added.
 - CI produces a downloadable Android debug APK (artifact retention: 14 days).
 
+## Implemented security components
+
+- An in-memory `VaultController` now owns the unlocked session, encapsulates the master key behind record encrypt/decrypt operations, supports explicit lock/unlock, and enforces an inactivity deadline on vault access. Tests cover explicit lock, wrong passphrase, timeout expiry, activity refresh and locked-operation rejection. This is a lifecycle primitive only: the UI does not yet call it, and no timer/background lifecycle observer or persistent key store is wired.
+
 ## Important integration and security limits
 
 - SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented.
@@ -28,7 +32,7 @@
 ## Remaining implementation gates
 
 1. Verify the portable Windows app artifact on the latest feature-record commit; the previous packaging workflow run produced both Android and Windows artifacts.
-2. Integrate the record codec into a vault-aware repository and persistent metadata flow; add explicit transactional plaintext migration with verified backup/rollback, then protect vault keys with Android Keystore and Windows DPAPI/CNG.
+2. Wire `VaultController` into app UI/lifecycle and persistent vault metadata; protect vault keys with Android Keystore and Windows DPAPI/CNG. Then integrate the record codec into repository writes and add explicit transactional plaintext migration with verified backup/rollback.
 3. Add schema migration, transactional plaintext conversion, backup and rollback tests.
 4. Implement photo/video/voice capture and encrypted media storage.
 5. Build dedicated goals, habits, mood history, timeline, capsules, dreams and travel workflows.
