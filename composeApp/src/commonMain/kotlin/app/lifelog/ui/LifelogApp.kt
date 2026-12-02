@@ -11,10 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.lifelog.domain.*
+import app.lifelog.data.*
+import app.lifelog.db.DiaryDatabase
+import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
 @Composable
-fun LifelogApp() {
+fun LifelogApp(platformContext: Any? = null) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -22,6 +26,27 @@ fun LifelogApp() {
     var editing by remember { mutableStateOf<DiaryEntry?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     val entries = remember { mutableStateListOf<DiaryEntry>() }
+    var repository by remember { mutableStateOf<DiaryRepository?>(null) }
+    var databaseDriver by remember { mutableStateOf<SqlDriver?>(null) }
+    var storageMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(platformContext) {
+        try {
+            val driver = createDiaryDriver(platformContext)
+            databaseDriver = driver
+            val repo = SqlDelightDiaryRepository(DiaryDatabase(driver))
+            repository = repo
+            entries.clear()
+            entries.addAll(repo.listEntries())
+            storageMessage = null
+        } catch (error: Exception) {
+            storageMessage = "Local journal could not open: ${error.message ?: "storage error"}"
+        }
+    }
+    DisposableEffect(databaseDriver) {
+        onDispose { databaseDriver?.close() }
+    }
     var biometric by remember { mutableStateOf(true) }
     var reminders by remember { mutableStateOf(false) }
     var wifiOnly by remember { mutableStateOf(true) }
@@ -62,7 +87,7 @@ fun LifelogApp() {
                             wifiOnly, { wifiOnly = it }, syncEnabled, { syncEnabled = it },
                             compact, { compact = it }, analytics, { analytics = it }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> entries.removeAll { it.id == id } }, { id -> val index = entries.indexOfFirst { it.id == id }; if (index >= 0) entries[index] = entries[index].copy(isFavorite = !entries[index].isFavorite) }, wide, compact)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(selected, entries.size, { selected = LifelogFeature.JOURNAL }, { editing = null; editorOpen = true })
                         }
@@ -81,20 +106,32 @@ fun LifelogApp() {
         initial = editing,
         onDismiss = { editorOpen = false; editing = null },
         onSave = { draft ->
-            val now = Clock.System.now()
-            val previous = editing
-            val entry = DiaryEntry(
-                id = previous?.id ?: "entry-${now.toEpochMilliseconds()}-${entries.size}",
-                title = draft.normalizedTitle.ifBlank { "Untitled memory" },
-                body = draft.normalizedBody,
-                createdAt = previous?.createdAt ?: now,
-                mood = draft.mood,
-                tags = draft.tags,
-                isFavorite = previous?.isFavorite ?: false
-            )
-            if (previous == null) entries.add(0, entry) else { val index = entries.indexOfFirst { it.id == entry.id }; if (index >= 0) entries[index] = entry }
-            editorOpen = false
-            editing = null
+            scope.launch {
+                try {
+                    val repo = repository ?: error("Local database is not ready")
+                    val now = Clock.System.now()
+                    val previous = editing
+                    val entry = DiaryEntry(
+                        id = previous?.id ?: "entry-${now.toEpochMilliseconds()}-${entries.size}",
+                        title = draft.normalizedTitle.ifBlank { "Untitled memory" },
+                        body = draft.normalizedBody,
+                        createdAt = previous?.createdAt ?: now,
+                        mood = draft.mood,
+                        tags = draft.tags,
+                        isFavorite = previous?.isFavorite ?: false
+                    )
+                    repo.saveEntry(entry)
+                    if (previous == null) entries.add(0, entry) else {
+                        val index = entries.indexOfFirst { it.id == entry.id }
+                        if (index >= 0) entries[index] = entry
+                    }
+                    storageMessage = null
+                    editorOpen = false
+                    editing = null
+                } catch (error: Exception) {
+                    storageMessage = "Save failed: ${error.message ?: "storage error"}"
+                }
+            }
         }
     )
 }
@@ -103,7 +140,7 @@ fun LifelogApp() {
 private fun JournalScreen(
     entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit, onCreate: () -> Unit,
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
-    wide: Boolean, compact: Boolean
+    wide: Boolean, compact: Boolean, storageMessage: String?
 ) {
     val filtered = entries.filter { entry ->
         search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
@@ -122,6 +159,7 @@ private fun JournalScreen(
         }
         item { OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), label = { Text("Search entries, tags…") }, singleLine = true, shape = RoundedCornerShape(16.dp)) }
         item { Text("YOUR JOURNAL · ${entries.size} entries", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+        storageMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         if (filtered.isEmpty()) item {
             Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
@@ -149,7 +187,7 @@ private fun JournalScreen(
                 }
             }
         }
-        item { Text("LOCAL PROTOTYPE · Entries are not yet encrypted or saved after closing the app.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
+        item { Text("LOCAL DATABASE · Stored on this device. Encryption is not yet enabled; avoid sensitive entries.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
     }
 }
 
