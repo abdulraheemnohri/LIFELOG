@@ -17,6 +17,7 @@ fun main() = application {
         var ocrText by remember { mutableStateOf<String?>(null) }
         var ocrStatus by remember { mutableStateOf("") }
         var ocrBusy by remember { mutableStateOf(false) }
+        var modelDownloadBusy by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
         LifelogApp(
@@ -58,6 +59,26 @@ fun main() = application {
                                     ocrBusy = false
                                 }
                             }
+                        }
+                    }
+                }
+            },
+            onDownloadOcrModel = {
+                if (!modelDownloadBusy) {
+                    modelDownloadBusy = true
+                    ocrStatus = "Downloading Xiaomi-OCR-0 into the local Ollama model store…"
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                DesktopOcrProcessor.downloadModel { line ->
+                                    ocrStatus = "Model download: $line"
+                                }
+                            }
+                            ocrStatus = "Xiaomi-OCR-0 is downloaded locally and ready for OCR."
+                        } catch (error: Exception) {
+                            ocrStatus = "Model download failed: ${error.message ?: "unknown error"}"
+                        } finally {
+                            modelDownloadBusy = false
                         }
                     }
                 }
