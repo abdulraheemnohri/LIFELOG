@@ -27,15 +27,15 @@ fun main() = application {
             onStartOcr = {
                 if (!ocrBusy) {
                     val chooser = JFileChooser().apply {
-                        dialogTitle = "Choose an image for local OCR"
+                        dialogTitle = "Choose an image or PDF for local OCR"
                         isAcceptAllFileFilterUsed = false
-                        fileFilter = FileNameExtensionFilter("Images (PNG, JPG, JPEG, WEBP)", "png", "jpg", "jpeg", "webp")
+                        fileFilter = FileNameExtensionFilter("Documents (PNG, JPG, JPEG, WEBP, PDF)", "png", "jpg", "jpeg", "webp", "pdf")
                     }
                     if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                         val selected = chooser.selectedFile
                         val consent = JOptionPane.showConfirmDialog(
                             null,
-                            "Send this image only to Ollama at 127.0.0.1:11434 on this computer for Xiaomi-OCR-0 processing? The image will not be sent to a LAN or cloud service.",
+                            "Send this selected image or PDF pages only to Ollama at 127.0.0.1:11434 on this computer for Xiaomi-OCR-0 processing? The image will not be sent to a LAN or cloud service.",
                             "Confirm local OCR",
                             JOptionPane.YES_NO_OPTION,
                             JOptionPane.QUESTION_MESSAGE
