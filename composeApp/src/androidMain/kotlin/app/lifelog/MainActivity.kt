@@ -22,6 +22,12 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import app.lifelog.ocr.AndroidOcrProcessor
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,10 +57,17 @@ class MainActivity : ComponentActivity() {
     private var syncBusy by mutableStateOf(false)
     private var syncJob: Job? = null
     private var dataRefreshSignal by mutableIntStateOf(0)
+    private var ocrText by mutableStateOf<String?>(null)
+    private var ocrStatus by mutableStateOf("")
+    private var ocrBusy by mutableStateOf(false)
+    private lateinit var ocrImagePicker: ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
+        ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) processOcrImage(uri)
+        }
         setContent {
             LifelogApp(
                 platformContext = this@MainActivity,
@@ -79,11 +92,37 @@ class MainActivity : ComponentActivity() {
                 onStartSecureListener = { startSecurePairingListener() },
                 onConnectSecurePeer = { peer -> connectSecurePeer(peer) },
                 onApproveSecureSync = { repository, send -> approveAndRunSync(repository, send) },
-                onRejectSecurePeer = { rejectPendingPeer() }
+                onRejectSecurePeer = { rejectPendingPeer() },
+                ocrText = ocrText,
+                ocrStatus = ocrStatus,
+                ocrBusy = ocrBusy,
+                onStartOcr = { ocrImagePicker.launch("image/*") },
+                onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
     }
 
+
+
+    private fun processOcrImage(uri: Uri) {
+        if (ocrBusy) return
+        lifecycleScope.launch {
+            ocrBusy = true
+            ocrText = null
+            ocrStatus = "Reading image on this device…"
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    AndroidOcrProcessor.recognize(this@MainActivity, uri)
+                }
+                ocrText = text
+                ocrStatus = if (text.isBlank()) "No readable text was detected. Try a sharper, well-lit image." else "Text extracted locally. Review it before saving."
+            } catch (error: Exception) {
+                ocrStatus = error.message ?: "OCR could not read this image."
+            } finally {
+                ocrBusy = false
+            }
+        }
+    }
 
     private fun startSecurePairingListener() {
         val invite = PairingInviteCodec.parse(pairingInvitePayload, System.currentTimeMillis())
