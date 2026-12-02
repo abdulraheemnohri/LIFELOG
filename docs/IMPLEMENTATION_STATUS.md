@@ -237,3 +237,12 @@
 - Xiaomi-OCR-0 remains an optional local model; LIFELOG does not download weights or install Ollama automatically.
 - Source revision for this milestone: `45a128536ba8`. No Actions run is currently associated with this commit; Android and Windows CI verification is pending.
 
+## Configurable vault auto-lock milestone
+
+- The vault controller now supports changing its inactivity timeout while unlocked without resetting the last-activity timestamp.
+- Settings exposes 1, 5, 10, 15, 30 and 60 minute choices; the selection is stored in the local settings table and restored when the app opens.
+- The setting is applied to the active vault session. Shortening the timeout can lock the vault at the next expiry check if the existing idle duration already exceeds the new limit.
+- The controller enforces a hard range of 1–60 minutes; Android's foreground-exit lock remains in effect regardless of this setting.
+- Desktop unit tests cover runtime timeout changes and invalid bounds.
+- Source revision for this milestone: `657915f116ad`. CI verification for the latest revision is pending.
+
