@@ -1,0 +1,90 @@
+package app.lifelog.security
+
+/**
+ * In-memory vault lifecycle boundary.
+ *
+ * The controller never returns the master-key bytes to callers. It applies an idle timeout
+ * whenever an operation is attempted; platform lifecycle observers must still call lock()
+ * when the app is backgrounded and schedule a lock at the configured deadline.
+ */
+enum class VaultState { LOCKED, UNLOCKED }
+
+class VaultController(
+    private val vaultManager: VaultManager = VaultManager(),
+    private val recordCodec: EncryptedRecordCodec = EncryptedRecordCodec(),
+    private val nowMillis: () -> Long,
+    private val idleTimeoutMillis: Long = DEFAULT_IDLE_TIMEOUT_MILLIS
+) {
+    private var session: VaultSession? = null
+    private var lastActivityMillis: Long = 0L
+
+    init {
+        require(idleTimeoutMillis > 0) { "Idle timeout must be positive." }
+    }
+
+    val state: VaultState
+        get() {
+            expireIfIdle()
+            return if (session == null) VaultState.LOCKED else VaultState.UNLOCKED
+        }
+
+    fun create(passphrase: CharArray): ByteArray {
+        lock()
+        val created = vaultManager.create(passphrase)
+        session = created.session
+        lastActivityMillis = nowMillis()
+        return created.envelope.copyOf()
+    }
+
+    fun unlock(passphrase: CharArray, envelope: ByteArray) {
+        lock()
+        session = vaultManager.unlock(passphrase, envelope)
+        lastActivityMillis = nowMillis()
+    }
+
+    fun lock() {
+        session?.destroy()
+        session = null
+        lastActivityMillis = 0L
+    }
+
+    /** Call on trusted user interaction to refresh the inactivity deadline. */
+    fun touch() {
+        requireSession()
+        lastActivityMillis = nowMillis()
+    }
+
+    fun encryptRecord(table: String, recordId: String, schemaVersion: Int, plaintext: ByteArray): ByteArray =
+        withActiveKey { key -> recordCodec.encrypt(key, table, recordId, schemaVersion, plaintext) }
+
+    fun decryptRecord(table: String, recordId: String, schemaVersion: Int, envelope: ByteArray): ByteArray =
+        withActiveKey { key -> recordCodec.decrypt(key, table, recordId, schemaVersion, envelope) }
+
+    private fun <T> withActiveKey(block: (ByteArray) -> T): T {
+        val active = requireSession()
+        return active.useKey { key ->
+            val result = block(key)
+            lastActivityMillis = nowMillis()
+            result
+        }
+    }
+
+    private fun requireSession(): VaultSession {
+        expireIfIdle()
+        return session ?: error("Vault is locked. Unlock it before accessing private records.")
+    }
+
+    private fun expireIfIdle() {
+        val active = session ?: return
+        val elapsed = nowMillis() - lastActivityMillis
+        if (elapsed < 0L || elapsed >= idleTimeoutMillis) {
+            active.destroy()
+            session = null
+            lastActivityMillis = 0L
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_IDLE_TIMEOUT_MILLIS = 5 * 60 * 1000L
+    }
+}
