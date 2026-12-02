@@ -45,7 +45,13 @@ fun LifelogApp(
     onStartSecureListener: () -> Unit = {},
     onConnectSecurePeer: (app.lifelog.sync.NearbySyncPeer) -> Unit = {},
     onApproveSecureSync: (DiaryRepository, Boolean) -> Unit = { _, _ -> },
-    onRejectSecurePeer: () -> Unit = {}
+    onRejectSecurePeer: () -> Unit = {},
+    ocrText: String? = null,
+    ocrStatus: String = "",
+    ocrBusy: Boolean = false,
+    ocrAvailable: Boolean = false,
+    onStartOcr: () -> Unit = {},
+    onClearOcr: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -56,6 +62,7 @@ fun LifelogApp(
     var search by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<DiaryEntry?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
+    var ocrDraftText by remember { mutableStateOf("") }
     val entries = remember { mutableStateListOf<DiaryEntry>() }
     val featureRecords = remember { mutableStateListOf<FeatureRecord>() }
     var featureEditor by remember { mutableStateOf<FeatureRecord?>(null) }
@@ -261,7 +268,7 @@ fun LifelogApp(
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable, ocrStatus, ocrBusy, onStartOcr)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -324,6 +331,11 @@ fun LifelogApp(
             }
         }
     )
+    if (ocrStatus.isNotBlank()) OcrResultDialog(
+        text = ocrText, status = ocrStatus, busy = ocrBusy,
+        onDismiss = onClearOcr,
+        onUseText = { recognized -> ocrDraftText = recognized; editing = null; editorOpen = true; onClearOcr() }
+    )
     if (syncOptionsOpen) SyncOptionsDialog(
         saved = syncOptions,
         onSave = { key, value -> persistSyncOption(key, value) },
@@ -356,7 +368,8 @@ fun LifelogApp(
     )
     if (editorOpen) EntryEditorDialog(
         initial = editing,
-        onDismiss = { editorOpen = false; editing = null },
+        initialBody = ocrDraftText,
+        onDismiss = { editorOpen = false; editing = null; ocrDraftText = "" },
         onSave = { draft ->
             scope.launch {
                 try {
@@ -380,6 +393,7 @@ fun LifelogApp(
                     storageMessage = null
                     editorOpen = false
                     editing = null
+                    ocrDraftText = ""
                 } catch (error: Exception) {
                     storageMessage = "Save failed: ${error.message ?: "storage error"}"
                 }
@@ -392,7 +406,8 @@ fun LifelogApp(
 private fun JournalScreen(
     entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit, onCreate: () -> Unit,
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
-    wide: Boolean, compact: Boolean, storageMessage: String?
+    wide: Boolean, compact: Boolean, storageMessage: String?,
+    ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean, onStartOcr: () -> Unit
 ) {
     val filtered = entries.filter { entry ->
         search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
@@ -406,6 +421,8 @@ private fun JournalScreen(
                     Text("Your memories stay yours. Write freely, even offline.")
                     Spacer(Modifier.height(18.dp))
                     Button(onClick = onCreate) { Text("＋ New diary entry") }
+                    if (ocrAvailable) OutlinedButton(onClick = onStartOcr, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image with OCR") }
+                    Text("Offline text recognition · review extracted text before saving", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -444,9 +461,9 @@ private fun JournalScreen(
 }
 
 @Composable
-private fun EntryEditorDialog(initial: DiaryEntry?, onDismiss: () -> Unit, onSave: (EntryDraft) -> Unit) {
+private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", onDismiss: () -> Unit, onSave: (EntryDraft) -> Unit) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
-    var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
+    var body by remember(initial?.id, initialBody) { mutableStateOf(initial?.body ?: initialBody) }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
     var mood by remember(initial?.id) { mutableStateOf(initial?.mood) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -648,6 +665,34 @@ private fun FeatureRecordDialog(
                             else -> onSave(title.trim(), body, targetDate.trim(), status.trim(), tags)
                         }
                     }) { Text("Save") }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun OcrResultDialog(
+    text: String?,
+    status: String,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onUseText: (String) -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Image text recognition", style = MaterialTheme.typography.headlineSmall)
+                Text(status, style = MaterialTheme.typography.bodySmall, color = if (text.isNullOrBlank() && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (!text.isNullOrBlank()) {
+                    OutlinedTextField(value = text, onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 360.dp), label = { Text("Recognized text") })
+                    Text("Check names, numbers and punctuation before saving. OCR can make mistakes.", style = MaterialTheme.typography.labelSmall)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Close") }
+                    if (!text.isNullOrBlank()) Button(onClick = { onUseText(text) }) { Text("Add to diary") }
                 }
             }
         }
