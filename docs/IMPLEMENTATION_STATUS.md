@@ -165,3 +165,12 @@
 - The TCP socket is closed after pairing. This milestone does NOT yet provide an encrypted application-data channel, archive transfer, receiver-side import confirmation, a peer-approval screen, Bluetooth pairing, or Windows pairing. The current Sync Center UI is not yet wired to call this channel, so users cannot complete pairing from the UI yet.
 - The responder currently needs the same still-valid invite payload/token supplied to the initiator. The UI must pass it through a secure local pairing flow and must never log or persist the raw token.
 - Android/Windows CI is required to verify compilation after this change; device-to-device tests are still required for socket behavior, timeout handling, Android versions, and real network conditions.
+
+
+## Encrypted sync record protection
+
+- Added Android-only `AndroidSecureSyncRecordCodec`: AES-256-GCM records bound to the verified pairing transcript hash, with direction-separated nonce prefixes derived from the ephemeral session key.
+- Every record carries a monotonically increasing 64-bit sequence number. Receive-side processing accepts only the exact next sequence, rejecting replay, gaps, reordering, truncation, oversized records and authentication failures.
+- Each plaintext record is limited to 8 MiB; stream transport must wrap it with the existing `SyncFrameCodec` framing. Keys, nonce prefixes and transcript copies are cleared when the codec is closed.
+- `AndroidAuthenticatedPairingChannel.VerifiedPeer.createRecordCodec()` now creates this codec without exposing the transcript hash to UI code.
+- This remains a codec building block, not a completed live sync session: the current TCP pairing socket is closed after key confirmation, and no record channel, archive transfer, receiver import, or end-to-end sync UI is wired yet. Do not treat a successful pairing as evidence that records have synchronized.
