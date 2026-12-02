@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
     id("app.cash.sqldelight")
+    id("com.google.devtools.ksp")
 }
 
 kotlin {
@@ -38,6 +39,8 @@ kotlin {
             implementation("androidx.activity:activity-compose:1.10.1")
             implementation("app.cash.sqldelight:android-driver:2.0.2")
             implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+            implementation("androidx.room:room-runtime:2.8.5")
+            implementation("androidx.room:room-ktx:2.8.5")
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
@@ -45,6 +48,10 @@ kotlin {
             implementation("org.bouncycastle:bcprov-jdk18on:1.87")
         }
     }
+}
+
+dependencies {
+    add("kspAndroid", "androidx.room:room-compiler:2.8.5")
 }
 
 sqldelight {
