@@ -10,7 +10,9 @@ actual fun createDiaryDriver(context: Any?): SqlDriver {
     if (!directory.exists() && !directory.mkdirs()) {
         error("Unable to create LIFELOG data directory: ${directory.absolutePath}")
     }
-    val driver = JdbcSqliteDriver("jdbc:sqlite:${File(directory, "lifelog.db").absolutePath}")
-    DiaryDatabase.Schema.create(driver)
+    val databaseFile = File(directory, "lifelog.db")
+    val existed = databaseFile.exists() && databaseFile.length() > 0L
+    val driver = JdbcSqliteDriver("jdbc:sqlite:${databaseFile.absolutePath}")
+    if (!existed) DiaryDatabase.Schema.create(driver)
     return driver
 }
