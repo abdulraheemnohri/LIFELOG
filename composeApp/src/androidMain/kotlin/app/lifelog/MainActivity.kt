@@ -2,6 +2,7 @@ package app.lifelog
 
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import app.lifelog.sync.AndroidLanDiscovery
 import app.lifelog.sync.NearbySyncPeer
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private var pendingPeerFingerprint by mutableStateOf<String?>(null)
     private var secureSyncStatus by mutableStateOf("")
     private var syncBusy by mutableStateOf(false)
+    private var syncJob: Job? = null
     private var dataRefreshSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,7 +148,7 @@ class MainActivity : ComponentActivity() {
         }
         syncBusy = true
         secureSyncStatus = "Waiting for approval on the other device…"
-        lifecycleScope.launch {
+        syncJob = lifecycleScope.launch {
             runCatching {
                 if (send) {
                     val receipt = syncCoordinator.sendDiaryArchive(
@@ -171,17 +173,21 @@ class MainActivity : ComponentActivity() {
                 pendingSyncSession = null
                 pendingPeerFingerprint = null
                 syncBusy = false
+                syncJob = null
             }.onFailure { error ->
                 secureSyncStatus = error.message ?: "Sync failed. No successful transfer was confirmed."
                 pendingSyncSession?.close()
                 pendingSyncSession = null
                 pendingPeerFingerprint = null
                 syncBusy = false
+                syncJob = null
             }
         }
     }
 
     private fun rejectPendingPeer() {
+        syncJob?.cancel()
+        syncJob = null
         pendingSyncSession?.close()
         pendingSyncSession = null
         pendingPeerFingerprint = null
@@ -256,6 +262,8 @@ class MainActivity : ComponentActivity() {
     /** Lock before the Activity becomes hidden, including app switching and screen lock. */
     override fun onStop() {
         stopLanVisibility()
+        syncJob?.cancel()
+        syncJob = null
         pendingSyncSession?.close()
         pendingSyncSession = null
         pendingPeerFingerprint = null
