@@ -24,7 +24,7 @@ Never reuse a nonce with the same key. Never log passphrases, keys, decrypted di
 Device identity signatures use Ed25519. Device private keys must be protected by platform key storage where possible.
 
 ## Sync transport
-Use TLS 1.3 as transport protection. TLS is defense-in-depth; end-to-end encryption is the content confidentiality boundary. The relay must never receive the VMK, passphrase, unwrapped content key, or plaintext diary data.
+Current experimental Android local Wi-Fi sync uses an authenticated ephemeral X25519 exchange, Ed25519-signed transcript, HKDF-SHA256 session derivation and transcript-bound AES-256-GCM records; it does not currently use TLS. Any future relay transport must use TLS 1.3 as defense-in-depth while retaining end-to-end encryption. A relay must never receive the VMK, passphrase, unwrapped content key, or plaintext diary data.
 
 ## Local storage
 - Encrypt database content and media at rest.
