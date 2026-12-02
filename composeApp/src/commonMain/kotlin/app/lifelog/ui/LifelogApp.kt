@@ -422,7 +422,7 @@ private fun JournalScreen(
                     Spacer(Modifier.height(18.dp))
                     Button(onClick = onCreate) { Text("＋ New diary entry") }
                     if (ocrAvailable) OutlinedButton(onClick = onStartOcr, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image with OCR") }
-                    Text("Offline text recognition · review extracted text before saving", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (ocrAvailable) Text("Offline Latin-script text recognition · review before saving", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
