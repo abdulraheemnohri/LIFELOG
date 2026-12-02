@@ -99,12 +99,8 @@ class AndroidLocalSyncTransport(context: Context) {
             val output = appContext.contentResolver.openOutputStream(documentUri, "wt")
                 ?: error("Could not open the selected USB transfer document for writing.")
             output.use { stream ->
-                DataOutputStream(stream).use { data ->
-                    data.write(MAGIC)
-                    data.writeInt(encryptedFrame.size)
-                    data.write(encryptedFrame)
-                    data.flush()
-                }
+                stream.write(SyncFrameCodec.encode(encryptedFrame))
+                stream.flush()
             }
         }
 
@@ -113,17 +109,9 @@ class AndroidLocalSyncTransport(context: Context) {
             val input = appContext.contentResolver.openInputStream(documentUri)
                 ?: error("Could not open the selected LIFELOG sync archive.")
             input.use { stream ->
-                DataInputStream(stream).use { data ->
-                    val magic = ByteArray(MAGIC.size)
-                    data.readFully(magic)
-                    require(magic.contentEquals(MAGIC)) { "This is not a LIFELOG sync archive." }
-                    val size = data.readInt()
-                    require(size in 1..MAX_FRAME_BYTES) { "Sync archive size is invalid." }
-                    val frame = ByteArray(size)
-                    data.readFully(frame)
-                    require(data.read() == -1) { "Unexpected trailing data in sync archive." }
-                    frame
-                }
+                val frame = readFrame(stream)
+                require(stream.read() == -1) { "Unexpected trailing data in sync archive." }
+                frame
             }
         }
 
@@ -147,32 +135,27 @@ class AndroidLocalSyncTransport(context: Context) {
     }
 
     private fun writeFrame(stream: OutputStream, frame: ByteArray) {
-        DataOutputStream(stream).use { output ->
-            output.write(MAGIC)
-            output.writeInt(frame.size)
-            output.write(frame)
-            output.flush()
-        }
+        stream.write(SyncFrameCodec.encode(frame))
+        stream.flush()
     }
 
     private fun readFrame(stream: InputStream): ByteArray {
         val input = DataInputStream(stream)
-        val magic = ByteArray(MAGIC.size)
+        val header = ByteArray(SyncFrameCodec.HEADER_SIZE)
         try {
-            input.readFully(magic)
+            input.readFully(header)
         } catch (_: EOFException) {
             throw IllegalStateException("The other device closed the sync connection.")
         }
-        require(magic.contentEquals(MAGIC)) { "Peer did not send a LIFELOG sync frame." }
-        val size = input.readInt()
-        require(size in 1..MAX_FRAME_BYTES) { "Incoming sync frame size is invalid." }
-        return ByteArray(size).also { input.readFully(it) }
+        val size = SyncFrameCodec.payloadLength(header)
+        val payload = ByteArray(size)
+        input.readFully(payload)
+        return SyncFrameCodec.decode(header + payload).also { payload.fill(0) }
     }
 
     private companion object {
         const val SERVICE_NAME = "LIFELOG local sync"
         val SERVICE_UUID: UUID = UUID.fromString("5e54a70d-7e3f-4db5-9a2e-6f4c49464531")
-        val MAGIC = byteArrayOf(0x4c, 0x53, 0x59, 0x4e, 0x43, 0x31) // LSYNC1
         const val DEFAULT_WIFI_PORT = 38471
         const val CONNECT_TIMEOUT_MS = 15_000
         const val ACCEPT_TIMEOUT_MS = 120_000
