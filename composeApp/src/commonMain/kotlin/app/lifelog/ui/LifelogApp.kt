@@ -53,6 +53,7 @@ fun LifelogApp(
     ocrScript: String = "LATIN",
     onOcrScriptChange: (String) -> Unit = {},
     onStartOcr: (String) -> Unit = {},
+    onStartOcrCamera: (String) -> Unit = {},
     onClearOcr: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
@@ -284,7 +285,7 @@ fun LifelogApp(
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -424,7 +425,8 @@ private fun JournalScreen(
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
     wide: Boolean, compact: Boolean, storageMessage: String?,
     ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean,
-    ocrScript: String, onOcrScriptChange: (String) -> Unit, onStartOcr: (String) -> Unit
+    ocrScript: String, onOcrScriptChange: (String) -> Unit,
+    onStartOcr: (String) -> Unit, onStartOcrCamera: (String) -> Unit
 ) {
     val filtered = entries.filter { entry ->
         search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
@@ -439,7 +441,8 @@ private fun JournalScreen(
                     Spacer(Modifier.height(18.dp))
                     Button(onClick = onCreate) { Text("＋ New diary entry") }
                     if (ocrAvailable) OcrScriptSelector(ocrScript, onOcrScriptChange)
-                    if (ocrAvailable) OutlinedButton(onClick = { onStartOcr(ocrScript) }, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image or PDF with OCR") }
+                    if (ocrAvailable) OutlinedButton(onClick = { onStartOcr(ocrScript) }, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Choose image for OCR") }
+                    if (ocrAvailable) OutlinedButton(onClick = { onStartOcrCamera(ocrScript) }, enabled = !ocrBusy) { Text("Take photo for OCR") }
                     if (ocrAvailable) Text("On-device OCR · review before saving. Urdu/Arabic script is not yet supported.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
