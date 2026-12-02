@@ -2,7 +2,7 @@
 
 ## Android OCR
 
-LIFELOG Android includes bundled Google ML Kit Text Recognition v2. Select Latin, Devanagari, Chinese, Japanese or Korean, choose an image from the Android system picker, review the extracted text, then explicitly add it to a new encrypted diary entry. The selected script is remembered locally. Processing stays on the phone; no image is uploaded. Urdu and other Arabic-script OCR are not supported by these ML Kit recognizers. Google estimates bundled recognition models add about 4 MB per script architecture, so the four additional script engines increase the Android package by roughly 16 MB before ABI/package optimizations.
+LIFELOG Android includes bundled Google ML Kit Text Recognition v2. Select Latin, Devanagari, Chinese, Japanese or Korean, choose an image from the Android system picker or capture a photo using the system camera, review the extracted text, then explicitly add it to a new encrypted diary entry. The selected script is remembered locally. Processing stays on the phone; no image is uploaded. Urdu and other Arabic-script OCR are not supported by these ML Kit recognizers. Google estimates bundled recognition models add about 4 MB per script architecture, so the four additional script engines increase the Android package by roughly 16 MB before ABI/package optimizations.
 
 ## Windows desktop Xiaomi-OCR-0
 
