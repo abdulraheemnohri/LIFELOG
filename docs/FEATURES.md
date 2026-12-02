@@ -43,6 +43,12 @@ This document distinguishes working local functionality from roadmap items. A na
 - Media memories, dreams, travel and digital legacy currently have generic local record CRUD only.
 - They do not yet provide photo/video/voice attachment handling, maps, dream-specific prompts, archive export or recipient workflows.
 
+### Image OCR
+- Android Journal can select an image through the system photo picker and extract Latin-script text with bundled ML Kit Text Recognition v2.
+- Recognition runs locally on the Android device; no image upload, broad media permission or automatic save is used.
+- Extracted text is shown for review and can prefill a new encrypted diary entry.
+- Xiaomi-OCR-0 is documented as an optional local desktop model. Its weights are not bundled and the LIFELOG app does not yet connect to an Ollama/SGLang/vLLM endpoint. See `docs/XIAOMI_OCR_0.md`.
+
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
 - Biometric protection, notification scheduling and background sync remain placeholders. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
