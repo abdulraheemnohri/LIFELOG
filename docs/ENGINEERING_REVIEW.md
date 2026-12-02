@@ -1,0 +1,65 @@
+# LIFELOG engineering review
+
+Review date: 2026-12-02
+Repository: `abdulraheemnohri/LIFELOG`
+Branch: `main`
+
+## Executive assessment
+
+LIFELOG is a functional Android-first diary prototype with a shared Compose UI, separate Android and Windows persistence, a passphrase-unlocked record vault, and an experimental Android-to-Android authenticated Wi-Fi sync path. It is not production-ready and should not yet be used as the only copy of important personal records.
+
+## Verified implementation areas
+
+- Journal create/edit/delete, search, mood, tags and favorites.
+- Goals and generic workspace record CRUD; deterministic local insights.
+- Common UI and platform-specific SQLite persistence (Room on Android, SQLDelight/SQLite JDBC on Windows).
+- AES-256-GCM encrypted diary/workspace record payloads under a passphrase-derived vault key.
+- Android installation identity stored in an Android Keystore-wrapped envelope; trusted-device metadata encrypted with Android Keystore.
+- Experimental Android Wi-Fi pairing: QR invite, Ed25519 identity signatures, X25519 ephemeral key agreement, transcript-bound session key, mutual key confirmation and replay guard.
+- Experimental encrypted sync records with direction-separated nonces, sequence enforcement and AES-GCM authentication.
+- Chunked LIFEARCH transfer with bounded archive size, per-chunk acknowledgements, digest verification, bilateral send/receive approval and receiver import receipt.
+- Additive import that does not overwrite same-ID local records; conflicts are reported.
+- Android debug APK and Windows portable app image are produced by CI on verified revisions.
+
+## Release blockers
+
+### High — data protection and recovery
+- Vault metadata, settings, record IDs and timestamps are not all encrypted.
+- The vault's master-key protection is not yet integrated with Android Keystore / Windows DPAPI or CNG. The Ed25519 identity and trusted-device store have separate Keystore protection; this does not mean the vault itself is Keystore-protected.
+- Media attachments are not implemented as encrypted objects.
+- Backup/restore and migration rollback need stronger verification and recovery testing.
+- Decrypted content exists in process memory while the vault is unlocked.
+
+### High — sync correctness and resilience
+- Experimental Wi-Fi sync has not been tested between physical Android devices or across OEM/network variations.
+- Conflict IDs are reported, but there is no user-facing conflict-resolution screen.
+- There are no deletion tombstones or durable change journal, so deletions do not propagate.
+- Interrupted transfers restart from the beginning; there is no resume protocol.
+- Archive import uses best-effort rollback, not a single cross-database transaction.
+- Media files, Bluetooth pairing, automatic USB transfer, background scheduling and Windows sync are not implemented.
+
+### Medium — product completeness
+- Manual pairing-code entry validates token format only; the operational path is QR scanning plus local peer discovery.
+- Bluetooth Classic and USB/MTP are transport/file-handoff foundations, not a finished sync workflow.
+- Reminders, recurring habit check-ins/streaks, biometric unlock, recovery key, localization and digital-legacy recipient workflows remain incomplete.
+- Accessibility, rotation/process-death, low-storage and instrumentation coverage need dedicated testing.
+
+## CI evidence and verification boundary
+
+The GitHub Actions run for commit `3bce51a6` passed both Android sync-security unit tests + debug APK assembly and Windows desktop tests + distributable creation. A later run for `ad2529bf` also passed both jobs.
+
+Subsequent commits added the full MainActivity pairing wiring, import receipts, listener cancellation, documentation updates and UI status changes. Those later revisions must receive a fresh CI run before they are considered build-verified. CI compilation is not a substitute for two-device end-to-end testing or an independent security review.
+
+## Recommended implementation order
+
+1. Get a fresh Android + Windows CI pass for the latest branch head and fix every failure.
+2. Add device-level Android pairing/sync tests: two phones, hotspot, wrong invite, replay, rejection, timeout, disconnect and process backgrounding.
+3. Add a conflict-resolution UI and define record merge/deletion tombstone semantics.
+4. Complete Android media encryption and transfer, backup/restore, and Keystore-backed vault key wrapping.
+5. Complete Bluetooth and USB workflows only after the Wi-Fi protocol is stable.
+6. Freeze a portable protocol and implement Windows pairing/import/export compatibility.
+7. Complete accessibility, privacy, recovery and release-signing reviews before production release.
+
+## Product and monetization
+
+Keep core diary functionality offline-first and AI-free. Donation support can remain voluntary; do not add an ad SDK or mandatory subscription as a prerequisite for privacy or core journaling.
