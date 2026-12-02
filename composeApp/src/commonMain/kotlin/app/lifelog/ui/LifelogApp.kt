@@ -12,8 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.lifelog.domain.*
 import app.lifelog.data.*
-import app.lifelog.db.DiaryDatabase
-import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
@@ -29,16 +27,13 @@ fun LifelogApp(platformContext: Any? = null) {
     val featureRecords = remember { mutableStateListOf<FeatureRecord>() }
     var featureEditor by remember { mutableStateOf<FeatureRecord?>(null) }
     var featureEditorOpen by remember { mutableStateOf(false) }
-    var repository by remember { mutableStateOf<DiaryRepository?>(null) }
-    var databaseDriver by remember { mutableStateOf<SqlDriver?>(null) }
+    var repository by remember { mutableStateOf<ManagedDiaryRepository?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(platformContext) {
         try {
-            val driver = createDiaryDriver(platformContext)
-            databaseDriver = driver
-            val repo = SqlDelightDiaryRepository(DiaryDatabase(driver))
+            val repo = createDiaryRepository(platformContext)
             repository = repo
             entries.clear()
             entries.addAll(repo.listEntries())
@@ -49,8 +44,8 @@ fun LifelogApp(platformContext: Any? = null) {
             storageMessage = "Local journal could not open: ${error.message ?: "storage error"}"
         }
     }
-    DisposableEffect(databaseDriver) {
-        onDispose { databaseDriver?.close() }
+    DisposableEffect(repository) {
+        onDispose { repository?.close() }
     }
     var biometric by remember { mutableStateOf(true) }
     var reminders by remember { mutableStateOf(false) }
