@@ -29,6 +29,10 @@ class AndroidSyncArchiveTransferTest {
             val worker = Thread {
                 try {
                     received.set(AndroidSyncArchiveTransfer.receiveArchive(receiver))
+                    AndroidSyncArchiveTransfer.sendImportReceipt(
+                        receiver,
+                        SyncImportResult(7, 3, 1, listOf("conflict-1"))
+                    )
                 } catch (error: Throwable) {
                     failure.set(error)
                 }
@@ -36,6 +40,8 @@ class AndroidSyncArchiveTransferTest {
             try {
                 worker.start()
                 AndroidSyncArchiveTransfer.sendArchive(sender, archive)
+                val receipt = AndroidSyncArchiveTransfer.awaitImportReceipt(sender)
+                assertContentEquals(intArrayOf(7, 3, 1), intArrayOf(receipt.importedEntries, receipt.importedFeatureRecords, receipt.conflictingRecords))
                 worker.join(30_000)
                 assertNotNull(if (worker.isAlive) null else true, "Archive receiver did not finish.")
                 failure.get()?.let { throw AssertionError("Archive receive failed.", it) }
