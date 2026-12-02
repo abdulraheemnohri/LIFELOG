@@ -62,6 +62,12 @@ class VaultEncryptedDiaryRepository(
 
     fun lockVault() = controller.lock()
 
+    /** Refresh the inactivity deadline after trusted foreground user interaction. */
+    fun touchVault() {
+        check(controller.state == VaultState.UNLOCKED) { "Vault is locked." }
+        controller.touch()
+    }
+
     override suspend fun listEntries(): List<DiaryEntry> {
         requireUnlocked()
         return delegate.listEntries().map(::decryptEntry)
