@@ -23,6 +23,8 @@ private const val PAIRING_PREFIX = "LIFELOG-PAIR:1:"
 fun SyncCenterDialog(
     invitePayload: String?,
     scannedPayload: String?,
+    qrMatrix: IntArray?,
+    qrSize: Int,
     onCreateInvite: () -> Unit,
     onScanQr: () -> Unit,
     onDismiss: () -> Unit
@@ -51,7 +53,7 @@ fun SyncCenterDialog(
                 Text("Option 1 · QR code", style = MaterialTheme.typography.titleMedium)
                 Text("Like WhatsApp Web: show a QR code here, then scan it from the other LIFELOG device.")
                 if (invitePayload != null && validateInvite(invitePayload) != null) {
-                    PairingQrCode(invitePayload)
+                    PairingQrCode(qrMatrix, qrSize)
                     val token = invitePayload.substringAfterLast(':')
                     Text("Manual pairing code", style = MaterialTheme.typography.titleSmall)
                     Surface(
@@ -112,34 +114,20 @@ fun SyncCenterDialog(
 }
 
 @Composable
-private fun PairingQrCode(payload: String) {
-    val matrix = remember(payload) {
-        runCatching {
-            com.google.zxing.qrcode.QRCodeWriter().encode(
-                payload,
-                com.google.zxing.BarcodeFormat.QR_CODE,
-                480,
-                480,
-                mapOf(com.google.zxing.EncodeHintType.MARGIN to 2)
-            )
-        }.getOrNull()
-    }
-    if (matrix == null) {
-        Text("Could not generate QR code.", color = MaterialTheme.colorScheme.error)
+private fun PairingQrCode(matrix: IntArray?, matrixSize: Int) {
+    if (matrix == null || matrixSize <= 0 || matrix.size != matrixSize * matrixSize) {
+        Text("Preparing QR code…")
         return
     }
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Canvas(
             modifier = Modifier.size(248.dp).background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp)
         ) {
-            val cellW = size.width / matrix.width
-            val cellH = size.height / matrix.height
-            for (y in 0 until matrix.height) {
-                for (x in 0 until matrix.width) {
-                    if (matrix[x, y]) {
+            val cellW = size.width / matrixSize
+            val cellH = size.height / matrixSize
+            for (y in 0 until matrixSize) {
+                for (x in 0 until matrixSize) {
+                    if (matrix[y * matrixSize + x] == 1) {
                         drawRect(
                             color = Color.Black,
                             topLeft = Offset(x * cellW, y * cellH),
