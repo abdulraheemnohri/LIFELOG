@@ -12,6 +12,7 @@
 - Desktop JVM tests cover repository create/read/update/delete, tag round-trip, and settings persistence round-trip.
 - App preferences (appearance, compact layout, biometric preference, reminder preference, sync toggles and analytics preference) are persisted in a local SQLite settings table.
 - Deterministic local statistics; no AI or analytics SDK.
+- Shared typed feature-record model and SQLDelight CRUD storage for workspace records (timeline, goals, habits, capsules, dreams, travel and memory notes), including status, target date and tags; an additive database migration and repository tests were added.
 - CI produces a downloadable Android debug APK (artifact retention: 14 days).
 
 ## Important integration and security limits
@@ -20,12 +21,12 @@
 - The Windows desktop/JVM test task passes. The Windows packaging job previously failed because no native application image was being generated; CI now invokes Compose's `createDistributable` task, verifies the generated EXE, and uploads the portable app directory. This correction is pending a successful CI run.
 - No AES-GCM / Argon2id implementation is wired. Vault creation, biometric key release and recovery are not enabled.
 - Persisted settings are local plaintext key/value preferences; security-sensitive controls are still UI preferences only and do not activate biometric key protection, reminders, or sync.
-- Media capture/encryption, export/import, reminders, digital legacy, authenticated pairing and sync transport are not implemented.
+- Feature-record persistence is a data foundation only; dedicated per-module workflows, calendar scheduling, habit recurrence, media capture/encryption, export/import, reminders, digital legacy, authenticated pairing and sync transport are not implemented.
 - Android artifact is a debug build, not a signed production release.
 
 ## Remaining implementation gates
 
-1. Verify the portable Windows app artifact in CI.
+1. Verify the portable Windows app artifact on the latest feature-record commit; the previous packaging workflow run produced both Android and Windows artifacts.
 2. Integrate vetted cryptographic libraries and platform key storage; implement encrypted-at-rest storage before real diary use.
 3. Add schema migration, transactional plaintext conversion, backup and rollback tests.
 4. Implement photo/video/voice capture and encrypted media storage.
