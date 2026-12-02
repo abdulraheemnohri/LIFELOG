@@ -53,10 +53,19 @@ jobs:
         run: gradle :composeApp:desktopTest
       - name: Package Windows desktop application
         run: gradle :composeApp:packageDistributionForCurrentOS
+      - name: Verify Windows installer output
+        shell: pwsh
+        run: |
+          $packages = Get-ChildItem -Path "composeApp/build/compose/binaries/main" -Recurse -Include *.msi,*.exe,*.zip -File
+          if (-not $packages) { throw "No Windows installer/package was produced." }
+          $packages | ForEach-Object { Write-Host $_.FullName }
       - name: Publish Windows desktop package
         uses: actions/upload-artifact@v4
         with:
           name: lifelog-windows-desktop
-          path: composeApp/build/compose/binaries/main/app/**
+          path: |
+            composeApp/build/compose/binaries/main/**/*.msi
+            composeApp/build/compose/binaries/main/**/*.exe
+            composeApp/build/compose/binaries/main/**/*.zip
           if-no-files-found: error
           retention-days: 14
