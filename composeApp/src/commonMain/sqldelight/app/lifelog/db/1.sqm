@@ -1,0 +1,10 @@
+CREATE TABLE feature_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    feature_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    target_date TEXT,
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    tags TEXT NOT NULL DEFAULT ''
+);
