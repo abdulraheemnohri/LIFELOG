@@ -70,3 +70,10 @@ Android stores trusted-peer metadata in a dedicated SharedPreferences envelope e
 The registry API requires an explicit approval flag and validates the identity fingerprint. It is intentionally not called by QR scanning or LAN discovery. Only the future authenticated two-device handshake may call it after both devices approve. Forget removes the selected peer from this local registry.
 
 A device is marked Available now only when its stable installation ID is present in the latest same-LAN NSD scan. Otherwise it is Offline. This is a snapshot from a manual scan, not push presence or continuous reachability. The stable ID is broadcast in the local service name; it is not a secret or cryptographic identity. A cryptographic identity key and verified fingerprint exchange are still required before trusted pairing can be enabled.
+
+
+## Android installation identity primitive
+
+Android now has an Ed25519 installation identity primitive. Its X.509 public key is fingerprinted with SHA-256; its stable device ID is derived from the public key. The PKCS#8 private key is persisted inside a versioned AES-GCM envelope, with the wrapping AES-256 key held by Android Keystore and fixed domain-separated AAD. The API signs bounded transcript bytes and verifies bounded Ed25519 signatures.
+
+This primitive is not yet part of the wire handshake. The existing LAN presence ID remains separate and must not be treated as a cryptographic identity. Before pairing can be marked complete, the protocol must bind both device IDs, both public keys, both fresh nonces, the invite secret, protocol version and role into a canonical transcript; authenticate that transcript in both directions; show and compare the peer fingerprint; require explicit approval on both devices; and only then persist the peer in the trusted-device registry. No identity key, invite secret or vault key may be transmitted in plaintext. The active advertised port must remain documented as discovery-only until the authenticated receiver is implemented.
