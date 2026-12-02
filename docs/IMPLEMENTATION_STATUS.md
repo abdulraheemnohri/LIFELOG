@@ -95,3 +95,13 @@
 - Android Activity `onStop` locks the vault and clears private UI state when the app leaves the foreground (including app switching and screen lock).
 - This is a best-effort application lifecycle control, not secure memory erasure. Decrypted values may remain in runtime-managed memory until reclaimed, and biometric/Keystore integration remains outstanding.
 - Android and desktop CI must pass for the lifecycle changes before treating them as build-verified.
+
+
+## Android Sync Center pairing UI milestone
+
+- Added a Settings entry for the Android Sync Center.
+- Added QR invite generation using 128 bits of cryptographically secure randomness, URL-safe Base64 encoding, and a five-minute expiry.
+- Added QR rendering through ZXing and QR scanning through Google Play services Code Scanner.
+- Added a manual pairing-code entry path using the same high-entropy token carried by the QR invite.
+- The UI validates invite structure and expiry and clearly reports that a valid invite is not yet a paired device.
+- This is pairing UI and invite-format groundwork only. Two-sided authenticated approval, network handshake, persistent device identity, revocation, and encrypted sync transfer remain unimplemented. No records are transferred by this screen.
