@@ -127,3 +127,11 @@
 - Existing sections retain their actions: make visible, discover peers, stop visibility, create/scan invite, validate manual code, inspect trusted device fingerprint/last-seen/last-sync and forget a device.
 - UI copy explicitly distinguishes discovery and invite-format validation from authenticated pairing. It does not claim sync is active or transfer data.
 - The shared framing milestone passed Android and Windows CI. The current UI changes are awaiting their own Android and desktop CI results.
+
+
+## Android device identity foundation
+
+- Added an Android installation identity based on Ed25519. The public key is encoded in X.509 form and its SHA-256 fingerprint is stable for that key; the device ID is derived from the public key rather than a random LAN advertisement ID.
+- The Ed25519 PKCS#8 private key is stored only inside an AES-GCM envelope protected by a non-exportable AES-256 key in Android Keystore. The envelope is versioned, authenticated with fixed domain-separation AAD, length-bounded and rejects trailing bytes. The identity API can sign bounded exact transcript bytes and verify bounded peer signatures.
+- This is a crypto/storage foundation, not complete pairing. The key has not yet been added to the handshake, the LAN service still advertises its existing presence ID, the fingerprint is not yet shown/compared in a two-device approval flow, and trusted-device persistence is not invoked. No sync receiver or transfer is enabled by this commit.
+- Device-level tests are still required for key persistence across process restart, Keystore invalidation/recovery, signature interoperability across Android versions, and identity reset/re-pair behavior. Android and desktop CI must pass before treating this source addition as build-verified.
