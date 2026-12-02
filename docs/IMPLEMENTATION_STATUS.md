@@ -211,7 +211,7 @@
 
 ## Android offline OCR milestone
 - Expanded bundled Android OCR from Latin-only to Latin, Devanagari, Chinese, Japanese and Korean script engines. The selected script is stored locally and used for the next image-picker request.
-- Added an Android unit test for the supported script catalog. Urdu/Arabic-script recognition remains unsupported by ML Kit Text Recognition v2; no unsupported Urdu capability is claimed. The four additional bundled script models add an estimated ~16 MB across one ABI build according to Google's per-script size guidance.
+- Added an Android unit test for the supported script catalog. The Journal also offers full-resolution camera capture through the system camera app using a narrowly scoped, non-exported FileProvider cache URI; temporary camera images are deleted after OCR completes. Urdu/Arabic-script recognition remains unsupported by ML Kit Text Recognition v2; no unsupported Urdu capability is claimed. The four additional bundled script models add an estimated ~16 MB across one ABI build according to Google's per-script size guidance.
 
 - Added bundled Google ML Kit Text Recognition v2 and an Android system image picker.
 - OCR runs on a background dispatcher on-device; no image is uploaded by this feature.
