@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                 ocrText = ocrText,
                 ocrStatus = ocrStatus,
                 ocrBusy = ocrBusy,
+                ocrAvailable = true,
                 onStartOcr = { ocrImagePicker.launch("image/*") },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
