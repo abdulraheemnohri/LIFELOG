@@ -27,6 +27,8 @@ fun LifelogApp(
     backgroundLockSignal: Int = 0,
     pairingInvitePayload: String? = null,
     scannedPairingPayload: String? = null,
+    pairingQrMatrix: IntArray? = null,
+    pairingQrSize: Int = 0,
     onCreatePairingInvite: () -> Unit = {},
     onScanPairingQr: () -> Unit = {}
 ) {
@@ -290,6 +292,8 @@ fun LifelogApp(
     if (syncCenterOpen) SyncCenterDialog(
         invitePayload = pairingInvitePayload,
         scannedPayload = scannedPairingPayload,
+        qrMatrix = pairingQrMatrix,
+        qrSize = pairingQrSize,
         onCreateInvite = onCreatePairingInvite,
         onScanQr = onScanPairingQr,
         onDismiss = { syncCenterOpen = false }
