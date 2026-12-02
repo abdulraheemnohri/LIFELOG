@@ -1,0 +1,248 @@
+package app.lifelog.security
+
+import app.lifelog.data.DiaryRepository
+import app.lifelog.data.ManagedDiaryRepository
+import app.lifelog.domain.DiaryEntry
+import app.lifelog.domain.FeatureRecord
+import app.lifelog.domain.LifelogFeature
+import app.lifelog.domain.Mood
+import kotlinx.datetime.Instant
+
+/**
+ * Transparent encryption boundary for the local repository.
+ *
+ * Only stable row identity and timestamp columns remain queryable. Diary content, mood,
+ * tags, favorites and feature-record fields are sealed with AES-GCM before reaching storage.
+ * Existing plaintext rows are migrated incrementally after a vault is unlocked; each row is
+ * idempotently recognizable, so an interrupted migration can safely resume.
+ */
+class VaultEncryptedDiaryRepository(
+    private val delegate: ManagedDiaryRepository,
+    nowMillis: () -> Long
+) : ManagedDiaryRepository {
+    private val controller = VaultController(nowMillis = nowMillis)
+    private val metadata = SettingsVaultMetadataStore(delegate)
+
+    override val storageEngine: String get() = delegate.storageEngine + " · encrypted vault"
+    val isVaultConfigured: Boolean get() = envelopePresent
+    val isUnlocked: Boolean get() = controller.state == VaultState.UNLOCKED
+    private var envelopePresent = false
+
+    override suspend fun initialize() {
+        delegate.initialize()
+        envelopePresent = metadata.loadEnvelope() != null
+    }
+
+    suspend fun createVault(passphrase: CharArray) {
+        check(!envelopePresent) { "A vault is already configured. Unlock it instead." }
+        val envelope = controller.create(passphrase)
+        try {
+            metadata.saveEnvelope(envelope)
+            envelopePresent = true
+            migratePlaintextRows()
+        } catch (error: Throwable) {
+            controller.lock()
+            throw error
+        } finally {
+            envelope.fill(0)
+        }
+    }
+
+    suspend fun unlockVault(passphrase: CharArray) {
+        val envelope = metadata.loadEnvelope()
+            ?: throw IllegalStateException("No vault is configured. Create a vault first.")
+        try {
+            controller.unlock(passphrase, envelope)
+            migratePlaintextRows()
+        } finally {
+            envelope.fill(0)
+        }
+    }
+
+    fun lockVault() = controller.lock()
+
+    override suspend fun listEntries(): List<DiaryEntry> {
+        requireUnlocked()
+        return delegate.listEntries().map(::decryptEntry)
+    }
+
+    override suspend fun saveEntry(entry: DiaryEntry) {
+        requireUnlocked()
+        delegate.saveEntry(encryptEntry(entry))
+    }
+
+    override suspend fun deleteEntry(id: String) {
+        requireUnlocked()
+        delegate.deleteEntry(id)
+    }
+
+    override suspend fun listFeatureRecords(feature: LifelogFeature?): List<FeatureRecord> {
+        requireUnlocked()
+        return delegate.listFeatureRecords(feature).map(::decryptFeatureRecord)
+    }
+
+    override suspend fun saveFeatureRecord(record: FeatureRecord) {
+        requireUnlocked()
+        delegate.saveFeatureRecord(encryptFeatureRecord(record))
+    }
+
+    override suspend fun deleteFeatureRecord(id: String) {
+        requireUnlocked()
+        delegate.deleteFeatureRecord(id)
+    }
+
+    // Settings are limited to non-diary preferences and the passphrase-wrapped VMK envelope.
+    override suspend fun readSettings(): Map<String, String> = delegate.readSettings()
+    override suspend fun writeSetting(key: String, value: String) = delegate.writeSetting(key, value)
+
+    override fun close() {
+        controller.lock()
+        delegate.close()
+    }
+
+    private suspend fun migratePlaintextRows() {
+        // Save operations are upserts. Rows already marked as encrypted are skipped.
+        delegate.listEntries().forEach { row ->
+            if (!isEncrypted(row.title)) delegate.saveEntry(encryptEntry(row))
+        }
+        delegate.listFeatureRecords().forEach { row ->
+            if (!isEncrypted(row.title)) delegate.saveFeatureRecord(encryptFeatureRecord(row))
+        }
+    }
+
+    private fun encryptEntry(entry: DiaryEntry): DiaryEntry {
+        if (isEncrypted(entry.title)) return entry
+        val payload = pack(
+            listOf(entry.title, entry.body, entry.mood?.name ?: "", entry.isFavorite.toString()) + 
+                listOf(entry.tags.size.toString()) + entry.tags
+        )
+        val sealed = controller.encryptRecord("diary_entry", entry.id, 1, payload)
+        payload.fill(0)
+        return entry.copy(
+            title = PREFIX + hex(sealed),
+            body = "",
+            mood = null,
+            tags = emptyList(),
+            isFavorite = false
+        ).also { sealed.fill(0) }
+    }
+
+    private fun decryptEntry(entry: DiaryEntry): DiaryEntry {
+        if (!isEncrypted(entry.title)) {
+            throw IllegalStateException("Unmigrated plaintext diary row detected. Reopen the vault to resume migration.")
+        }
+        val sealed = unhex(entry.title.removePrefix(PREFIX))
+        val payload = controller.decryptRecord("diary_entry", entry.id, 1, sealed)
+        sealed.fill(0)
+        val fields = unpack(payload)
+        payload.fill(0)
+        require(fields.size >= 5) { "Encrypted diary payload is malformed." }
+        val count = fields[4].toIntOrNull() ?: throw IllegalArgumentException("Invalid tag count.")
+        require(count >= 0 && fields.size == 5 + count) { "Encrypted diary tags are malformed." }
+        return entry.copy(
+            title = fields[0], body = fields[1],
+            mood = fields[2].takeIf { it.isNotEmpty() }?.let(Mood::valueOf),
+            isFavorite = fields[3].toBooleanStrict(),
+            tags = fields.drop(5)
+        )
+    }
+
+    private fun encryptFeatureRecord(record: FeatureRecord): FeatureRecord {
+        if (isEncrypted(record.title)) return record
+        val payload = pack(
+            listOf(record.feature.name, record.title, record.body, record.targetDate ?: "",
+                record.status, record.tags.size.toString()) + record.tags
+        )
+        val sealed = controller.encryptRecord("feature_record", record.id, 1, payload)
+        payload.fill(0)
+        return record.copy(
+            title = PREFIX + hex(sealed), body = "", targetDate = null,
+            status = "ENCRYPTED", tags = emptyList()
+        ).also { sealed.fill(0) }
+    }
+
+    private fun decryptFeatureRecord(record: FeatureRecord): FeatureRecord {
+        if (!isEncrypted(record.title)) {
+            throw IllegalStateException("Unmigrated plaintext workspace row detected. Reopen the vault to resume migration.")
+        }
+        val sealed = unhex(record.title.removePrefix(PREFIX))
+        val payload = controller.decryptRecord("feature_record", record.id, 1, sealed)
+        sealed.fill(0)
+        val fields = unpack(payload)
+        payload.fill(0)
+        require(fields.size >= 6) { "Encrypted workspace payload is malformed." }
+        val count = fields[5].toIntOrNull() ?: throw IllegalArgumentException("Invalid workspace tag count.")
+        require(count >= 0 && fields.size == 6 + count) { "Encrypted workspace tags are malformed." }
+        return record.copy(
+            feature = LifelogFeature.valueOf(fields[0]),
+            title = fields[1], body = fields[2],
+            targetDate = fields[3].takeIf { it.isNotEmpty() },
+            status = fields[4], tags = fields.drop(6)
+        )
+    }
+
+    private fun requireUnlocked() {
+        check(envelopePresent && controller.state == VaultState.UNLOCKED) {
+            "LIFELOG vault is locked. Unlock it before accessing private records."
+        }
+    }
+
+    private fun isEncrypted(value: String) = value.startsWith(PREFIX)
+
+    /** Length-prefixed hex fields avoid delimiter ambiguity and platform-specific serializers. */
+    private fun pack(fields: List<String>): ByteArray = buildString {
+        fields.forEach { field ->
+            val bytes = field.encodeToByteArray()
+            append(bytes.size).append(':').append(hex(bytes)).append(';')
+            bytes.fill(0)
+        }
+    }.encodeToByteArray()
+
+    private fun unpack(bytes: ByteArray): List<String> {
+        val encoded = bytes.decodeToString()
+        val fields = mutableListOf<String>()
+        var cursor = 0
+        while (cursor < encoded.length) {
+            val colon = encoded.indexOf(':', cursor)
+            require(colon > cursor) { "Malformed encrypted record payload." }
+            val size = encoded.substring(cursor, colon).toIntOrNull()
+                ?: throw IllegalArgumentException("Malformed encrypted record length.")
+            require(size >= 0 && size <= MAX_FIELD_BYTES) { "Encrypted record field is too large." }
+            val hexStart = colon + 1
+            val hexLength = size * 2
+            val end = hexStart + hexLength
+            require(end < encoded.length && encoded[end] == ';') { "Truncated encrypted record field." }
+            val fieldBytes = unhex(encoded.substring(hexStart, end))
+            fields += fieldBytes.decodeToString()
+            fieldBytes.fill(0)
+            cursor = end + 1
+        }
+        return fields
+    }
+
+    private fun hex(bytes: ByteArray): String {
+        val digits = "0123456789abcdef"
+        return buildString(bytes.size * 2) {
+            bytes.forEach { b ->
+                val v = b.toInt() and 0xff
+                append(digits[v ushr 4]); append(digits[v and 15])
+            }
+        }
+    }
+
+    private fun unhex(value: String): ByteArray {
+        require(value.length % 2 == 0) { "Malformed encrypted payload encoding." }
+        return ByteArray(value.length / 2) { i ->
+            val high = value[i * 2].digitToIntOrNull(16)
+                ?: throw IllegalArgumentException("Malformed encrypted payload encoding.")
+            val low = value[i * 2 + 1].digitToIntOrNull(16)
+                ?: throw IllegalArgumentException("Malformed encrypted payload encoding.")
+            ((high shl 4) or low).toByte()
+        }
+    }
+
+    private companion object {
+        const val PREFIX = "LIFEENC1:"
+        const val MAX_FIELD_BYTES = 1_048_576
+    }
+}
