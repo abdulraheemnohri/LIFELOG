@@ -65,3 +65,11 @@ The current branch head `75064b1f44b7` includes duplicate-ID validation in the L
 ## Product and monetization
 
 Keep core diary functionality offline-first and AI-free. Donation support can remain voluntary; do not add an ad SDK or mandatory subscription as a prerequisite for privacy or core journaling.
+
+## OCR and latest verification boundary
+
+- Android now has a bundled ML Kit Text Recognition v2 workflow: select one image through the system picker, recognize Latin-script text on-device, review the result, and explicitly add it to a new encrypted diary entry.
+- The requested Xiaomi-OCR-0 model is a separate 0.8B vision-language model. Its optional Windows/Ollama setup is documented in `docs/XIAOMI_OCR_0.md` and `scripts/setup-xiaomi-ocr.ps1`; model weights are not bundled in LIFELOG and the app does not yet call an Ollama endpoint.
+- The Android sync archive sender/receiver digest references were corrected in commit `75064b1f44b7`; the previous failure at commit `41de6fc14bad` was against an earlier revision and should not be treated as a verification of current code.
+- The latest OCR changes have no associated CI run in the connected Actions listing. Android compilation, APK assembly and OCR behavior therefore remain unverified. Windows desktop CI previously passed, but the new Android OCR screen is Android-only.
+- Remaining high-priority release gates include a consent-based Xiaomi local-model connector, Urdu/non-Latin OCR support, real-device sync validation, conflict resolution, deletion tombstones, encrypted media and backups, platform-backed vault key protection, and Windows/Android sync interoperability.
