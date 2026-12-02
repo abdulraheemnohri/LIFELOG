@@ -50,7 +50,9 @@ fun LifelogApp(
     ocrStatus: String = "",
     ocrBusy: Boolean = false,
     ocrAvailable: Boolean = false,
-    onStartOcr: () -> Unit = {},
+    ocrScript: String = "LATIN",
+    onOcrScriptChange: (String) -> Unit = {},
+    onStartOcr: (String) -> Unit = {},
     onClearOcr: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
@@ -282,7 +284,7 @@ fun LifelogApp(
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable, ocrStatus, ocrBusy, onStartOcr)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -421,7 +423,8 @@ private fun JournalScreen(
     entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit, onCreate: () -> Unit,
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
     wide: Boolean, compact: Boolean, storageMessage: String?,
-    ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean, onStartOcr: () -> Unit
+    ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean,
+    ocrScript: String, onOcrScriptChange: (String) -> Unit, onStartOcr: (String) -> Unit
 ) {
     val filtered = entries.filter { entry ->
         search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
@@ -435,8 +438,9 @@ private fun JournalScreen(
                     Text("Your memories stay yours. Write freely, even offline.")
                     Spacer(Modifier.height(18.dp))
                     Button(onClick = onCreate) { Text("＋ New diary entry") }
-                    if (ocrAvailable) OutlinedButton(onClick = onStartOcr, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image or PDF with OCR") }
-                    if (ocrAvailable) Text("Local image text recognition · review before saving", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (ocrAvailable) OcrScriptSelector(ocrScript, onOcrScriptChange)
+                    if (ocrAvailable) OutlinedButton(onClick = { onStartOcr(ocrScript) }, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Scan image or PDF with OCR") }
+                    if (ocrAvailable) Text("On-device OCR · review before saving. Urdu/Arabic script is not yet supported.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -828,6 +832,37 @@ private fun SettingToggle(title: String, detail: String, checked: Boolean, onCha
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall) }
             Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+}
+
+@Composable
+private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit) {
+    val options = listOf(
+        "LATIN" to "Latin · English and European languages",
+        "DEVANAGARI" to "Devanagari · Hindi",
+        "CHINESE" to "Chinese",
+        "JAPANESE" to "Japanese",
+        "KOREAN" to "Korean"
+    )
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = options.firstOrNull { it.first == selected }?.second ?: options.first().second
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("OCR script", style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.width(8.dp))
+        Box {
+            OutlinedButton(onClick = { expanded = true }) { Text(selectedLabel) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { (code, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            expanded = false
+                            onChange(code)
+                        }
+                    )
+                }
+            }
         }
     }
 }
