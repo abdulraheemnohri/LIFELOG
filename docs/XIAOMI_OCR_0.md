@@ -22,11 +22,16 @@ Ollama package: https://ollama.com/longwayxu/xiaomi-ocr-0:bf16
 
 ### Windows 10 local model setup (optional)
 
-Install Ollama for Windows, then run PowerShell:
+Install Ollama for Windows, then run the repository helper from PowerShell:
 
 ```powershell
-ollama pull longwayxu/xiaomi-ocr-0:bf16
-ollama run longwayxu/xiaomi-ocr-0:bf16
+.\scripts\setup-xiaomi-ocr.ps1
+```
+
+To pull the model and immediately open an interactive session:
+
+```powershell
+.\scripts\setup-xiaomi-ocr.ps1 -RunModel
 ```
 
 Keep inference on the same computer where possible. Model files and runtime memory requirements are substantially larger than the bundled on-device OCR engine. Actual speed depends on RAM, CPU, GPU and available acceleration. The upstream BF16 conversion is experimental; do not assume it reproduces the original checkpoint's benchmark scores.
