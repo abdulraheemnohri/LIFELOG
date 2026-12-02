@@ -19,7 +19,7 @@
 
 - SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented.
 - The Windows desktop/JVM test task passes. The Windows packaging job previously failed because no native application image was being generated; CI now invokes Compose's `createDistributable` task, verifies the generated EXE, and uploads the portable app directory. This correction is pending a successful CI run.
-- No AES-GCM / Argon2id implementation is wired. Vault creation, biometric key release and recovery are not enabled.
+- A cryptographic foundation now exists: platform adapters use Bouncy Castle Argon2id (v1.3, 64 MiB, 3 iterations, parallelism 1) to derive a wrapping key and JCA AES-256-GCM with 96-bit random nonces / 128-bit tags to wrap a random 256-bit vault master key. A versioned envelope, AAD, unlock path and desktop tests cover wrong passphrase and tampering. This core is NOT yet connected to database records, persistent vault metadata, UI lock/unlock, Android Keystore, Windows DPAPI/CNG, recovery or secure migration. Do not treat diary data as encrypted.
 - Persisted settings are local plaintext key/value preferences; security-sensitive controls are still UI preferences only and do not activate biometric key protection, reminders, or sync.
 - Feature-record persistence is a data foundation only; dedicated per-module workflows, calendar scheduling, habit recurrence, media capture/encryption, export/import, reminders, digital legacy, authenticated pairing and sync transport are not implemented.
 - Android artifact is a debug build, not a signed production release.
@@ -27,7 +27,7 @@
 ## Remaining implementation gates
 
 1. Verify the portable Windows app artifact on the latest feature-record commit; the previous packaging workflow run produced both Android and Windows artifacts.
-2. Integrate vetted cryptographic libraries and platform key storage; implement encrypted-at-rest storage before real diary use.
+2. Connect vault creation/unlock to protected persistent metadata and platform key stores; encrypt diary/feature records and media before real diary use.
 3. Add schema migration, transactional plaintext conversion, backup and rollback tests.
 4. Implement photo/video/voice capture and encrypted media storage.
 5. Build dedicated goals, habits, mood history, timeline, capsules, dreams and travel workflows.
