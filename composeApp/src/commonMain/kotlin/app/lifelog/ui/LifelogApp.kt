@@ -34,6 +34,8 @@ fun LifelogApp(
     onScanPairingQr: () -> Unit = {},
     nearbyPeers: List<app.lifelog.sync.NearbySyncPeer> = emptyList(),
     lanStatus: String = "",
+    trustedDevices: List<app.lifelog.sync.TrustedSyncDevice> = emptyList(),
+    onForgetTrustedDevice: (String) -> Unit = {},
     onDiscoverPeers: () -> Unit = {},
     onStartLanVisibility: () -> Unit = {},
     onStopLanVisibility: () -> Unit = {}
@@ -324,6 +326,8 @@ fun LifelogApp(
         onScanQr = onScanPairingQr,
         nearbyPeers = nearbyPeers,
         lanStatus = lanStatus,
+        trustedDevices = trustedDevices,
+        onForgetTrustedDevice = onForgetTrustedDevice,
         onDiscoverPeers = onDiscoverPeers,
         onStartLanVisibility = onStartLanVisibility,
         onStopLanVisibility = onStopLanVisibility,
