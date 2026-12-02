@@ -111,6 +111,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                 socket.getInputStream(), socket.getOutputStream(), invite,
                 AndroidPairingHandshake.Role.INITIATOR
             )
+            socket.soTimeout = SESSION_READ_TIMEOUT_MS
             try {
                 AndroidAuthenticatedSyncSession(
                     socket = socket,
@@ -149,6 +150,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                     connected.getInputStream(), connected.getOutputStream(), invite,
                     AndroidPairingHandshake.Role.RESPONDER
                 )
+                connected.soTimeout = SESSION_READ_TIMEOUT_MS
                 try {
                     AndroidAuthenticatedSyncSession(
                         socket = connected,
@@ -255,6 +257,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
         const val CONNECT_TIMEOUT_MS = 15_000
         const val ACCEPT_TIMEOUT_MS = 120_000
         const val READ_TIMEOUT_MS = 20_000
+        const val SESSION_READ_TIMEOUT_MS = 120_000
         const val MAX_HELLO_FRAME_BYTES = 4096
         const val CONFIRMATION_BYTES = 32
     }
