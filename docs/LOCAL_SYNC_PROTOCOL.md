@@ -77,3 +77,12 @@ A device is marked Available now only when its stable installation ID is present
 Android now has an Ed25519 installation identity primitive. Its X.509 public key is fingerprinted with SHA-256; its stable device ID is derived from the public key. The PKCS#8 private key is persisted inside a versioned AES-GCM envelope, with the wrapping AES-256 key held by Android Keystore and fixed domain-separated AAD. The API signs bounded transcript bytes and verifies bounded Ed25519 signatures.
 
 This primitive is not yet part of the wire handshake. The existing LAN presence ID remains separate and must not be treated as a cryptographic identity. Before pairing can be marked complete, the protocol must bind both device IDs, both public keys, both fresh nonces, the invite secret, protocol version and role into a canonical transcript; authenticate that transcript in both directions; show and compare the peer fingerprint; require explicit approval on both devices; and only then persist the peer in the trusted-device registry. No identity key, invite secret or vault key may be transmitted in plaintext. The active advertised port must remain documented as discovery-only until the authenticated receiver is implemented.
+
+
+## Pairing handshake core (Android implementation)
+
+The Android-only handshake implementation uses a fresh X25519 ephemeral key pair and 32-byte nonce per hello. Each hello carries role, stable identity-derived device ID, Ed25519 public key, ephemeral public key, nonce, HMAC-SHA256 invite-token proof and Ed25519 signature over the exact canonical unsigned hello plus proof. The receiving side verifies bounds, device-ID/public-key binding, invite-token proof and identity signature before deriving a session key.
+
+The session key is HKDF-SHA256 over the X25519 shared secret, with a salt derived from the invite token and role-ordered complete transcript. Output is 32 bytes. This prevents a passive network observer from learning the key and binds it to the authenticated pairing attempt, assuming the invite token remains secret and the identity private keys are protected.
+
+**Integration gate:** this class is not yet used by the live transports or UI. There is no live listener/handshake exchange, one-time invite consumption, replay cache, key-confirmation message, simultaneous user approval, trust-store write, encrypted transfer/import, or end-to-end test. No pairing/sync status should be shown as complete until all of those gates are implemented. The current advertised service remains discovery-only.
