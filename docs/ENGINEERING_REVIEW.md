@@ -81,3 +81,12 @@ Keep core diary functionality offline-first and AI-free. Donation support can re
 - PDF page rendering is sequential at 120 DPI. The connector enforces a 25 MiB source PDF limit, 20-page limit, 2,000-point maximum page dimensions, 10 MiB rendered-page image limit, 2 MiB per-response limit and 8 MiB combined-text limit.
 - Extracted pages are labeled and passed to the existing review-before-save diary flow. The model and Ollama runtime remain user-installed and local; no cloud or LAN endpoint is accepted.
 - Source revision reviewed: `45a128536ba8`. GitHub Actions reports no push workflow run associated with that revision at review time. Android compilation and Windows desktop tests/package are therefore unverified for this milestone.
+
+## Multilingual and camera OCR review
+
+- Android Journal now offers image selection and full-resolution camera capture through the system camera app. Camera output is written to a cache-only FileProvider URI and deleted after OCR processing; no camera permission is requested by LIFELOG because capture is delegated to the system camera app.
+- Bundled ML Kit Text Recognition v2 supports Latin, Devanagari, Chinese, Japanese and Korean. Script choice is persisted in app-private preferences.
+- Four additional bundled recognizers increase APK size. Google documents an approximate 4 MB per script per architecture size increase for bundled engines. Urdu/Arabic-script OCR remains unsupported by this implementation.
+- An Android unit test covers the supported script catalog. No new CI run is associated with the source commits at review time; APK compilation and real camera capture remain unverified on a physical device.
+- Google API reference: https://developers.google.com/ml-kit/vision/text-recognition/v2/android
+
