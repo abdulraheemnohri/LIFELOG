@@ -236,7 +236,7 @@ class AndroidPairingHandshake(
 
     private fun x25519Generator(): KeyPairGenerator {
         ensureProvider()
-        return KeyPairGenerator.getInstance("X25519", PROVIDER).apply { initialize(255) }
+        return KeyPairGenerator.getInstance("X25519", PROVIDER)
     }
 
     private fun keyFactory(): java.security.KeyFactory {
