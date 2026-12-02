@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.datetime.Clock
 
 @Composable
@@ -38,18 +39,17 @@ fun SyncCenterDialog(
     var message by remember { mutableStateOf<String?>(null) }
     val scanned = remember(scannedPayload) { PairingInviteCodec.parse(scannedPayload, Clock.System.now().toEpochMilliseconds()) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).padding(horizontal = 12.dp).heightIn(max = 780.dp),
+            shape = RoundedCornerShape(30.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp)
-                    .verticalScroll(rememberScrollState()).padding(22.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Device pairing", style = MaterialTheme.typography.headlineSmall)
+                SyncCenterHero(lanStatus, nearbyPeers.size, trustedDevices.size, onDismiss)
                 Text(
                     "Connect another LIFELOG device locally. Pairing codes are generated on this device and are not sent to a LIFELOG server.",
                     style = MaterialTheme.typography.bodyMedium
