@@ -20,6 +20,7 @@ import java.net.Socket
 class AndroidAuthenticatedPairingChannel(context: Context) {
     private val identityStore = AndroidDeviceIdentityStore(context)
     private val replayGuard = AndroidPairingInviteReplayGuard(context)
+    @Volatile private var activeListener: ServerSocket? = null
 
     class VerifiedPeer internal constructor(
         val deviceId: String,
@@ -139,6 +140,10 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
     ): AndroidAuthenticatedSyncSession = withContext(Dispatchers.IO) {
         require(port in 1..65535) { "Invalid pairing port." }
         val socket = ServerSocket()
+        synchronized(this@AndroidAuthenticatedPairingChannel) {
+            check(activeListener == null) { "A secure pairing listener is already active." }
+            activeListener = socket
+        }
         try {
             socket.reuseAddress = true
             socket.bind(InetSocketAddress(port))
@@ -167,8 +172,19 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                 throw failure
             }
         } finally {
-            socket.close()
+            synchronized(this@AndroidAuthenticatedPairingChannel) {
+                if (activeListener === socket) activeListener = null
+            }
+            runCatching { socket.close() }
         }
+    }
+
+    /** Stops a pending listener and releases a blocking accept(). */
+    fun stopListening() {
+        val listener = synchronized(this) {
+            activeListener.also { activeListener = null }
+        }
+        runCatching { listener?.close() }
     }
 
     private fun performExchange(
