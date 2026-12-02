@@ -45,7 +45,7 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
-- Other visible privacy, reminder and sync options are informational placeholders; they do not enable biometric protection, notification scheduling, telemetry or network sync.
+- Biometric protection, notification scheduling and background sync remain placeholders. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
 
 ## Not implemented / release gates
 
