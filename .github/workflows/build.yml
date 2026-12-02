@@ -26,6 +26,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - name: Run Android sync security unit tests
+        run: gradle :composeApp:testDebugUnitTest
       - name: Assemble Android debug APK
         run: gradle :composeApp:assembleDebug
       - name: Publish Android debug APK
