@@ -226,3 +226,14 @@
 - Added desktop unit tests for loopback endpoint restrictions and JSON response parsing.
 - Model weights and Ollama are not bundled or silently installed. The optional model must be installed separately using `scripts/setup-xiaomi-ocr.ps1`.
 - CI has not yet verified this milestone. No Windows build/test result or live Ollama inference test is claimed. The BF16 community model conversion is experimental; LIFELOG has not benchmarked accuracy or performance.
+
+## Windows document OCR milestone
+
+- Windows desktop OCR now accepts PNG/JPG/JPEG/WEBP images and PDFs through the user-selected file picker.
+- PDFBox is included only in the desktop/JVM source set. PDFs are rasterized sequentially at 120 DPI and each page is submitted to the user's local Ollama instance running at 127.0.0.1.
+- Bounds: PDF file 25 MiB, 1–20 pages, page dimensions no greater than 2,000 PDF points per side, rendered page image 10 MiB, each Ollama response 2 MiB and combined extracted text 8 MiB. HTTP redirects remain disabled and non-loopback endpoints are rejected.
+- Each PDF page is labeled in the extracted result. The user reviews the result and explicitly saves it through the existing encrypted diary editor.
+- Desktop unit tests cover supported extensions, PDF page-count and page-dimension validation. Actual model inference and large/complex PDF behavior remain unverified.
+- Xiaomi-OCR-0 remains an optional local model; LIFELOG does not download weights or install Ollama automatically.
+- Source revision for this milestone: `45a128536ba8`. No Actions run is currently associated with this commit; Android and Windows CI verification is pending.
+
