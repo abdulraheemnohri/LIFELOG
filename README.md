@@ -73,4 +73,4 @@ Apache License 2.0. See [LICENSE](LICENSE).
 
 
 ## OCR
-Android supports offline image-to-text recognition from the Journal for Latin, Devanagari, Chinese, Japanese and Korean scripts. Urdu/Arabic-script OCR is not supported yet. Windows desktop can optionally use Xiaomi-OCR-0 through a user-installed local Ollama service at 127.0.0.1; confirmed image and bounded multi-page PDF OCR never targets a LAN/cloud endpoint. Review extracted text and save through the encrypted diary editor. Setup and limitations: [docs/XIAOMI_OCR_0.md](docs/XIAOMI_OCR_0.md).
+Android supports offline image-to-text recognition from the Journal for Latin, Devanagari, Chinese, Japanese and Korean scripts. Bundling all five script engines increases APK size; Google estimates about 4 MB per script architecture. Urdu/Arabic-script OCR is not supported yet. Windows desktop can optionally use Xiaomi-OCR-0 through a user-installed local Ollama service at 127.0.0.1; confirmed image and bounded multi-page PDF OCR never targets a LAN/cloud endpoint. Review extracted text and save through the encrypted diary editor. Setup and limitations: [docs/XIAOMI_OCR_0.md](docs/XIAOMI_OCR_0.md).
