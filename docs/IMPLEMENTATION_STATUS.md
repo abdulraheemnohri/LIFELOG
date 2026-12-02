@@ -21,18 +21,18 @@
 
 ## Important integration and security limits
 
-- SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented. The persisted vault envelope is passphrase-wrapped metadata only; it does not encrypt diary or feature records.
+- Diary and workspace payload fields are encrypted before persistence through `VaultEncryptedDiaryRepository`. Stable row IDs, creation timestamps, ordinary app settings and schema metadata remain plaintext. Android Keystore/Windows DPAPI protection, encrypted media and backup are not yet implemented. The persisted vault envelope is passphrase-wrapped metadata only; it does not encrypt diary or feature records.
 - The Windows desktop/JVM test task passes. The Windows packaging job previously failed because no native application image was being generated; CI now invokes Compose's `createDistributable` task, verifies the generated EXE, and uploads the portable app directory. This correction is pending a successful CI run.
 - A storage-agnostic encrypted-record codec now wraps payloads in a versioned envelope and uses AES-GCM authenticated metadata (table, stable record ID and schema version) as length-prefixed AAD. It rejects malformed envelopes and binds ciphertext to its original record identity; desktop tests cover round-trip, nonce freshness, identity/version substitution and tampering. This codec is not yet called by the SQLDelight repository, so existing SQLite fields remain plaintext.
 - A cryptographic foundation now exists: platform adapters use Bouncy Castle Argon2id (v1.3, 64 MiB, 3 iterations, parallelism 1) to derive a wrapping key and JCA AES-256-GCM with 96-bit random nonces / 128-bit tags to wrap a random 256-bit vault master key. A versioned envelope, AAD, unlock path and desktop tests cover wrong passphrase and tampering. This core is NOT yet connected to database records, persistent vault metadata, UI lock/unlock, Android Keystore, Windows DPAPI/CNG, recovery or secure migration. Do not treat diary data as encrypted.
 - Persisted settings are local plaintext key/value preferences; security-sensitive controls are still UI preferences only and do not activate biometric key protection, reminders, or sync.
-- Feature-record persistence is a data foundation only; dedicated per-module workflows, calendar scheduling, habit recurrence, media capture/encryption, export/import, reminders, digital legacy, authenticated pairing and sync transport are not implemented.
+- Feature-record persistence is a data foundation only; dedicated per-module workflows, calendar scheduling, habit recurrence, media capture/encryption, export/import, reminders and digital legacy remain incomplete. Android local sync now has encrypted archive and Wi-Fi/Bluetooth/USB transport foundations, but authenticated pairing UI, change journal, deletion tombstones, media sync and end-to-end device tests remain.
 - Android artifact is a debug build, not a signed production release.
 
 ## Remaining implementation gates
 
 1. Verify the portable Windows app artifact on the latest feature-record commit; the previous packaging workflow run produced both Android and Windows artifacts.
-2. Wire `VaultController` and `SettingsVaultMetadataStore` into app UI/lifecycle; protect vault keys with Android Keystore and Windows DPAPI/CNG. Then integrate the record codec into repository writes and add explicit transactional plaintext migration with verified backup/rollback.
+2. Harden the integrated vault with Android Keystore and Windows DPAPI/CNG, configurable inactivity settings, explicit transactional migration backup/rollback, and Android device lifecycle tests. Android now locks on Activity background and polls the five-minute idle deadline.
 3. Add schema migration, transactional plaintext conversion, backup and rollback tests.
 4. Implement photo/video/voice capture and encrypted media storage.
 5. Build dedicated goals, habits, mood history, timeline, capsules, dreams and travel workflows.
@@ -86,3 +86,12 @@
 - Added common tests for migration/encryption round-trip, lock gating and wrong-passphrase rejection.
 - This is not the final platform key-storage implementation: Android Keystore, Windows DPAPI/CNG, proactive background lock, encrypted media and encrypted backup remain outstanding.
 - No build/test result is confirmed for this commit series yet. Verify Android and Windows CI before using this build with important personal records.
+
+
+## Android vault lifecycle hardening
+
+- Android Activity user interaction events refresh the vault's five-minute inactivity deadline.
+- The Compose UI polls vault state every 15 seconds; when the deadline expires, it switches back to the vault gate and clears diary/workspace lists and editor state.
+- Android Activity `onStop` locks the vault and clears private UI state when the app leaves the foreground (including app switching and screen lock).
+- This is a best-effort application lifecycle control, not secure memory erasure. Decrypted values may remain in runtime-managed memory until reclaimed, and biometric/Keystore integration remains outstanding.
+- Android and desktop CI must pass for the lifecycle changes before treating them as build-verified.
