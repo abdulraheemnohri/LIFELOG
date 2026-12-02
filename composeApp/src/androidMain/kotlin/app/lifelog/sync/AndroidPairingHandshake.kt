@@ -201,6 +201,65 @@ class AndroidPairingHandshake(
             doFinal(data)
         }
 
+    /** Serialize a hello into a bounded, versioned wire message. */
+    fun encodeHello(hello: Hello): ByteArray {
+        require(hello.deviceId.matches(Regex("[A-Za-z0-9_-]{8,80}")))
+        require(hello.identityPublicKey.size in 1..MAX_PUBLIC_KEY_BYTES)
+        require(hello.ephemeralPublicKey.size in 1..MAX_PUBLIC_KEY_BYTES)
+        require(hello.nonce.size == NONCE_BYTES && hello.tokenProof.size == HMAC_BYTES)
+        require(hello.identitySignature.size == ED25519_SIGNATURE_BYTES)
+        return ByteArrayOutputStream().use { bytes ->
+            DataOutputStream(bytes).use { out ->
+                out.write(MAGIC)
+                out.writeInt(PROTOCOL_VERSION)
+                out.writeByte(hello.role.ordinal)
+                out.writeBounded(hello.deviceId.toByteArray(Charsets.US_ASCII), MAX_DEVICE_ID_BYTES)
+                out.writeBounded(hello.identityPublicKey, MAX_PUBLIC_KEY_BYTES)
+                out.writeBounded(hello.ephemeralPublicKey, MAX_PUBLIC_KEY_BYTES)
+                out.writeBounded(hello.nonce, NONCE_BYTES)
+                out.writeBounded(hello.tokenProof, HMAC_BYTES)
+                out.writeBounded(hello.identitySignature, ED25519_SIGNATURE_BYTES)
+            }
+            bytes.toByteArray()
+        }.also { require(it.size <= MAX_SERIALIZED_HELLO_BYTES) }
+    }
+
+    /** Strict parser: bounded fields, exact protocol version and no trailing bytes. */
+    fun decodeHello(encoded: ByteArray): Hello {
+        require(encoded.size in 1..MAX_SERIALIZED_HELLO_BYTES) { "Invalid pairing hello size." }
+        java.io.DataInputStream(java.io.ByteArrayInputStream(encoded)).use { input ->
+            val magic = ByteArray(MAGIC.size).also(input::readFully)
+            require(magic.contentEquals(MAGIC)) { "Invalid pairing hello magic." }
+            require(input.readInt() == PROTOCOL_VERSION) { "Unsupported pairing protocol version." }
+            val roleIndex = input.readUnsignedByte()
+            require(roleIndex in Role.values().indices) { "Invalid pairing role." }
+            val role = Role.values()[roleIndex]
+            val idBytes = input.readBounded(MAX_DEVICE_ID_BYTES)
+            val id = try { idBytes.toString(Charsets.US_ASCII) } finally { idBytes.fill(0) }
+            require(id.matches(Regex("[A-Za-z0-9_-]{8,80}"))) { "Invalid pairing device ID." }
+            val identity = input.readBounded(MAX_PUBLIC_KEY_BYTES)
+            val ephemeral = input.readBounded(MAX_PUBLIC_KEY_BYTES)
+            val nonce = input.readBounded(NONCE_BYTES)
+            val proof = input.readBounded(HMAC_BYTES)
+            val signature = input.readBounded(ED25519_SIGNATURE_BYTES)
+            require(identity.isNotEmpty() && ephemeral.isNotEmpty()) { "Missing pairing public key." }
+            require(nonce.size == NONCE_BYTES && proof.size == HMAC_BYTES &&
+                signature.size == ED25519_SIGNATURE_BYTES) { "Invalid pairing hello field length." }
+            require(input.read() == -1) { "Unexpected trailing pairing hello bytes." }
+            return Hello(role, id, identity, ephemeral, nonce, proof, signature)
+        }
+    }
+
+    /** HMAC confirmation proves the peer derived the same session key. */
+    fun createKeyConfirmation(session: DerivedSession, role: Role): ByteArray =
+        hmac(session.sessionKey, CONFIRM_PREFIX + byteArrayOf(role.ordinal.toByte()) + session.transcriptHash)
+
+    fun verifyKeyConfirmation(session: DerivedSession, peerRole: Role, confirmation: ByteArray): Boolean {
+        if (confirmation.size != HMAC_BYTES) return false
+        val expected = createKeyConfirmation(session, peerRole)
+        return try { MessageDigest.isEqual(expected, confirmation) } finally { expected.fill(0) }
+    }
+
     /** RFC 5869 HKDF-SHA256. */
     private fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
         require(length in 1..(255 * HASH_BYTES))
@@ -232,6 +291,12 @@ class AndroidPairingHandshake(
         require(value.isNotEmpty() && value.size <= max) { "Handshake field exceeds its size limit." }
         writeInt(value.size)
         write(value)
+    }
+
+    private fun java.io.DataInputStream.readBounded(max: Int): ByteArray {
+        val size = readInt()
+        require(size in 1..max) { "Pairing field length exceeds its limit." }
+        return ByteArray(size).also(::readFully)
     }
 
     private fun x25519Generator(): KeyPairGenerator {
@@ -273,5 +338,7 @@ class AndroidPairingHandshake(
         const val MAX_HELLO_BYTES = 1024
         val MAGIC = "LIFELOG-PAIR-HANDSHAKE".toByteArray(Charsets.US_ASCII)
         val INFO = "LIFELOG-SYNC-SESSION-V1".toByteArray(Charsets.US_ASCII)
+        val CONFIRM_PREFIX = "LIFELOG-KEY-CONFIRM-V1".toByteArray(Charsets.US_ASCII)
+        const val MAX_SERIALIZED_HELLO_BYTES = 4096
     }
 }
