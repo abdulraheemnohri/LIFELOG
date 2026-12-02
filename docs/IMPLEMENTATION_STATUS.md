@@ -118,3 +118,12 @@
 - Added Android NSD/mDNS service advertisement and local-network peer discovery controls in Sync Center.
 - Added network-state permissions needed for Android service discovery.
 - Important: preferences are persisted but do not yet schedule or perform automatic sync. Category selections are not yet applied to archive export. NSD discovery only finds a service advertisement; it does not authenticate, pair or transfer records. The secure pairing handshake, live sync receiver, WorkManager scheduler, tombstones, media pipeline and cross-device tests remain pending.
+
+
+## Sync Center adaptive UX milestone
+
+- Reworked the Android Sync Center dialog to use a near-full-width, max-640dp adaptive surface with a larger scrollable content area and rounded modern Material 3 styling.
+- Added a compact Sync Center hero with local-network status, nearby-device and trusted-device counts, and clear local-only labeling.
+- Existing sections retain their actions: make visible, discover peers, stop visibility, create/scan invite, validate manual code, inspect trusted device fingerprint/last-seen/last-sync and forget a device.
+- UI copy explicitly distinguishes discovery and invite-format validation from authenticated pairing. It does not claim sync is active or transfer data.
+- The shared framing milestone passed Android and Windows CI. The current UI changes are awaiting their own Android and desktop CI results.
