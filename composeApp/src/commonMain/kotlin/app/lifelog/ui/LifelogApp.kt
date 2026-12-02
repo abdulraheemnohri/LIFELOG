@@ -748,8 +748,8 @@ private fun SettingsScreen(
             }
         }
         item { SettingRow("Automatic sync", "Configure sync interval, Wi-Fi/charging conditions and launch checks in Sync options. The scheduler will activate after authenticated pairing is complete.") }
-        item { SettingRow("Wi-Fi hotspot", "Android TCP transport foundation is available in the codebase. Sync is not enabled until encrypted pairing and import are complete.") }
-        item { SettingRow("Bluetooth & USB", "Bluetooth Classic transport and USB/MTP encrypted-archive file helpers are foundations only. No device is paired.") }
+        item { SettingRow("Wi-Fi hotspot", "Experimental Android-to-Android Wi-Fi sync now includes authenticated pairing, two-device approval and encrypted additive archive import. Real-device testing is still required.") }
+        item { SettingRow("Bluetooth & USB", "Bluetooth Classic pairing and automatic USB/MTP sync are not integrated yet; current USB support is manual encrypted-archive hand-off only.") }
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingRow("Daily reminder", "Not active: notification permission and reminder scheduling are not implemented.") }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
