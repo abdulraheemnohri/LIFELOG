@@ -14,7 +14,7 @@ Synchronization is local-first. No LIFELOG cloud account, hosted relay, paid ser
 2. **Bluetooth Classic:** RFCOMM client/server sockets use the LIFELOG service UUID. Both devices must be Bluetooth paired and Android Nearby devices permission must be granted. This transport is suited to small changes, not large media libraries.
 3. **USB cable:** Android reads/writes a LIFELOG archive through the Storage Access Framework. Connect the phone to the computer and select Android File Transfer / File Transfer (MTP), then move the archive. This is an explicit file hand-off; it is not a claim that an Android app can silently mount every computer's USB/MTP filesystem.
 
-All transports accept opaque byte frames only. They do not inspect diary data or decide which record wins. The frame is length-prefixed and bounded to 128 MiB to reject malformed or oversized transfers.
+All transports accept opaque byte frames only. They do not inspect diary data or decide which record wins. The common version-1 frame codec uses the exact `LSYNC1` magic, a 32-bit big-endian payload length, and a bounded opaque payload (maximum 128 MiB). Android Wi-Fi, Bluetooth and USB file hand-off now use this same framing implementation. The codec rejects bad magic, truncated headers/payloads, zero/oversized lengths and trailing bytes. Framing is not cryptographic authentication: it does not prove peer identity, prevent replay, or replace explicit approval.
 
 ## Security requirements before enabling Sync
 
@@ -34,6 +34,7 @@ The intended default is conservative: merge independent records by stable UUID; 
 
 ## Current status
 
+- Implemented: shared common Kotlin `SyncFrameCodec` v1 and regression tests for exact `LSYNC1` framing, payload length bounds, malformed headers, truncation and trailing bytes. Android Wi-Fi, Bluetooth and USB/MTP archive helpers now use this one wire codec.
 - Implemented: Android TCP transport primitives for same Wi-Fi network / phone hotspot.
 - Implemented: Android NSD/mDNS local-network service advertisement and peer discovery foundations, surfaced in Sync Center with make-visible, find-devices and stop-visibility controls. Each installation now advertises a locally persisted random device ID; LAN discovery returns that ID so saved peers can be matched to current availability. A discovered endpoint is not yet a trusted or paired device.
 - Implemented: Android Bluetooth Classic RFCOMM framed transport primitives.
@@ -52,7 +53,7 @@ The pairing UI currently creates/scans/verifies short-lived invite formats only.
 
 ## Version-1 Android archive wire format
 
-The binary snapshot starts with ASCII `LIFEARCH`, a 32-bit big-endian version (1), export timestamp, diary-entry count and entries, then workspace-record count and records. Strings are UTF-8 with a 32-bit byte length; nullable strings use a boolean presence marker; tags use a bounded 32-bit count. Record and field sizes are validated before allocation.
+The transport frame starts with ASCII `LSYNC1` (6 bytes), a 32-bit big-endian payload length, then the opaque encrypted payload; the payload is bounded to 128 MiB and must consume the complete frame. The inner binary snapshot starts with ASCII `LIFEARCH`, a 32-bit big-endian version (1), export timestamp, diary-entry count and entries, then workspace-record count and records. Strings are UTF-8 with a 32-bit byte length; nullable strings use a boolean presence marker; tags use a bounded 32-bit count. Record and field sizes are validated before allocation.
 
 The encrypted wrapper starts with ASCII `LIFESYNC`, one version byte, 16-byte Argon2id salt, 12-byte AES-GCM nonce, then authenticated ciphertext and tag. AAD is the fixed domain string plus header/version/salt. The separate pairing passphrase is not the LIFELOG vault passphrase by requirement; the vault master key is never exported. Windows must implement byte-for-byte compatibility with this format before cross-platform sync.
 
