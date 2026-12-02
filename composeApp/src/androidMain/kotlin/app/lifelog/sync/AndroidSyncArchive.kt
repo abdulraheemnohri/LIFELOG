@@ -149,7 +149,7 @@ private object SyncArchiveCrypto {
             val sealed = cipher.doFinal(plain)
             return magic + byteArrayOf(VERSION.toByte()) + saltBytes + nonceBytes + sealed
         } finally {
-            pairingSecret.fill('\\u0000')
+            pairingSecret.fill('\u0000')
             secret?.fill(0)
             key?.fill(0)
             salt?.fill(0)
@@ -189,7 +189,7 @@ private object SyncArchiveCrypto {
             cipher.updateAAD(aad)
             return cipher.doFinal(sealedBytes)
         } finally {
-            pairingSecret.fill('\\u0000')
+            pairingSecret.fill('\u0000')
             secret?.fill(0)
             key?.fill(0)
             salt?.fill(0)
@@ -215,6 +215,7 @@ private object SyncArchiveCrypto {
 private object SyncArchiveCodec {
     private val magic = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x41, 0x52, 0x43, 0x48) // LIFEARCH
     private const val VERSION = 1
+    private const val MAX_ARCHIVE_BYTES = 128 * 1024 * 1024 - 64
     private const val MAX_RECORDS = 100_000
     private const val MAX_STRING_BYTES = 8 * 1024 * 1024
     private const val MAX_TAGS = 30
