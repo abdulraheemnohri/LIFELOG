@@ -72,6 +72,34 @@ class VaultEncryptedDiaryRepositoryTest {
     }
 
     @Test
+    fun repositoryPassphraseChangeKeepsDiaryReadable() = runTest {
+        val storage = MemoryRepository()
+        val original = DiaryEntry(
+            id = "rotate-entry",
+            title = "Still private",
+            body = "Master key must stay the same",
+            createdAt = Instant.parse("2026-12-02T10:00:00Z"),
+            mood = Mood.GOOD,
+            tags = listOf("rotation")
+        )
+        val first = VaultEncryptedDiaryRepository(storage) { 1000L }
+        first.initialize()
+        first.createVault("original repository passphrase".toCharArray())
+        first.saveEntry(original)
+        first.changePassphrase(
+            "original repository passphrase".toCharArray(),
+            "new repository passphrase".toCharArray()
+        )
+        assertEquals(original, first.listEntries().single())
+        first.lockVault()
+
+        val reopened = VaultEncryptedDiaryRepository(storage) { 2000L }
+        reopened.initialize()
+        reopened.unlockVault("new repository passphrase".toCharArray())
+        assertEquals(original, reopened.listEntries().single())
+    }
+
+    @Test
     fun wrongPassphraseDoesNotUnlockVault() = runTest {
         val storage = MemoryRepository()
         val first = VaultEncryptedDiaryRepository(storage) { 1000L }
