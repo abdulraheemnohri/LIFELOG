@@ -2,13 +2,10 @@ package app.lifelog.security
 
 /**
  * Versioned passphrase-wrapped random vault master key.
- *
- * The returned master key exists in process memory only. The caller must persist the
- * envelope in protected local storage and clear the session key when the vault locks.
+ * This is the cryptographic core only; it is not yet connected to diary persistence or
+ * platform keystores. The returned master key exists in process memory only.
  */
-class VaultSession internal constructor(
-    val masterKey: ByteArray
-) {
+class VaultSession internal constructor(val masterKey: ByteArray) {
     fun destroy() = masterKey.fill(0)
 }
 
@@ -16,34 +13,41 @@ data class VaultCreation(val envelope: ByteArray, val session: VaultSession)
 
 class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
     fun create(passphrase: CharArray): VaultCreation {
-        val passphraseBytes = passphrase.concatToString().encodeToByteArray()
-        val salt = crypto.randomBytes(SALT_BYTES)
-        val masterKey = crypto.randomBytes(KEY_BYTES)
-        val wrappingKey = crypto.deriveWrappingKey(passphraseBytes, salt)
-        return try {
+        var passphraseBytes: ByteArray? = null
+        var wrappingKey: ByteArray? = null
+        var masterKey: ByteArray? = null
+        try {
+            passphraseBytes = passphrase.concatToString().encodeToByteArray()
+            require(passphraseBytes.size >= 12) { "Passphrase must contain at least 12 UTF-8 bytes." }
+            val salt = crypto.randomBytes(SALT_BYTES)
+            masterKey = crypto.randomBytes(KEY_BYTES)
+            wrappingKey = crypto.deriveWrappingKey(passphraseBytes, salt)
             val wrapped = crypto.encrypt(wrappingKey, masterKey, WRAP_AAD)
-            VaultCreation(encodeEnvelope(salt, wrapped), VaultSession(masterKey))
+            return VaultCreation(encodeEnvelope(salt, wrapped), VaultSession(masterKey))
         } catch (error: Throwable) {
-            masterKey.fill(0)
+            masterKey?.fill(0)
             throw error
         } finally {
-            passphraseBytes.fill(0)
-            wrappingKey.fill(0)
+            passphraseBytes?.fill(0)
+            wrappingKey?.fill(0)
             passphrase.fill('\u0000')
         }
     }
 
     fun unlock(passphrase: CharArray, envelope: ByteArray): VaultSession {
-        val decoded = decodeEnvelope(envelope)
-        val passphraseBytes = passphrase.concatToString().encodeToByteArray()
-        val wrappingKey = crypto.deriveWrappingKey(passphraseBytes, decoded.first)
-        return try {
+        var passphraseBytes: ByteArray? = null
+        var wrappingKey: ByteArray? = null
+        try {
+            val decoded = decodeEnvelope(envelope)
+            passphraseBytes = passphrase.concatToString().encodeToByteArray()
+            require(passphraseBytes.size >= 12) { "Passphrase must contain at least 12 UTF-8 bytes." }
+            wrappingKey = crypto.deriveWrappingKey(passphraseBytes, decoded.first)
             val masterKey = crypto.decrypt(wrappingKey, decoded.second, WRAP_AAD)
             require(masterKey.size == KEY_BYTES) { "Invalid vault master key." }
-            VaultSession(masterKey)
+            return VaultSession(masterKey)
         } finally {
-            passphraseBytes.fill(0)
-            wrappingKey.fill(0)
+            passphraseBytes?.fill(0)
+            wrappingKey?.fill(0)
             passphrase.fill('\u0000')
         }
     }
