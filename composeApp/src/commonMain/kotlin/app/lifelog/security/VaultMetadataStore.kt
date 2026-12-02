@@ -55,7 +55,7 @@ class SettingsVaultMetadataStore(
             val high = value[index * 2].digitToIntOrNull(16)
                 ?: throw IllegalArgumentException("Stored vault envelope contains invalid data.")
             val low = value[index * 2 + 1].digitToIntOrNull(16)
-                ?: error("Stored vault envelope contains invalid data.")
+                ?: throw IllegalArgumentException("Stored vault envelope contains invalid data.")
             ((high shl 4) or low).toByte()
         }
     }
