@@ -52,8 +52,15 @@ class FeatureWorkspaceAnalyticsTest {
         val record = FeatureRecord(
             "trip", LifelogFeature.TRAVEL, "Trip", createdAt = Instant.parse("2026-12-01T10:00:00Z")
         )
-        val timeline = FeatureWorkspaceAnalytics.timeline(listOf(entry), listOf(record))
+        val timeline = FeatureWorkspaceAnalytics.timeline(listOf(entry), listOf(record), "2026-12-02")
         assertEquals(listOf("entry", "trip"), timeline.map { it.id })
+    }
+
+    @Test fun excludesFutureCapsulesFromTimelineUntilUnlockDate() {
+        val sealed = capsule("sealed", "2026-12-03")
+        val available = capsule("available", "2026-12-02")
+        val timeline = FeatureWorkspaceAnalytics.timeline(emptyList(), listOf(sealed, available), "2026-12-02")
+        assertEquals(listOf("available"), timeline.map { it.id })
     }
 
     private fun goal(id: String, status: String, targetDate: String?) = FeatureRecord(
