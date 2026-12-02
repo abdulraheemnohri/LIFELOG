@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSyncSession by mutableStateOf<AndroidAuthenticatedSyncSession?>(null)
     private var pendingPeerFingerprint by mutableStateOf<String?>(null)
     private var secureSyncStatus by mutableStateOf("")
+    private var syncBusy by mutableStateOf(false)
     private var dataRefreshSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
             secureSyncStatus = "Generate a fresh QR invite before starting secure pairing."
             return
         }
+        pairingChannel.stopListening()
         pendingSyncSession?.close()
         pendingSyncSession = null
         pendingPeerFingerprint = null
@@ -98,11 +100,13 @@ class MainActivity : ComponentActivity() {
                 .onSuccess { session ->
                     pendingSyncSession?.close()
                     pendingSyncSession = session
+                    pairingInvitePayload = null
                     pendingPeerFingerprint = session.peerFingerprint
                     secureSyncStatus = "Authenticated device connected. Compare the fingerprint on both devices, then approve."
                 }
                 .onFailure { error ->
-                    secureSyncStatus = error.message ?: "Secure pairing failed or timed out."
+                    pairingInvitePayload = null
+                    secureSyncStatus = error.message ?: "Secure pairing failed or timed out. Generate a new invite before retrying."
                 }
         }
     }
@@ -117,23 +121,30 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching { pairingChannel.connectSession(peer.hostAddress, peer.port, invite) }
                 .onSuccess { session ->
+                    scannedPairingPayload = null
                     pendingSyncSession?.close()
                     pendingSyncSession = session
                     pendingPeerFingerprint = session.peerFingerprint
                     secureSyncStatus = "Authenticated device connected. Compare the fingerprint on both devices, then approve."
                 }
                 .onFailure { error ->
-                    secureSyncStatus = error.message ?: "Secure connection failed."
+                    scannedPairingPayload = null
+                    secureSyncStatus = error.message ?: "Secure connection failed. Scan a fresh invite before retrying."
                 }
         }
     }
 
     private fun approveAndRunSync(repository: app.lifelog.data.DiaryRepository, send: Boolean) {
+        if (syncBusy) {
+            secureSyncStatus = "A sync operation is already running."
+            return
+        }
         val session = pendingSyncSession
         if (session == null || !session.isConnected()) {
             secureSyncStatus = "No authenticated peer session is active. Pair again."
             return
         }
+        syncBusy = true
         secureSyncStatus = "Waiting for approval on the other device…"
         lifecycleScope.launch {
             runCatching {
@@ -159,11 +170,13 @@ class MainActivity : ComponentActivity() {
                 pendingSyncSession?.close()
                 pendingSyncSession = null
                 pendingPeerFingerprint = null
+                syncBusy = false
             }.onFailure { error ->
                 secureSyncStatus = error.message ?: "Sync failed. No successful transfer was confirmed."
                 pendingSyncSession?.close()
                 pendingSyncSession = null
                 pendingPeerFingerprint = null
+                syncBusy = false
             }
         }
     }
@@ -172,6 +185,7 @@ class MainActivity : ComponentActivity() {
         pendingSyncSession?.close()
         pendingSyncSession = null
         pendingPeerFingerprint = null
+        syncBusy = false
         secureSyncStatus = "Connection rejected. No diary archive was sent."
     }
 
@@ -245,6 +259,7 @@ class MainActivity : ComponentActivity() {
         pendingSyncSession?.close()
         pendingSyncSession = null
         pendingPeerFingerprint = null
+        syncBusy = false
         backgroundLockSignal++
         super.onStop()
     }
