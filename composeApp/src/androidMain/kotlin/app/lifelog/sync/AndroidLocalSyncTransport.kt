@@ -70,7 +70,7 @@ class AndroidLocalSyncTransport(context: Context) {
         val device = adapter.getRemoteDevice(pairedDeviceAddress)
         device.createRfcommSocketToServiceRecord(SERVICE_UUID).use { socket ->
             socket.connect()
-            writeFrame(socket, encryptedFrame)
+            writeFrame(socket.getOutputStream(), encryptedFrame)
         }
     }
 
@@ -176,6 +176,6 @@ class AndroidLocalSyncTransport(context: Context) {
         const val DEFAULT_WIFI_PORT = 38471
         const val CONNECT_TIMEOUT_MS = 15_000
         const val ACCEPT_TIMEOUT_MS = 120_000
-                const val MAX_FRAME_BYTES = 128 * 1024 * 1024
+        const val MAX_FRAME_BYTES = 128 * 1024 * 1024
     }
 }
