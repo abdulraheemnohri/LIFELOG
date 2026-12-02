@@ -11,4 +11,4 @@ interface EncryptedSyncTransport {
 }
 
 /** A device advertised by LIFELOG over the current local network. */
-data class NearbySyncPeer(val serviceName: String, val hostAddress: String, val port: Int)
+data class NearbySyncPeer(val serviceName: String, val hostAddress: String, val port: Int, val deviceId: String = "")
