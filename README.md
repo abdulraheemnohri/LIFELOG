@@ -39,7 +39,7 @@ Cryptographic implementations must use maintained libraries. Do not implement cr
 
 ## Current implementation status
 
-The current branch contains the shared Compose UI foundation, adaptive phone/tablet/desktop navigation, an in-memory diary editor (create/edit/delete/search/favorites/tags/mood), and deterministic local statistics. This is a development prototype: entries are lost when the process closes, and the settings screen is not yet persisted.
+The current branch contains the shared Compose UI foundation, adaptive navigation, an in-memory diary editor and deterministic local statistics. A SQLDelight/SQLite schema, Android and desktop drivers, and a CRUD repository adapter have also been added with common tests. The UI is not yet wired to the repository, so entries created in the current screen are still in-memory and can be lost when the process closes.
 
 Encryption, secure recovery, media vault, pairing and sync are design contracts/planned work—not enabled production features. Do not store sensitive real diary content in this prototype. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Sync Protocol](docs/SYNC_PROTOCOL.md).
 
