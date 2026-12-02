@@ -1,7 +1,7 @@
 # LIFELOG engineering review
 
 Review date: 2026-12-02
-Reviewed branch head: `588ca4d61c62` (`main`)
+Reviewed branch head: `548d092b2ba7` (`main`)
 Repository: `abdulraheemnohri/LIFELOG`
 Branch: `main`
 
@@ -20,6 +20,7 @@ LIFELOG is a functional Android-first diary prototype with a shared Compose UI, 
 - Experimental encrypted sync records with direction-separated nonces, sequence enforcement and AES-GCM authentication.
 - Chunked LIFEARCH transfer with bounded archive size, per-chunk acknowledgements, digest verification, bilateral send/receive approval and receiver import receipt.
 - Additive import that does not overwrite same-ID local records; conflicts are reported.
+- LIFEARCH archive encoding and decoding reject blank or duplicate diary/workspace record IDs before import, preventing malformed archives from silently overwriting duplicate IDs during an upsert.
 - Android debug APK and Windows portable app image are produced by CI on verified revisions.
 
 ## Release blockers
@@ -47,9 +48,9 @@ LIFELOG is a functional Android-first diary prototype with a shared Compose UI, 
 
 ## CI evidence and verification boundary
 
-GitHub Actions run `46922577537` for commit `3bce51a6` passed both Android sync-security unit tests + debug APK assembly and Windows desktop tests + distributable creation. Run `46922160041` for `ad2529bf` also passed both jobs.
+GitHub Actions run `46923960929` for commit `392e9b0edf4a` passed both jobs: Android sync-security unit tests + debug APK assembly, and Windows desktop tests + portable application image creation.
 
-The current branch head is newer than those verified revisions. Subsequent commits added MainActivity pairing wiring, import receipts, listener cancellation, additional transfer tests and documentation updates. No workflow run is associated with current head `588ca4d61c62` yet, so those later revisions must receive a fresh CI run before they are considered build-verified. CI compilation is not a substitute for two-device end-to-end testing or an independent security review.
+The current branch head `548d092b2ba7` includes two later commits that add duplicate-ID validation to the LIFEARCH encoder/decoder and tests for duplicate IDs in normal and crafted archives. No workflow run is currently associated with those commits, so these changes are committed but not yet CI-verified. CI compilation is not a substitute for two-device end-to-end testing or an independent security review.
 
 ## Recommended implementation order
 
