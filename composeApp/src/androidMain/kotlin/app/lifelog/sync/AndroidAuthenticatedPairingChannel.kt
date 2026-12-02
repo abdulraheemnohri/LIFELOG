@@ -21,12 +21,11 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
     private val identityStore = AndroidDeviceIdentityStore(context)
     private val replayGuard = AndroidPairingInviteReplayGuard(context)
 
-    data class VerifiedPeer internal constructor(
+    class VerifiedPeer internal constructor(
         val deviceId: String,
         val identityFingerprint: String,
         val transport: String,
-        private val secret: ByteArray,
-        private val transcript: ByteArray
+        private val secret: ByteArray
     ) : AutoCloseable {
         /** A copy for the subsequent authenticated-record channel; caller must clear it. */
         fun copySessionKey(): ByteArray = secret.copyOf()
@@ -55,7 +54,6 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
 
         override fun close() {
             secret.fill(0)
-            transcript.fill(0)
         }
     }
 
@@ -140,8 +138,7 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
                 deviceId = derived.peerDeviceId,
                 identityFingerprint = derived.peerFingerprint,
                 transport = "wifi",
-                secret = derived.sessionKey.copyOf(),
-                transcript = derived.transcriptHash.copyOf()
+                secret = derived.sessionKey.copyOf()
             )
             return result
         } finally {
