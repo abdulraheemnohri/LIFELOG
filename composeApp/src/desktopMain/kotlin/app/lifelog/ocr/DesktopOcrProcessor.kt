@@ -72,7 +72,7 @@ internal object DesktopOcrProcessor {
         require(uri.scheme == "http" && uri.userInfo == null && uri.query == null && uri.fragment == null) {
             "Only a plain HTTP localhost Ollama endpoint is supported."
         }
-        require(uri.host == "127.0.0.1" || uri.host == "localhost") {
+        require(uri.host == "127.0.0.1") {
             "For privacy, OCR is restricted to Ollama running on this computer (localhost)."
         }
         require(uri.port == -1 || uri.port in 1..65535) { "Invalid local Ollama port." }
