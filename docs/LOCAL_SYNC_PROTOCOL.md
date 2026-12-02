@@ -40,10 +40,11 @@ The intended default is conservative: merge independent records by stable UUID; 
 - Implemented: Android binary archive codec for diary and workspace records, plus pairing-passphrase encryption/decryption.
 - Implemented: additive import planner that skips identical records, reports same-ID conflicts and never silently overwrites existing content; failed imports attempt rollback of inserted rows.
 - Implemented: Android manifest declarations for Internet and Bluetooth Classic connection permissions.
-- Not yet implemented: pairing and peer approval UI, durable change journal, deletion tombstones, user-facing conflict resolution, sync scheduler, media transfer, and Windows sync client.
-- Not yet implemented: runtime permission request flow, user-facing export/import screens, end-to-end device-to-device integration tests, and Windows-compatible test vectors.
+- Implemented: Android Sync Center entry in Settings, QR invite generation/display, QR scanning through Google Play services Code Scanner, and manual high-entropy pairing-code entry. Invite tokens contain 128 bits of randomness and expire after five minutes.
+- Not yet implemented: authenticated two-device handshake, peer identity/approval exchange, persistent paired-device records/revocation, durable change journal, deletion tombstones, user-facing conflict resolution, sync scheduler, media transfer, and Windows sync client.
+- Not yet implemented: user-facing encrypted export/import screens, end-to-end device-to-device integration tests, and Windows-compatible test vectors. Google Play services Code Scanner owns its camera flow; it does not require the app to request camera permission.
 
-Do not treat the three transport primitives as production-ready synchronization. They are the Android transport layer foundation only.
+The pairing UI currently creates/scans/verifies invite formats only. It does not create a paired-device record, establish a network session, or transfer diary data. Do not treat the QR/code screen or the three transport primitives as production-ready synchronization.
 
 
 ## Version-1 Android archive wire format
