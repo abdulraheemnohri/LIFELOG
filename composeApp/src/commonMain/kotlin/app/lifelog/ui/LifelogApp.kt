@@ -121,13 +121,27 @@ fun LifelogApp(platformContext: Any? = null) {
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; editorOpen = true }, { entry -> editing = entry; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
-                            else -> FeatureScreen(selected, entries.toList(), featureRecords, { selected = LifelogFeature.JOURNAL }, { featureEditor = null; featureEditorOpen = true }, { record -> featureEditor = record; featureEditorOpen = true }, { id -> scope.launch {
-                                try {
-                                    (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
-                                    featureRecords.removeAll { it.id == id }
-                                    storageMessage = null
-                                } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" }
-                            } })
+                            else -> FeatureScreen(
+                                selected, entries.toList(), featureRecords,
+                                { selected = LifelogFeature.JOURNAL },
+                                { featureEditor = null; featureEditorOpen = true },
+                                { record -> featureEditor = record; featureEditorOpen = true },
+                                { id -> scope.launch {
+                                    try {
+                                        (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
+                                        featureRecords.removeAll { it.id == id }
+                                        storageMessage = null
+                                    } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" }
+                                } },
+                                { updated -> scope.launch {
+                                    try {
+                                        (repository ?: error("Local database is not ready")).saveFeatureRecord(updated)
+                                        val index = featureRecords.indexOfFirst { it.id == updated.id }
+                                        if (index >= 0) featureRecords[index] = updated
+                                        storageMessage = null
+                                    } catch (error: Exception) { storageMessage = "Update failed: ${error.message ?: "storage error"}" }
+                                } }
+                            )
                         }
                         if (!wide && !showSettings) NavigationBar {
                             val nav = listOf(LifelogFeature.JOURNAL, LifelogFeature.MEMORIES, LifelogFeature.MOOD, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS)
@@ -327,7 +341,8 @@ private fun FeatureScreen(
     onJournal: () -> Unit,
     onCreate: () -> Unit,
     onEdit: (FeatureRecord) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    onUpdate: (FeatureRecord) -> Unit
 ) {
     val currentRecords = records.filter { it.feature == feature }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -404,10 +419,18 @@ private fun FeatureScreen(
                         Text(record.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         Text(record.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
-                    if (record.body.isNotBlank()) Text(record.body, style = MaterialTheme.typography.bodyMedium)
+                    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+                    val capsuleSealed = feature == LifelogFeature.CAPSULES &&
+                        record.targetDate?.let { runCatching { kotlinx.datetime.LocalDate.parse(it) > kotlinx.datetime.LocalDate.parse(today) }.getOrDefault(false) } == true
+                    if (capsuleSealed) {
+                        Text("Sealed until ${record.targetDate}. Content is hidden until the unlock date.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    } else if (record.body.isNotBlank()) Text(record.body, style = MaterialTheme.typography.bodyMedium)
                     record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
                     if (record.tags.isNotEmpty()) Text(record.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                        if (feature == LifelogFeature.GOALS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")) {
+                            TextButton(onClick = { onUpdate(record.copy(status = "DONE")) }) { Text("Mark complete") }
+                        }
                         TextButton(onClick = { onEdit(record) }) { Text("Edit") }
                         TextButton(onClick = { onDelete(record.id) }) { Text("Delete") }
                     }
