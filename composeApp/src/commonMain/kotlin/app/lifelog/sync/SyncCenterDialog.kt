@@ -186,7 +186,7 @@ fun SyncCenterDialog(
                 ) { Text("Verify pairing code") }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                 Text(
-                    "Security status: QR/code validation and same-Wi-Fi discovery only. No device is marked paired and no diary data is transferred by this screen yet.",
+                    "Security: authenticated Wi-Fi pairing uses installation identity signatures and an encrypted session. Diary transfer starts only after both devices approve the displayed fingerprints and choose opposite transfer directions. Media sync and Windows pairing are not included yet.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
