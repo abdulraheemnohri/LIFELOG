@@ -66,17 +66,15 @@ fun main() = application {
             onDownloadOcrModel = {
                 if (!modelDownloadBusy) {
                     modelDownloadBusy = true
-                    ocrStatus = "Downloading Xiaomi-OCR-0 into the local Ollama model store…"
+                    JOptionPane.showMessageDialog(null, "Downloading Xiaomi-OCR-0 into the local Ollama model store. This is approximately 1.8 GB and requires network access.", "LIFELOG OCR model", JOptionPane.INFORMATION_MESSAGE)
                     scope.launch {
                         try {
                             withContext(Dispatchers.IO) {
-                                DesktopOcrProcessor.downloadModel { line ->
-                                    ocrStatus = "Model download: $line"
-                                }
+                                DesktopOcrProcessor.downloadModel { line -> println("[LIFELOG OCR] $line") }
                             }
-                            ocrStatus = "Xiaomi-OCR-0 is downloaded locally and ready for OCR."
+                            JOptionPane.showMessageDialog(null, "Xiaomi-OCR-0 is downloaded locally and ready for OCR.", "LIFELOG OCR model", JOptionPane.INFORMATION_MESSAGE)
                         } catch (error: Exception) {
-                            ocrStatus = "Model download failed: ${error.message ?: "unknown error"}"
+                            JOptionPane.showMessageDialog(null, "Model download failed: ${error.message ?: "unknown error"}", "LIFELOG OCR model", JOptionPane.ERROR_MESSAGE)
                         } finally {
                             modelDownloadBusy = false
                         }
