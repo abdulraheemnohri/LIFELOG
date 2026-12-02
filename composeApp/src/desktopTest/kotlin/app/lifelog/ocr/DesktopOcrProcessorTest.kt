@@ -26,7 +26,7 @@ class DesktopOcrProcessorTest {
 
     @Test
     fun extractsEscapedOcrTextFromOllamaJson() {
-        val json = """{"model":"local","response":"Line one\\nQuote: \\"hello\\" \\u0627","done":true}"""
+        val json = """{"model":"local","response":"Line one\nQuote: \"hello\" \u0627","done":true}"""
         assertEquals("Line one\nQuote: \"hello\" ا", DesktopOcrProcessor.extractJsonString(json, "response"))
     }
 
