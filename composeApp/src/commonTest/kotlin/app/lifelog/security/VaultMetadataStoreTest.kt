@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertNull
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.test.runTest
 
 class VaultMetadataStoreTest {
     @Test fun savesLoadsAndClearsWrappedEnvelope() = runTest {
@@ -52,9 +53,5 @@ class VaultMetadataStoreTest {
         override suspend fun listFeatureRecords(feature: LifelogFeature?): List<FeatureRecord> = emptyList()
         override suspend fun saveFeatureRecord(record: FeatureRecord) = Unit
         override suspend fun deleteFeatureRecord(id: String) = Unit
-    }
-
-    private fun runTest(block: suspend () -> Unit) {
-        kotlinx.coroutines.runBlocking { block() }
     }
 }
