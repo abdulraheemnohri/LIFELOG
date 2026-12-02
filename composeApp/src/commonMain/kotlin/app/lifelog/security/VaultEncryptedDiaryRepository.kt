@@ -106,15 +106,15 @@ class VaultEncryptedDiaryRepository(
     private suspend fun migratePlaintextRows() {
         // Save operations are upserts. Rows already marked as encrypted are skipped.
         delegate.listEntries().forEach { row ->
-            if (!isEncrypted(row.title)) delegate.saveEntry(encryptEntry(row))
+            if (!isEncryptedEntry(row)) delegate.saveEntry(encryptEntry(row))
         }
         delegate.listFeatureRecords().forEach { row ->
-            if (!isEncrypted(row.title)) delegate.saveFeatureRecord(encryptFeatureRecord(row))
+            if (!isEncryptedFeature(row)) delegate.saveFeatureRecord(encryptFeatureRecord(row))
         }
     }
 
     private fun encryptEntry(entry: DiaryEntry): DiaryEntry {
-        if (isEncrypted(entry.title)) return entry
+        if (isEncryptedEntry(entry)) return entry
         val payload = pack(
             listOf(entry.title, entry.body, entry.mood?.name ?: "", entry.isFavorite.toString()) + 
                 listOf(entry.tags.size.toString()) + entry.tags
@@ -131,7 +131,7 @@ class VaultEncryptedDiaryRepository(
     }
 
     private fun decryptEntry(entry: DiaryEntry): DiaryEntry {
-        if (!isEncrypted(entry.title)) {
+        if (!isEncryptedEntry(entry)) {
             throw IllegalStateException("Unmigrated plaintext diary row detected. Reopen the vault to resume migration.")
         }
         val sealed = unhex(entry.title.removePrefix(PREFIX))
@@ -151,7 +151,7 @@ class VaultEncryptedDiaryRepository(
     }
 
     private fun encryptFeatureRecord(record: FeatureRecord): FeatureRecord {
-        if (isEncrypted(record.title)) return record
+        if (isEncryptedFeature(record)) return record
         val payload = pack(
             listOf(record.feature.name, record.title, record.body, record.targetDate ?: "",
                 record.status, record.tags.size.toString()) + record.tags
@@ -165,7 +165,7 @@ class VaultEncryptedDiaryRepository(
     }
 
     private fun decryptFeatureRecord(record: FeatureRecord): FeatureRecord {
-        if (!isEncrypted(record.title)) {
+        if (!isEncryptedFeature(record)) {
             throw IllegalStateException("Unmigrated plaintext workspace row detected. Reopen the vault to resume migration.")
         }
         val sealed = unhex(record.title.removePrefix(PREFIX))
@@ -190,7 +190,13 @@ class VaultEncryptedDiaryRepository(
         }
     }
 
-    private fun isEncrypted(value: String) = value.startsWith(PREFIX)
+    private fun isEncryptedEntry(entry: DiaryEntry) =
+        entry.title.startsWith(PREFIX) && entry.body.isEmpty() &&
+            entry.mood == null && entry.tags.isEmpty() && !entry.isFavorite
+
+    private fun isEncryptedFeature(record: FeatureRecord) =
+        record.title.startsWith(PREFIX) && record.body.isEmpty() &&
+            record.targetDate == null && record.status == "ENCRYPTED" && record.tags.isEmpty()
 
     /** Length-prefixed hex fields avoid delimiter ambiguity and platform-specific serializers. */
     private fun pack(fields: List<String>): ByteArray = buildString {
