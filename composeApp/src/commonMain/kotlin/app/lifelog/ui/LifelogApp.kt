@@ -833,6 +833,44 @@ private fun SettingToggle(title: String, detail: String, checked: Boolean, onCha
 }
 
 @Composable
+private fun SettingChoice(
+    title: String,
+    detail: String,
+    selectedMinutes: Int,
+    options: List<Int>,
+    onChange: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Card(shape = RoundedCornerShape(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodySmall)
+            }
+            Box {
+                TextButton(onClick = { expanded = true }) {
+                    Text("$selectedMinutes min")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    options.forEach { minutes ->
+                        DropdownMenuItem(
+                            text = { Text("$minutes minutes") },
+                            onClick = {
+                                expanded = false
+                                onChange(minutes)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingRow(title: String, detail: String) {
     Card(shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
