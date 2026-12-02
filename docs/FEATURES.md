@@ -71,4 +71,4 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ## Privacy defaults
 
-No diary content is sent to a server. No analytics or crash-reporting SDK is enabled. Current database fields and settings are plaintext. Do not store sensitive real-life content until encryption and platform key protection are integrated and tested.
+No diary content is sent to an external server. Optional Windows OCR sends only the selected image to the user's local Ollama process at 127.0.0.1 after confirmation; Android OCR stays on-device. No analytics or crash-reporting SDK is enabled. Current database metadata and settings are not all encrypted. Do not store highly sensitive content until encryption, platform key protection and recovery are fully tested.
