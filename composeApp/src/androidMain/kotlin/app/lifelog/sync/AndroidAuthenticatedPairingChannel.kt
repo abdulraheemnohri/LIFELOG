@@ -33,9 +33,6 @@ class AndroidAuthenticatedPairingChannel(context: Context) {
         fun createRecordCodec(): AndroidSecureSyncRecordCodec =
             AndroidSecureSyncRecordCodec(secret, transcriptHash, isInitiator)
 
-        /** A copy for a separately managed key schedule; caller must clear it. */
-        fun copySessionKey(): ByteArray = secret.copyOf()
-
         /** Persist trust only after the UI has displayed the fingerprint and user approved. */
         fun approveAndTrust(
             store: AndroidTrustedDeviceStore,
