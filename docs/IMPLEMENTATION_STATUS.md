@@ -17,11 +17,11 @@
 
 ## Implemented security components
 
-- An in-memory `VaultController` now owns the unlocked session, encapsulates the master key behind record encrypt/decrypt operations, supports explicit lock/unlock, and enforces an inactivity deadline on vault access. Tests cover explicit lock, wrong passphrase, timeout expiry, activity refresh and locked-operation rejection. This is a lifecycle primitive only: the UI does not yet call it, and no timer/background lifecycle observer or persistent key store is wired.
+- An in-memory `VaultController` now owns the unlocked session, encapsulates the master key behind record encrypt/decrypt operations, supports explicit lock/unlock, and enforces an inactivity deadline on vault access. Tests cover explicit lock, wrong passphrase, timeout expiry, activity refresh and locked-operation rejection. This is a lifecycle primitive only: the UI does not yet call it, and no timer/background lifecycle observer is wired.\n- `SettingsVaultMetadataStore` persists and reloads the versioned passphrase-wrapped vault envelope in the local settings table, with bounded hex encoding and malformed-data rejection. It stores only the wrapped envelope, not the master key or diary plaintext.
 
 ## Important integration and security limits
 
-- SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented.
+- SQLite currently stores diary title/body/tags as plaintext. Do not enter sensitive real diary content until encrypted-at-rest storage and key lifecycle are implemented. The persisted vault envelope is passphrase-wrapped metadata only; it does not encrypt diary or feature records.
 - The Windows desktop/JVM test task passes. The Windows packaging job previously failed because no native application image was being generated; CI now invokes Compose's `createDistributable` task, verifies the generated EXE, and uploads the portable app directory. This correction is pending a successful CI run.
 - A storage-agnostic encrypted-record codec now wraps payloads in a versioned envelope and uses AES-GCM authenticated metadata (table, stable record ID and schema version) as length-prefixed AAD. It rejects malformed envelopes and binds ciphertext to its original record identity; desktop tests cover round-trip, nonce freshness, identity/version substitution and tampering. This codec is not yet called by the SQLDelight repository, so existing SQLite fields remain plaintext.
 - A cryptographic foundation now exists: platform adapters use Bouncy Castle Argon2id (v1.3, 64 MiB, 3 iterations, parallelism 1) to derive a wrapping key and JCA AES-256-GCM with 96-bit random nonces / 128-bit tags to wrap a random 256-bit vault master key. A versioned envelope, AAD, unlock path and desktop tests cover wrong passphrase and tampering. This core is NOT yet connected to database records, persistent vault metadata, UI lock/unlock, Android Keystore, Windows DPAPI/CNG, recovery or secure migration. Do not treat diary data as encrypted.
@@ -32,7 +32,7 @@
 ## Remaining implementation gates
 
 1. Verify the portable Windows app artifact on the latest feature-record commit; the previous packaging workflow run produced both Android and Windows artifacts.
-2. Wire `VaultController` into app UI/lifecycle and persistent vault metadata; protect vault keys with Android Keystore and Windows DPAPI/CNG. Then integrate the record codec into repository writes and add explicit transactional plaintext migration with verified backup/rollback.
+2. Wire `VaultController` and `SettingsVaultMetadataStore` into app UI/lifecycle; protect vault keys with Android Keystore and Windows DPAPI/CNG. Then integrate the record codec into repository writes and add explicit transactional plaintext migration with verified backup/rollback.
 3. Add schema migration, transactional plaintext conversion, backup and rollback tests.
 4. Implement photo/video/voice capture and encrypted media storage.
 5. Build dedicated goals, habits, mood history, timeline, capsules, dreams and travel workflows.
