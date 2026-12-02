@@ -133,17 +133,21 @@ private object SyncArchiveCrypto {
         var key: ByteArray? = null
         try {
             require(plain.isNotEmpty() && plain.size <= MAX_ARCHIVE_BYTES - 64) { "Sync archive size is invalid." }
-            secret = pairingSecret.concatToString().encodeToByteArray()
-            require(secret.size >= 12) { "Pairing passphrase must contain at least 12 UTF-8 bytes." }
-            salt = ByteArray(SALT_SIZE).also(random::nextBytes)
-            nonce = ByteArray(NONCE_SIZE).also(random::nextBytes)
-            key = deriveKey(secret, salt)
-            val aad = aadDomain + magic + byteArrayOf(VERSION.toByte()) + salt
+            val secretBytes = pairingSecret.concatToString().encodeToByteArray()
+            secret = secretBytes
+            require(secretBytes.size >= 12) { "Pairing passphrase must contain at least 12 UTF-8 bytes." }
+            val saltBytes = ByteArray(SALT_SIZE).also(random::nextBytes)
+            salt = saltBytes
+            val nonceBytes = ByteArray(NONCE_SIZE).also(random::nextBytes)
+            nonce = nonceBytes
+            val keyBytes = deriveKey(secretBytes, saltBytes)
+            key = keyBytes
+            val aad = aadDomain + magic + byteArrayOf(VERSION.toByte()) + saltBytes
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, nonceBytes))
             cipher.updateAAD(aad)
             val sealed = cipher.doFinal(plain)
-            return magic + byteArrayOf(VERSION.toByte()) + salt + nonce + sealed
+            return magic + byteArrayOf(VERSION.toByte()) + saltBytes + nonceBytes + sealed
         } finally {
             pairingSecret.fill('\\u0000')
             secret?.fill(0)
@@ -168,17 +172,22 @@ private object SyncArchiveCrypto {
             val saltStart = magic.size + 1
             val nonceStart = saltStart + SALT_SIZE
             val sealedStart = nonceStart + NONCE_SIZE
-            salt = archive.copyOfRange(saltStart, nonceStart)
-            nonce = archive.copyOfRange(nonceStart, sealedStart)
-            sealed = archive.copyOfRange(sealedStart, archive.size)
-            secret = pairingSecret.concatToString().encodeToByteArray()
-            require(secret.size >= 12) { "Pairing passphrase must contain at least 12 UTF-8 bytes." }
-            key = deriveKey(secret, salt)
-            val aad = aadDomain + magic + byteArrayOf(VERSION.toByte()) + salt
+            val saltBytes = archive.copyOfRange(saltStart, nonceStart)
+            salt = saltBytes
+            val nonceBytes = archive.copyOfRange(nonceStart, sealedStart)
+            nonce = nonceBytes
+            val sealedBytes = archive.copyOfRange(sealedStart, archive.size)
+            sealed = sealedBytes
+            val secretBytes = pairingSecret.concatToString().encodeToByteArray()
+            secret = secretBytes
+            require(secretBytes.size >= 12) { "Pairing passphrase must contain at least 12 UTF-8 bytes." }
+            val keyBytes = deriveKey(secretBytes, saltBytes)
+            key = keyBytes
+            val aad = aadDomain + magic + byteArrayOf(VERSION.toByte()) + saltBytes
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, nonceBytes))
             cipher.updateAAD(aad)
-            return cipher.doFinal(sealed)
+            return cipher.doFinal(sealedBytes)
         } finally {
             pairingSecret.fill('\\u0000')
             secret?.fill(0)
