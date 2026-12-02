@@ -15,17 +15,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** A locally trusted peer. Fingerprint is the SHA-256 fingerprint of its authenticated identity key. */
-data class TrustedSyncDevice(
-    val deviceId: String,
-    val displayName: String,
-    val identityFingerprint: String,
-    val trustedAtEpochMillis: Long,
-    val lastSeenEpochMillis: Long?,
-    val lastSyncEpochMillis: Long?,
-    val transports: Set<String>
-)
-
 /**
  * Android-only encrypted persistence for trusted peer metadata.
  *
