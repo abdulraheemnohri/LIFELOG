@@ -9,7 +9,6 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.security.MessageDigest
 
 /**
  * Live Android TCP pairing exchange for the QR/manual one-time invite.
