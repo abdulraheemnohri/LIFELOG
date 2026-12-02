@@ -26,6 +26,7 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
             implementation("app.cash.sqldelight:runtime:2.0.2")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            implementation("com.google.zxing:core:3.5.3")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -38,6 +39,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
+            implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
             implementation("org.bouncycastle:bcprov-jdk18on:1.87")
             implementation("androidx.room:room-runtime:2.8.5")
             implementation("androidx.room:room-ktx:2.8.5")
