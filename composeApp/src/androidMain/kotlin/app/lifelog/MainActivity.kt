@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
                     ocrImagePicker.launch("image/*")
                 },
                 onStartOcrCamera = { script -> startOcrCamera(script) },
+                onDownloadOcrModel = { ocrStatus = "Android OCR models are bundled with LIFELOG and work offline. No separate model download is required." },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
