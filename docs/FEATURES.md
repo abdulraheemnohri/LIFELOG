@@ -138,3 +138,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Journal screen now has a privacy-first welcome panel, clearer offline/encryption messaging, image-capture OCR controls, searchable memories with a clear action and result count, and cleaner entry cards with visible mood, tags, save, edit, delete and attachment actions.
 - Android launcher now uses adaptive icon assets with a separate foreground/background and Android 13 monochrome artwork for themed icons.
 - This is a UI implementation update; accessibility review, screenshots across device sizes, and physical-device visual QA remain required.
+
+### Android encrypted attachment open/share
+- Journal attachments now expose image preview plus an Open with… / Share… flow for non-image files.
+- Non-image content is read from encrypted attachment storage and streamed through a private, non-exported ContentProvider using a one-shot `content://` URI and temporary read grant. No decrypted attachment temp file is created on disk.
+- The provider exposes display name and byte size, accepts read-only access, removes the in-memory payload after the first open, and wipes unused payloads after five minutes or when the app process exits.
+- Open/share hands content to the selected external app. Once another app receives the file, its handling and any copy it creates are outside LIFELOG's control; the user should only share with trusted apps/recipients.
