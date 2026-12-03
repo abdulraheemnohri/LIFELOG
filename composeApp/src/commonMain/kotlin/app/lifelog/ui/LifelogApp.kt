@@ -58,12 +58,14 @@ fun LifelogApp(
     ocrStatus: String = "",
     ocrBusy: Boolean = false,
     ocrAvailable: Boolean = false,
+    urduOcrModelInstalled: Boolean = false,
     ocrScript: String = "LATIN",
     onOcrScriptChange: (String) -> Unit = {},
     onStartOcr: (String) -> Unit = {},
     onStartOcrCamera: (String) -> Unit = {},
     onClearOcr: () -> Unit = {},
     onDownloadOcrModel: () -> Unit = {},
+    onDeleteOcrModel: () -> Unit = {},
     backupStatus: String = "",
     onExportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
     onImportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
@@ -402,7 +404,7 @@ fun LifelogApp(
                             compact, { compact = it; persistSetting("appearance.compact", it) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
-                            ocrAvailable, onDownloadOcrModel,
+                            ocrAvailable, urduOcrModelInstalled, onDownloadOcrModel, onDeleteOcrModel,
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
@@ -1232,7 +1234,8 @@ private fun SettingsScreen(
     compact: Boolean, setCompact: (Boolean) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     ocrEnabled: Boolean, setOcrEnabled: (Boolean) -> Unit,
-    ocrAvailable: Boolean, onDownloadOcrModel: () -> Unit,
+    ocrAvailable: Boolean, urduOcrModelInstalled: Boolean,
+    onDownloadOcrModel: () -> Unit, onDeleteOcrModel: () -> Unit,
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit,
@@ -1284,16 +1287,25 @@ private fun SettingsScreen(
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
         item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
-        item { OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download / manage OCR model") } }
+        item {
+            SettingRow("Optional Urdu OCR model", if (urduOcrModelInstalled) "Installed and integrity-verified. Urdu recognition works offline; model size is about 1.4 MB." else "Not installed. Download is optional and requires internet once; recognition is offline afterward.")
+        }
+        item {
+            if (urduOcrModelInstalled) {
+                OutlinedButton(onClick = onDeleteOcrModel, modifier = Modifier.fillMaxWidth()) { Text("Remove Urdu OCR model") }
+            } else {
+                OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download Urdu OCR model · 1.4 MB") }
+            }
+        }
         item {
             SettingRow(
                 "Available OCR scripts",
-                "Android offline engines: Latin, Devanagari, Chinese, Japanese and Korean. Urdu and other Arabic-script languages are not supported by the current Android ML Kit engine. Do not select Latin for Urdu documents; results will be unreliable."
+                "Bundled Android ML Kit scripts: Latin, Devanagari, Chinese, Japanese and Korean. Urdu uses a separate optional Tesseract model downloaded on request. Nastaliq handwriting and low-quality scans may still be inaccurate."
             )
         }
         item {
             Text(
-                "Android OCR engines are bundled with the app and work on-device without a model download. The model-management action applies to desktop OCR, which uses Xiaomi-OCR-0 through the local Ollama model store (about 1.8 GB).",
+                "Bundled ML Kit engines work offline without downloads. Urdu uses an optional 1.4 MB Tesseract language file; LIFELOG verifies its GitHub source integrity before installing it in private app storage. Desktop OCR uses Xiaomi-OCR-0 through local Ollama.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1365,7 +1377,8 @@ private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit) {
         "DEVANAGARI" to "Devanagari · Hindi",
         "CHINESE" to "Chinese",
         "JAPANESE" to "Japanese",
-        "KOREAN" to "Korean"
+        "KOREAN" to "Korean",
+        "URDU" to "Urdu · optional offline model"
     )
     var expanded by remember { mutableStateOf(false) }
     val selectedLabel = options.firstOrNull { it.first == selected }?.second ?: options.first().second
