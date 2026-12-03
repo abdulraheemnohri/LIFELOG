@@ -91,6 +91,9 @@ interface RoomDiaryDao {
     @Query("SELECT * FROM media_attachment WHERE diary_entry_id = :entryId ORDER BY created_at DESC")
     suspend fun listAttachments(entryId: String): List<RoomMediaAttachment>
 
+    @Query("SELECT * FROM media_attachment ORDER BY created_at ASC")
+    suspend fun listAllAttachments(): List<RoomMediaAttachment>
+
     @Query("SELECT * FROM media_attachment WHERE id = :id LIMIT 1")
     suspend fun findAttachment(id: String): RoomMediaAttachment?
 
