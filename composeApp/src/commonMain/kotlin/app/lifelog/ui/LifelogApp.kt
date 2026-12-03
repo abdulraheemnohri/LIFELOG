@@ -475,6 +475,23 @@ fun LifelogApp(
                                 }
                             },
                             onDismissRecoveryCredential = { recoveryCredentialDisplay = null },
+                            onRemoveRecoveryCredential = {
+                                val activeVault = repository
+                                if (activeVault == null || !vaultUnlocked) {
+                                    settingsMessage = "Unlock the vault before removing its recovery key."
+                                } else {
+                                    scope.launch {
+                                        try {
+                                            activeVault.removeRecoveryCredential()
+                                            recoveryConfigured = false
+                                            recoveryCredentialDisplay = null
+                                            settingsMessage = "Recovery key removed from this device. Your vault passphrase still works."
+                                        } catch (error: Exception) {
+                                            settingsMessage = "Recovery key could not be removed: ${error.message ?: "storage error"}"
+                                        }
+                                    }
+                                }
+                            },
                             backupStatus = backupStatus,
                             attachmentStorageStatus = attachmentStorageStatus,
                             attachmentStorageAvailable = vaultUnlocked,
@@ -1345,6 +1362,7 @@ private fun SettingsScreen(
     recoveryCredentialDisplay: String?,
     onCreateRecoveryCredential: () -> Unit,
     onDismissRecoveryCredential: () -> Unit,
+    onRemoveRecoveryCredential: () -> Unit,
     backupStatus: String,
     attachmentStorageStatus: String?,
     attachmentStorageAvailable: Boolean,
@@ -1365,7 +1383,25 @@ private fun SettingsScreen(
     onDailyReminderTimeChange: (String) -> Unit,
     onEnableBiometric: () -> Unit,
     onDisableBiometric: () -> Unit
-) {
+ ) {
+    var confirmRecoveryRemoval by remember { mutableStateOf(false) }
+
+    if (confirmRecoveryRemoval) {
+        AlertDialog(
+            onDismissRequest = { confirmRecoveryRemoval = false },
+            title = { Text("Remove recovery key?") },
+            text = { Text("This removes the recovery-key wrapper stored on this device. It does not delete diary records or change your vault passphrase. The recovery key will no longer unlock this vault.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRecoveryRemoval = false
+                    onRemoveRecoveryCredential()
+                }) { Text("Remove recovery key") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRecoveryRemoval = false }) { Text("Cancel") }
+            }
+        )
+    }
 
     if (recoveryCredentialDisplay != null) {
         AlertDialog(
@@ -1418,6 +1454,14 @@ private fun SettingsScreen(
                 SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
             }
             item { OutlinedButton(onClick = onCreateRecoveryCredential, modifier = Modifier.fillMaxWidth()) { Text(if (hasRecoveryCredential) "Generate replacement recovery key" else "Generate recovery key") } }
+            if (hasRecoveryCredential) {
+                item {
+                    OutlinedButton(
+                        onClick = { confirmRecoveryRemoval = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Remove recovery key") }
+                }
+            }
         } else {
             item { SettingRow("Encrypted vault", "Off. Your diary stays local but is not encrypted with a vault passphrase. You can enable encryption later; existing records will be migrated.") }
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Enable encrypted vault") } }
