@@ -373,5 +373,5 @@
 - `AndroidVoiceRecorderSession` configures AAC/MPEG-4 capture and streams recorder output through a pipe to bounded memory; it does not create a plaintext audio file in cache or app storage.
 - Recording is limited to 10 minutes and 25 MiB. On save, the in-memory bytes are immediately passed to `AndroidAttachmentRepository.add()` and zeroed in a `finally` block. Audio uses the existing encrypted attachment metadata/file store, backup/restore, sync category filtering, and explicit Open / share action.
 - Pipe reader continues draining after the size limit is reached to avoid back-pressure deadlock; stop/cancel cleanup closes descriptors and clears buffered bytes.
-- This milestone adds recording, not an in-app playback UI. Playback is currently delegated to a compatible external player through the explicit attachment Open / share action.
+- Added in-app playback for audio attachments with play/pause/resume, seek, elapsed/total time and replay. `MediaPlayer` reads from a custom in-memory `MediaDataSource`; playback bytes are cleared when the dialog closes. External Open / share remains available.
 - CI and physical-device tests are required. No microphone/codec hardware result is claimed; verify permission denial, interruptions, headset routing, stop/cancel, and device-specific MediaRecorder behavior.
