@@ -1,6 +1,7 @@
 package app.lifelog.domain
 
 import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -18,6 +19,18 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals("2026-12-02", days.first().date)
         assertEquals(2, days.first().entryCount)
         assertEquals(2, days.first().moodCounts[Mood.GOOD])
+    }
+
+    @Test fun groupsMoodEntriesUsingTheSelectedLocalTimeZone() {
+        val entry = DiaryEntry(
+            "late-utc", "Late UTC", "",
+            Instant.parse("2026-12-01T18:30:00Z"), Mood.GOOD
+        )
+        val days = FeatureWorkspaceAnalytics.moodCalendar(
+            listOf(entry),
+            TimeZone.of("Asia/Karachi")
+        )
+        assertEquals("2026-12-02", days.single().date)
     }
 
     @Test fun summarizesGoalsAndOverdueItemsWithoutCountingCompletedAsOverdue() {
