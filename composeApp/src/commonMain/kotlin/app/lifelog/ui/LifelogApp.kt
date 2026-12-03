@@ -59,6 +59,7 @@ fun LifelogApp(
     ocrBusy: Boolean = false,
     ocrAvailable: Boolean = false,
     urduOcrModelInstalled: Boolean = false,
+    urduOcrModelControlsEnabled: Boolean = false,
     ocrScript: String = "LATIN",
     onOcrScriptChange: (String) -> Unit = {},
     onStartOcr: (String) -> Unit = {},
@@ -404,7 +405,7 @@ fun LifelogApp(
                             compact, { compact = it; persistSetting("appearance.compact", it) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
-                            ocrAvailable, urduOcrModelInstalled, onDownloadOcrModel, onDeleteOcrModel,
+                            ocrAvailable, urduOcrModelControlsEnabled, urduOcrModelInstalled, onDownloadOcrModel, onDeleteOcrModel,
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
@@ -463,7 +464,7 @@ fun LifelogApp(
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -682,7 +683,8 @@ private fun JournalScreen(
     entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit, onCreate: () -> Unit,
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
     wide: Boolean, compact: Boolean, storageMessage: String?,
-    ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean,
+    ocrAvailable: Boolean, urduOcrModelControlsEnabled: Boolean,
+    ocrStatus: String, ocrBusy: Boolean,
     ocrScript: String, onOcrScriptChange: (String) -> Unit,
     onStartOcr: (String) -> Unit, onStartOcrCamera: (String) -> Unit,
     onAddAttachment: (String, String) -> Unit,
@@ -729,7 +731,7 @@ private fun JournalScreen(
                     if (ocrAvailable) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                         Text("CAPTURE FROM AN IMAGE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        OcrScriptSelector(ocrScript, onOcrScriptChange)
+                        OcrScriptSelector(ocrScript, onOcrScriptChange, urduOcrModelControlsEnabled)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { onStartOcr(ocrScript) }, enabled = !ocrBusy, modifier = Modifier.weight(1f)) {
                                 Text(if (ocrBusy) "Reading…" else "Choose image")
@@ -1234,8 +1236,8 @@ private fun SettingsScreen(
     compact: Boolean, setCompact: (Boolean) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     ocrEnabled: Boolean, setOcrEnabled: (Boolean) -> Unit,
-    ocrAvailable: Boolean, urduOcrModelInstalled: Boolean,
-    onDownloadOcrModel: () -> Unit, onDeleteOcrModel: () -> Unit,
+    ocrAvailable: Boolean, urduOcrModelControlsEnabled: Boolean,
+    urduOcrModelInstalled: Boolean, onDownloadOcrModel: () -> Unit, onDeleteOcrModel: () -> Unit,
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit,
@@ -1287,15 +1289,20 @@ private fun SettingsScreen(
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
         item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
-        item {
-            SettingRow("Optional Urdu OCR model", if (urduOcrModelInstalled) "Installed and integrity-verified. Urdu recognition works offline; model size is about 1.4 MB." else "Not installed. Download is optional and requires internet once; recognition is offline afterward.")
-        }
-        item {
-            if (urduOcrModelInstalled) {
-                OutlinedButton(onClick = onDeleteOcrModel, modifier = Modifier.fillMaxWidth()) { Text("Remove Urdu OCR model") }
-            } else {
-                OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download Urdu OCR model · 1.4 MB") }
+        if (urduOcrModelControlsEnabled) {
+            item {
+                SettingRow("Optional Urdu OCR model", if (urduOcrModelInstalled) "Installed and integrity-verified. Urdu recognition works offline; model size is about 1.4 MB." else "Not installed. Download is optional and requires internet once; recognition is offline afterward.")
             }
+            item {
+                if (urduOcrModelInstalled) {
+                    OutlinedButton(onClick = onDeleteOcrModel, modifier = Modifier.fillMaxWidth()) { Text("Remove Urdu OCR model") }
+                } else {
+                    OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download Urdu OCR model · 1.4 MB") }
+                }
+            }
+        } else {
+            item { SettingRow("Desktop OCR model", if (ocrAvailable) "Xiaomi-OCR-0 uses the local Ollama model store on this computer." else "Desktop OCR runtime is unavailable.") }
+            item { OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download / manage desktop OCR model") } }
         }
         item {
             SettingRow(
@@ -1305,7 +1312,7 @@ private fun SettingsScreen(
         }
         item {
             Text(
-                "Bundled ML Kit engines work offline without downloads. Urdu uses an optional 1.4 MB Tesseract language file; LIFELOG verifies its GitHub source integrity before installing it in private app storage. Desktop OCR uses Xiaomi-OCR-0 through local Ollama.",
+                if (urduOcrModelControlsEnabled) "Bundled ML Kit engines work offline without downloads. Urdu uses an optional 1.4 MB Tesseract language file; LIFELOG verifies its upstream Git blob hash before installing it in private app storage." else "Desktop OCR runs with Xiaomi-OCR-0 through the local Ollama model store; model files are managed separately from the Android app.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1371,15 +1378,15 @@ private fun SettingToggle(title: String, detail: String, checked: Boolean, onCha
 }
 
 @Composable
-private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit) {
-    val options = listOf(
-        "LATIN" to "Latin · English and European languages",
-        "DEVANAGARI" to "Devanagari · Hindi",
-        "CHINESE" to "Chinese",
-        "JAPANESE" to "Japanese",
-        "KOREAN" to "Korean",
-        "URDU" to "Urdu · optional offline model"
-    )
+private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit, allowUrdu: Boolean) {
+    val options = buildList {
+        add("LATIN" to "Latin · English and European languages")
+        add("DEVANAGARI" to "Devanagari · Hindi")
+        add("CHINESE" to "Chinese")
+        add("JAPANESE" to "Japanese")
+        add("KOREAN" to "Korean")
+        if (allowUrdu) add("URDU" to "Urdu · optional offline model")
+    }
     var expanded by remember { mutableStateOf(false) }
     val selectedLabel = options.firstOrNull { it.first == selected }?.second ?: options.first().second
     Row(verticalAlignment = Alignment.CenterVertically) {
