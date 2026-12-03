@@ -110,7 +110,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 
 ### Android daily reminders and permissions
 - Settings exposes an enable/disable switch and local-time choices for the daily diary reminder.
-- Android 13+ requests POST_NOTIFICATIONS only when the user enables reminders; denial leaves the reminder preference saved but no alarm is scheduled until permission is granted.
-- Reminders use an inexact daily RTC alarm (no exact-alarm permission), a dedicated notification channel, a generic notification that contains no diary content, and a boot receiver that restores the next alarm after restart.
+- Android 13+ requests POST_NOTIFICATIONS only when the user enables reminders; denial leaves the reminder preference saved but no alarm is scheduled until permission is granted. If app notifications are blocked in Android settings, LIFELOG offers a direct link to the app notification settings instead of repeatedly showing the runtime permission prompt.
+- Reminders use an inexact daily RTC alarm (no exact-alarm permission), a dedicated notification channel, a generic notification that contains no diary content, and a boot receiver protected by RECEIVE_BOOT_COMPLETED that restores the next alarm after restart.
 - The reminder schedule is duplicated in app-private preferences for reliable boot restoration; the selected state and time are also persisted in the local settings repository.
 - LIFELOG does not request camera or broad photo/media permissions for OCR/attachments; it uses system pickers and the scanner-owned camera flow. Bluetooth permissions are declared for future supported Bluetooth transport, but Bluetooth transport is not yet active.
