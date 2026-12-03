@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.lifelog.ocr.AndroidOcrProcessor
 import app.lifelog.security.AndroidBiometricVaultKeyStore
+import app.lifelog.DiaryAttachmentItem
 import app.lifelog.security.AndroidAttachmentRepository
 import app.lifelog.security.VaultEncryptedDiaryRepository
 import android.widget.Toast
@@ -198,6 +199,33 @@ class MainActivity : FragmentActivity() {
                     lifecycleScope.launch(Dispatchers.IO) {
                         AndroidAttachmentRepository(this@MainActivity, vault).deleteAllForEntry(entryId)
                     }.join()
+                },
+                onLoadAttachments = { vault, entryId, onLoaded ->
+                    lifecycleScope.launch {
+                        try {
+                            val items = withContext(Dispatchers.IO) {
+                                AndroidAttachmentRepository(this@MainActivity, vault).list(entryId).map { item ->
+                                    DiaryAttachmentItem(item.id, item.displayName, item.mimeType, item.sizeBytes)
+                                }
+                            }
+                            onLoaded(items)
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, error.message ?: "Could not load attachments.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onDeleteAttachment = { vault, entryId, attachmentId, onDeleted ->
+                    lifecycleScope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                AndroidAttachmentRepository(this@MainActivity, vault).delete(attachmentId)
+                            }
+                            onDeleted()
+                            Toast.makeText(this@MainActivity, "Encrypted attachment removed.", Toast.LENGTH_SHORT).show()
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, error.message ?: "Could not remove attachment.", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 },
                 interactionSignal = interactionSignal,
                 backgroundLockSignal = backgroundLockSignal,
