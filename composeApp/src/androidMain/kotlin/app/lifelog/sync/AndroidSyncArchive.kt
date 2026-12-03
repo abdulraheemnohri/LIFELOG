@@ -185,7 +185,7 @@ class AndroidSyncArchiveService {
             // Existing records are never updated. Report every rollback failure explicitly.
             val rollbackFailures = mutableListOf<Throwable>()
             savedFeatureIds.asReversed().forEach { id ->
-                runCatching { repository.deleteFeatureRecord(id) }.onFailure(rollbackFailures::add)
+                runCatching { repository.deleteFeatureRecord(id) }.onFailure { rollbackFailures += it }
             }
             savedEntryIds.asReversed().forEach { id ->
                 runCatching { repository.deleteEntry(id) }.onFailure(rollbackFailures::add)
