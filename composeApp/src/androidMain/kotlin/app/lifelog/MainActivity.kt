@@ -535,9 +535,14 @@ class MainActivity : FragmentActivity() {
                     }
                 },
                 onDeleteOcrModel = {
-                    AndroidUrduOcrModel.delete(this)
-                    urduOcrModelInstalled = false
-                    ocrStatus = "Urdu OCR model removed. Other bundled OCR scripts are unchanged."
+                    runCatching { AndroidUrduOcrModel.delete(this) }
+                        .onSuccess {
+                            urduOcrModelInstalled = false
+                            ocrStatus = "Urdu OCR model removed. Other bundled OCR scripts are unchanged."
+                        }
+                        .onFailure { error ->
+                            ocrStatus = error.message ?: "Could not remove the Urdu OCR model."
+                        }
                 },
                 backupStatus = backupStatus,
                 onExportBackup = { repository, passphrase -> exportEncryptedBackup(repository, passphrase) },
