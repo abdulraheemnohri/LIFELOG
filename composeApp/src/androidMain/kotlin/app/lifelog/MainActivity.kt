@@ -4,6 +4,9 @@ import android.os.Bundle
 import android.os.Build
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.app.AlertDialog
+import app.lifelog.media.AndroidVoiceRecorderSession
 import android.provider.Settings
 import app.lifelog.notifications.AndroidDailyReminder
 import androidx.lifecycle.lifecycleScope
@@ -98,6 +101,10 @@ class MainActivity : FragmentActivity() {
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
+    private lateinit var voicePermissionLauncher: ActivityResultLauncher<String>
+    private var pendingVoiceVault: VaultEncryptedDiaryRepository? = null
+    private var pendingVoiceEntryId: String? = null
+    private var pendingVoiceSaved: (() -> Unit)? = null
     private var notificationPermissionGranted by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,6 +114,19 @@ class MainActivity : FragmentActivity() {
             notificationPermissionGranted = granted && AndroidDailyReminder.hasNotificationPermission(this)
             if (notificationPermissionGranted) AndroidDailyReminder.restoreAfterBoot(this)
             else AndroidDailyReminder.cancel(this)
+        }
+        voicePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val vault = pendingVoiceVault
+            val entryId = pendingVoiceEntryId
+            val saved = pendingVoiceSaved
+            pendingVoiceVault = null
+            pendingVoiceEntryId = null
+            pendingVoiceSaved = null
+            if (granted && vault != null && entryId != null && saved != null) {
+                showVoiceRecordingDialog(vault, entryId, saved)
+            } else {
+                Toast.makeText(this, "Microphone permission is required to record a voice note.", Toast.LENGTH_LONG).show()
+            }
         }
         trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
         ocrScript = getSharedPreferences("lifelog_ocr", MODE_PRIVATE).getString("script", AndroidOcrProcessor.LATIN)
@@ -248,6 +268,7 @@ class MainActivity : FragmentActivity() {
                     pendingAttachmentImported = onImported
                     attachmentPicker.launch(arrayOf(mimeType))
                 },
+                onRecordVoice = { vault, entryId, onSaved -> requestVoiceRecording(vault, entryId, onSaved) },
                 onDeleteAttachments = { vault, entryId, onDeleted ->
                     lifecycleScope.launch {
                         try {
@@ -420,6 +441,77 @@ class MainActivity : FragmentActivity() {
     }
 
 
+
+    private fun requestVoiceRecording(vault: VaultEncryptedDiaryRepository, entryId: String, onSaved: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            showVoiceRecordingDialog(vault, entryId, onSaved)
+        } else {
+            pendingVoiceVault = vault
+            pendingVoiceEntryId = entryId
+            pendingVoiceSaved = onSaved
+            voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun showVoiceRecordingDialog(vault: VaultEncryptedDiaryRepository, entryId: String, onSaved: () -> Unit) {
+        val session = AndroidVoiceRecorderSession()
+        var recording = false
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Record voice note")
+            .setMessage("Up to 10 minutes. Audio is captured through an in-memory pipe and saved into the encrypted vault; no plaintext recording file is created.")
+            .setPositiveButton("Start recording", null)
+            .setNegativeButton("Cancel") { _, _ -> session.cancel() }
+            .create()
+        dialog.setOnDismissListener { session.cancel() }
+        dialog.setOnShowListener {
+            val action = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            action.setOnClickListener {
+                if (!recording) {
+                    try {
+                        session.start()
+                        recording = true
+                        action.text = "Stop & save"
+                        dialog.setMessage("Recording… Tap Stop & save when finished. Maximum duration: 10 minutes.")
+                    } catch (error: Exception) {
+                        session.cancel()
+                        Toast.makeText(this, error.message ?: "Could not start voice recording.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    var audio: ByteArray? = null
+                    try {
+                        audio = session.stop()
+                        recording = false
+                        dialog.dismiss()
+                        val bytes = requireNotNull(audio)
+                        lifecycleScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    AndroidAttachmentRepository(this@MainActivity, vault).add(
+                                        entryId,
+                                        "Voice note ${System.currentTimeMillis()}.m4a",
+                                        "audio/mp4",
+                                        bytes
+                                    )
+                                }
+                                onSaved()
+                                Toast.makeText(this@MainActivity, "Voice note encrypted and saved.", Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                Toast.makeText(this@MainActivity, error.message ?: "Could not save voice note.", Toast.LENGTH_LONG).show()
+                            } finally {
+                                bytes.fill(0)
+                            }
+                        }
+                    } catch (error: Exception) {
+                        audio?.fill(0)
+                        session.cancel()
+                        recording = false
+                        Toast.makeText(this, error.message ?: "Could not finish voice recording.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
 
     private fun exportEncryptedBackup(repository: DiaryRepository, passphrase: CharArray) {
         lifecycleScope.launch {
