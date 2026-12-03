@@ -107,7 +107,7 @@ fun SyncOptionsDialog(
                 }
                 SyncSwitch("Confirm before importing", "Show a preview and require confirmation before adding incoming records.", values, "sync.confirmBeforeImport", onSave)
                 SyncSwitch("Transfer media on Wi-Fi only", "Avoid sending large media files over Bluetooth or mobile data.", values, "sync.media.onWifiOnly", onSave)
-                Text("These choices are saved locally. They do not activate automatic sync or transfer selected categories until the authenticated pairing, sync engine, media pipeline and scheduler are connected.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text("Manual authenticated Wi-Fi sync transfers the selected diary/workspace categories and enabled attachment types when both devices approve the session. Attachments require the vault to be unlocked on both devices. Automatic background sync, Bluetooth transport and USB cable transfer are not active yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Done") }
                 }
