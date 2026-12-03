@@ -58,7 +58,12 @@ fun LifelogApp(
     onDownloadOcrModel: () -> Unit = {},
     backupStatus: String = "",
     onExportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
-    onImportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') }
+    onImportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
+    biometricAvailable: Boolean = false,
+    biometricEnrolled: Boolean = false,
+    onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
+    onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
+    onDisableBiometric: () -> Unit = {}
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -80,9 +85,12 @@ fun LifelogApp(
     var vaultConfigured by remember { mutableStateOf(false) }
     var vaultUnlocked by remember { mutableStateOf(false) }
     var vaultBusy by remember { mutableStateOf(false) }
+    var biometricEnabled by remember { mutableStateOf(biometricEnrolled) }
     var vaultMessage by remember { mutableStateOf<String?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(biometricEnrolled) { biometricEnabled = biometricEnrolled }
 
     LaunchedEffect(platformContext) {
         try {
@@ -237,6 +245,31 @@ fun LifelogApp(
                         configured = vaultConfigured,
                         busy = vaultBusy,
                         message = vaultMessage ?: storageMessage,
+                        biometricAvailable = biometricAvailable,
+                        biometricEnrolled = biometricEnabled,
+                        onBiometricUnlock = {
+                            onBiometricUnlock { masterKey, error ->
+                                if (masterKey == null) {
+                                    vaultMessage = error ?: "Biometric unlock failed. Use your passphrase."
+                                } else {
+                                    scope.launch {
+                                        vaultBusy = true
+                                        try {
+                                            val repo = repository ?: error("Local database is not ready")
+                                            repo.unlockWithPlatformMasterKey(masterKey)
+                                            loadPrivateData(repo)
+                                            vaultUnlocked = true
+                                            vaultMessage = null
+                                        } catch (failure: Exception) {
+                                            masterKey.fill(0)
+                                            repository?.lockVault()
+                                            vaultUnlocked = false
+                                            vaultMessage = failure.message ?: "Biometric unlock failed. Use your passphrase."
+                                        } finally { vaultBusy = false }
+                                    }
+                                }
+                            }
+                        },
                         onSubmit = { passphrase -> unlockOrCreateVault(passphrase, !vaultConfigured) }
                     )
                 } else {
@@ -285,7 +318,25 @@ fun LifelogApp(
                             onChangeVaultPassphrase = { changePassphraseOpen = true },
                             backupStatus = backupStatus,
                             onExportBackup = { backupDialogMode = "export" },
-                            onImportBackup = { backupDialogMode = "import" }
+                            onImportBackup = { backupDialogMode = "import" },
+                            biometricAvailable = biometricAvailable,
+                            biometricEnrolled = biometricEnabled,
+                            onEnableBiometric = {
+                                try {
+                                    val key = (repository ?: error("Vault is unavailable")).copyMasterKeyForBiometricEnrollment()
+                                    onEnableBiometric(key) { success, error ->
+                                        biometricEnabled = success
+                                        settingsMessage = error ?: if (success) "Biometric unlock enabled. Your vault passphrase remains the recovery method." else "Could not enable biometric unlock."
+                                    }
+                                } catch (error: Exception) {
+                                    settingsMessage = error.message ?: "Could not prepare biometric enrollment."
+                                }
+                            },
+                            onDisableBiometric = {
+                                onDisableBiometric()
+                                biometricEnabled = false
+                                settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
+                            }
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
