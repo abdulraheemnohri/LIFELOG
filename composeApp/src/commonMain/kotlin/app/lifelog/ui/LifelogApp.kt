@@ -63,7 +63,9 @@ fun LifelogApp(
     biometricEnrolled: Boolean = false,
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
     onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
-    onDisableBiometric: () -> Unit = {}
+    onDisableBiometric: () -> Unit = {},
+    onPickAttachment: (String) -> Unit = {},
+    onSaveAttachment: (VaultEncryptedDiaryRepository, String, String) -> Unit = { _, _, _ -> }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -338,7 +340,7 @@ fun LifelogApp(
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId -> onPickAttachment(entryId) })
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -521,7 +523,8 @@ private fun JournalScreen(
     wide: Boolean, compact: Boolean, storageMessage: String?,
     ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean,
     ocrScript: String, onOcrScriptChange: (String) -> Unit,
-    onStartOcr: (String) -> Unit, onStartOcrCamera: (String) -> Unit
+    onStartOcr: (String) -> Unit, onStartOcrCamera: (String) -> Unit,
+    onAddAttachment: (String) -> Unit
 ) {
     val filtered = entries.filter { entry ->
         search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
@@ -569,6 +572,7 @@ private fun JournalScreen(
                     if (entry.body.isNotBlank()) Text(entry.body, maxLines = 8, style = MaterialTheme.typography.bodyLarge)
                     entry.mood?.let { Text("Mood: ${it.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                     if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    OutlinedButton(onClick = { onAddAttachment(entry.id) }) { Text("＋ Add attachment") }
                 }
             }
         }
