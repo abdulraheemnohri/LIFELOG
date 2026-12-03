@@ -23,6 +23,8 @@ data class AndroidAttachmentMetadata(
 )
 
 /** Plain attachment payload exists only in memory inside an already-encrypted backup flow. */
+class AttachmentBackupConflictException(message: String) : IllegalStateException(message)
+
 data class AndroidAttachmentBackupItem(
     val id: String,
     val diaryEntryId: String,
@@ -216,8 +218,31 @@ class AndroidAttachmentRepository(
         require(item.displayName.isNotBlank() && item.displayName.length <= 240)
         require(item.mimeType.isNotBlank() && item.mimeType.length <= 160)
         require(item.bytes.isNotEmpty() && item.bytes.size <= MAX_ATTACHMENT_BYTES)
-        require(dao.findAttachment(item.id) == null) { "Attachment ID already exists." }
-        check(!store.exists(item.id)) { "An encrypted file already exists for this attachment ID; restore was stopped." }
+        val existing = dao.findAttachment(item.id)
+        if (existing != null) {
+            val metadataPlaintext = vault.decryptAttachment(metadataId(item.id), existing.metadataCiphertext)
+            val existingMetadata = try {
+                decodeMetadata(existing.id, existing.diaryEntryId, metadataPlaintext)
+            } finally {
+                metadataPlaintext.fill(0)
+            }
+            val existingBytes = store.read(item.id)
+            val identical = try {
+                existingMetadata.diaryEntryId == item.diaryEntryId &&
+                    existingMetadata.displayName == item.displayName &&
+                    existingMetadata.mimeType == item.mimeType &&
+                    existingMetadata.createdAtEpochMillis == item.createdAtEpochMillis &&
+                    existingBytes.contentEquals(item.bytes)
+            } finally {
+                existingBytes.fill(0)
+                existing.metadataCiphertext.fill(0)
+            }
+            if (identical) return false
+            throw AttachmentBackupConflictException("Attachment ID already exists with different content.")
+        }
+        if (store.exists(item.id)) {
+            throw AttachmentBackupConflictException("An encrypted file already exists for this attachment ID.")
+        }
         val metadata = AndroidAttachmentMetadata(
             item.id, item.diaryEntryId, item.displayName, item.mimeType,
             item.bytes.size.toLong(), item.createdAtEpochMillis
