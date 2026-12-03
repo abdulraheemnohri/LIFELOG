@@ -322,26 +322,17 @@ class MainActivity : FragmentActivity() {
                                 if (metadata.mimeType.startsWith("audio/")) {
                                     audioPayload = requireNotNull(bytes)
                                 }
-                                val contentUri = app.lifelog.security.AndroidAttachmentContentProvider.register(
-                                    this@MainActivity,
-                                    requireNotNull(bytes),
-                                    metadata.mimeType,
-                                    metadata.displayName
-                                )
-                                if (audioPayload == null) bytes?.fill(0)
-                                bytes = null
-                                val openIntent = Intent(Intent.ACTION_VIEW).apply {
-                                    setDataAndType(contentUri, metadata.mimeType)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, contentUri)
-                                }
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = metadata.mimeType
-                                    putExtra(Intent.EXTRA_STREAM, contentUri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, contentUri)
-                                }
                                 val isAudio = audioPayload != null
+                                val contentUri = if (!isAudio) {
+                                    app.lifelog.security.AndroidAttachmentContentProvider.register(
+                                        this@MainActivity,
+                                        requireNotNull(bytes),
+                                        metadata.mimeType,
+                                        metadata.displayName
+                                    )
+                                } else null
+                                if (contentUri != null) bytes?.fill(0)
+                                bytes = null
                                 android.app.AlertDialog.Builder(this@MainActivity)
                                     .setTitle(metadata.displayName)
                                     .setItems(if (isAudio) arrayOf("Play in LIFELOG", "Open with…", "Share…") else arrayOf("Open with…", "Share…")) { _, choice ->
@@ -354,10 +345,30 @@ class MainActivity : FragmentActivity() {
                                                 payload
                                             )
                                         } else {
+                                            val uri = contentUri ?: app.lifelog.security.AndroidAttachmentContentProvider.register(
+                                                this@MainActivity,
+                                                requireNotNull(audioPayload),
+                                                metadata.mimeType,
+                                                metadata.displayName
+                                            )
                                             audioPayload?.fill(0)
                                             audioPayload = null
                                             val openChoice = if (isAudio) choice == 1 else choice == 0
-                                            val action = if (openChoice) openIntent else Intent.createChooser(shareIntent, "Share attachment")
+                                            val externalIntent = if (openChoice) {
+                                                Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri, metadata.mimeType)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, uri)
+                                                }
+                                            } else {
+                                                Intent(Intent.ACTION_SEND).apply {
+                                                    type = metadata.mimeType
+                                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, uri)
+                                                }
+                                            }
+                                            val action = if (openChoice) externalIntent else Intent.createChooser(externalIntent, "Share attachment")
                                             runCatching { startActivity(action) }
                                                 .onFailure {
                                                     Toast.makeText(
