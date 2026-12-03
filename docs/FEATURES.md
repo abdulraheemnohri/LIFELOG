@@ -68,7 +68,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
 - Biometric unlock, proactive background/inactivity locking and recovery key flow.
 - Recurring habits, check-in history, streaks and reminders.
-- Media capture/import UI, attachment metadata persistence, media viewer, and backup/sync integration. Android encrypted attachment file storage foundation exists but is not yet connected to diary entries.
+- Android now has a Room v1→v2 migration for attachment metadata and a repository that stores display name/MIME/size metadata encrypted under the vault key, linked to a diary-entry ID. Encrypted file storage and metadata repository are foundations only: picker UI, previews/playback, automatic cleanup on diary deletion, backup inclusion and sync transfer remain pending.
 - Mood calendar heatmap, trends and mood-specific notes.
 - Time capsule encryption and authenticated unlock.
 - Encrypted backup/export/import and restore verification.
