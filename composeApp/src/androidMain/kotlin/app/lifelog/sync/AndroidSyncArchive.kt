@@ -45,19 +45,15 @@ data class SyncImportResult(
 class AndroidSyncArchiveService {
     suspend fun exportEncryptedArchive(
         repository: DiaryRepository,
-        pairingSecret: CharArray
+        pairingSecret: CharArray,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ): ByteArray {
-        val settings = repository.readSettings()
-        val snapshot = SyncArchiveSnapshot(
-            exportedAt = Clock.System.now(),
-            entries = if (settings.syncEnabled("sync.content.diary", true)) repository.listEntries() else emptyList(),
-            featureRecords = repository.listFeatureRecords().filter { it.isSelectedForSync(settings) }
-        )
-        val plain = SyncArchiveCodec.encode(snapshot)
+        val plain = exportArchiveForAuthenticatedSession(repository, attachmentRepository)
         return try {
             SyncArchiveCrypto.encrypt(plain, pairingSecret)
         } finally {
             plain.fill(0)
+            pairingSecret.fill('\u0000')
         }
     }
 
@@ -225,15 +221,30 @@ class AndroidSyncArchiveService {
     suspend fun importEncryptedArchive(
         repository: DiaryRepository,
         encryptedArchive: ByteArray,
-        pairingSecret: CharArray
+        pairingSecret: CharArray,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ): SyncImportResult {
-        val plain = SyncArchiveCrypto.decrypt(encryptedArchive, pairingSecret)
         val snapshot = try {
-            SyncArchiveCodec.decode(plain)
+            val plain = SyncArchiveCrypto.decrypt(encryptedArchive, pairingSecret)
+            try {
+                SyncArchiveCodec.decode(plain)
+            } finally {
+                plain.fill(0)
+            }
         } finally {
-            plain.fill(0)
+            pairingSecret.fill('\u0000')
         }
-        return importSnapshot(repository, snapshot)
+        try {
+            val selected = snapshot.filterBySyncSelection(repository.readSettings())
+            val records = importSnapshot(repository, selected, applySyncSelection = false)
+            if (selected.attachments.isEmpty()) return records
+            requireNotNull(attachmentRepository) {
+                "The incoming encrypted archive contains attachments. Unlock the Android vault before importing media."
+            }
+            return importSelectedAttachments(repository, selected, records, attachmentRepository)
+        } finally {
+            snapshot.attachments.forEach { it.bytes.fill(0) }
+        }
     }
 
     private suspend fun importSelectedAttachments(
