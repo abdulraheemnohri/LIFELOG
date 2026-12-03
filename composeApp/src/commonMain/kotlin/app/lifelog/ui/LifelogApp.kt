@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -110,6 +111,7 @@ fun LifelogApp(
     var featureEditorOpen by remember { mutableStateOf(false) }
     var repository by remember { mutableStateOf<VaultEncryptedDiaryRepository?>(null) }
     var vaultConfigured by remember { mutableStateOf(false) }
+    var recoveryConfigured by remember { mutableStateOf(false) }
     var vaultUnlocked by remember { mutableStateOf(false) }
     var vaultBusy by remember { mutableStateOf(false) }
     var biometricEnabled by remember { mutableStateOf(biometricEnrolled) }
@@ -128,6 +130,7 @@ fun LifelogApp(
             repo.initialize()
             repository = repo
             vaultConfigured = repo.isVaultConfigured
+            recoveryConfigured = repo.hasRecoveryCredential
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
@@ -311,6 +314,7 @@ fun LifelogApp(
                 if (!vaultUnlocked) {
                     VaultGate(
                         configured = vaultConfigured,
+                        hasRecoveryCredential = recoveryConfigured,
                         busy = vaultBusy,
                         message = vaultMessage ?: storageMessage,
                         biometricAvailable = biometricAvailable,
@@ -338,7 +342,24 @@ fun LifelogApp(
                                 }
                             }
                         },
-                        onSubmit = { passphrase -> unlockOrCreateVault(passphrase, !vaultConfigured) }
+                        onSubmit = { passphrase -> unlockOrCreateVault(passphrase, !vaultConfigured) },
+                        onRecoverySubmit = { recoveryKey ->
+                            scope.launch {
+                                vaultBusy = true
+                                try {
+                                    val repo = repository ?: error("Local database is not ready")
+                                    repo.unlockWithRecoveryCredential(recoveryKey)
+                                    loadPrivateData(repo)
+                                    vaultUnlocked = true
+                                    vaultMessage = null
+                                } catch (failure: Exception) {
+                                    recoveryKey.fill('\u0000')
+                                    repository?.lockVault()
+                                    vaultUnlocked = false
+                                    vaultMessage = failure.message ?: "Recovery key was rejected."
+                                } finally { vaultBusy = false }
+                            }
+                        }
                     )
                 } else {
                 Row(Modifier.fillMaxSize()) {
@@ -1182,14 +1203,18 @@ private fun OcrResultDialog(
 @Composable
 private fun VaultGate(
     configured: Boolean,
+    hasRecoveryCredential: Boolean,
     busy: Boolean,
     message: String?,
     biometricAvailable: Boolean,
     biometricEnrolled: Boolean,
     onBiometricUnlock: () -> Unit,
-    onSubmit: (CharArray) -> Unit
+    onSubmit: (CharArray) -> Unit,
+    onRecoverySubmit: (CharArray) -> Unit
 ) {
     var passphrase by remember(configured) { mutableStateOf("") }
+    var recoveryKey by remember(configured) { mutableStateOf("") }
+    var useRecoveryKey by remember(configured) { mutableStateOf(false) }
     var confirmation by remember(configured) { mutableStateOf("") }
     Column(
         Modifier.fillMaxSize().padding(28.dp),
@@ -1204,7 +1229,17 @@ private fun VaultGate(
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
+        if (configured && useRecoveryKey && hasRecoveryCredential) {
+            OutlinedTextField(
+                value = recoveryKey,
+                onValueChange = { recoveryKey = it.filter { ch -> ch.isLetterOrDigit() }.take(64) },
+                label = { Text("64-character recovery key") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                enabled = !busy
+            )
+        } else OutlinedTextField(
             value = passphrase,
             onValueChange = { passphrase = it },
             label = { Text("Vault passphrase") },
@@ -1231,7 +1266,22 @@ private fun VaultGate(
                 Text("Unlock with biometrics")
             }
         }
-        Button(
+        if (configured && hasRecoveryCredential) {
+            TextButton(onClick = { useRecoveryKey = !useRecoveryKey; passphrase = ""; recoveryKey = "" }, enabled = !busy) {
+                Text(if (useRecoveryKey) "Use vault passphrase instead" else "Unlock with recovery key")
+            }
+        }
+        if (configured && useRecoveryKey && hasRecoveryCredential) {
+            Button(
+                enabled = !busy && recoveryKey.length == 64,
+                onClick = {
+                    val chars = recoveryKey.toCharArray()
+                    recoveryKey = ""
+                    onRecoverySubmit(chars)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Please wait…" else "Recover LIFELOG vault") }
+        } else Button(
             enabled = !busy && passphrase.isNotEmpty() && (configured || confirmation == passphrase),
             onClick = {
                 val chars = passphrase.toCharArray()
