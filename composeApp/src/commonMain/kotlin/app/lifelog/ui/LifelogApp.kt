@@ -111,6 +111,7 @@ fun LifelogApp(
     var featureEditorOpen by remember { mutableStateOf(false) }
     var repository by remember { mutableStateOf<VaultEncryptedDiaryRepository?>(null) }
     var vaultConfigured by remember { mutableStateOf(false) }
+    var vaultSetupRequested by remember { mutableStateOf(false) }
     var recoveryConfigured by remember { mutableStateOf(false) }
     var vaultUnlocked by remember { mutableStateOf(false) }
     var vaultBusy by remember { mutableStateOf(false) }
@@ -131,6 +132,9 @@ fun LifelogApp(
             repository = repo
             vaultConfigured = repo.isVaultConfigured
             recoveryConfigured = repo.hasRecoveryCredential
+            // The vault is opt-in: first launch enters the local dashboard without a passphrase.
+            vaultUnlocked = !repo.isVaultConfigured
+            vaultSetupRequested = false
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
@@ -145,8 +149,8 @@ fun LifelogApp(
     }
 
     // Poll the controller so an idle timeout actually clears private content from the UI.
-    LaunchedEffect(repository, vaultUnlocked) {
-        if (vaultUnlocked) {
+    LaunchedEffect(repository, vaultUnlocked, vaultConfigured) {
+        if (vaultUnlocked && vaultConfigured) {
             while (true) {
                 delay(15_000)
                 if (repository?.isUnlocked != true) {
@@ -165,8 +169,8 @@ fun LifelogApp(
     }
 
     // Android Activity.onStop increments this signal before the app leaves the foreground.
-    LaunchedEffect(backgroundLockSignal) {
-        if (backgroundLockSignal > 0) {
+    LaunchedEffect(backgroundLockSignal, vaultConfigured) {
+        if (backgroundLockSignal > 0 && vaultConfigured) {
             recoveryCredentialDisplay = null
             repository?.lockVault()
             vaultUnlocked = false
@@ -200,6 +204,7 @@ fun LifelogApp(
                 vaultConfigured = true
                 loadPrivateData(repo)
                 vaultUnlocked = true
+                vaultSetupRequested = false
                 vaultMessage = null
             } catch (error: Exception) {
                 passphrase.fill('\u0000')
@@ -312,7 +317,7 @@ fun LifelogApp(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints {
                 val wide = maxWidth >= 760.dp
-                if (!vaultUnlocked) {
+                if (!vaultUnlocked && (vaultConfigured || vaultSetupRequested)) {
                     VaultGate(
                         configured = vaultConfigured,
                         hasRecoveryCredential = recoveryConfigured,
@@ -344,6 +349,11 @@ fun LifelogApp(
                             }
                         },
                         onSubmit = { passphrase -> unlockOrCreateVault(passphrase, !vaultConfigured) },
+                        onCancelSetup = {
+                            vaultSetupRequested = false
+                            vaultUnlocked = true
+                            vaultMessage = null
+                        },
                         onRecoverySubmit = { recoveryKey ->
                             scope.launch {
                                 vaultBusy = true
@@ -400,7 +410,7 @@ fun LifelogApp(
                                 )
                                 Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineSmall)
                                 Text(
-                                    if (repository == null) "Preparing your local space…" else "Private · encrypted · stored on this device",
+                                    if (repository == null) "Preparing your local space…" else if (vaultConfigured) "Private · encrypted · stored on this device" else "Local mode · vault optional",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -408,7 +418,7 @@ fun LifelogApp(
                             IconButton(onClick = { dark = !dark; persistSetting("appearance.dark", dark) }) {
                                 Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleLarge)
                             }
-                            IconButton(onClick = {
+                            if (vaultConfigured) IconButton(onClick = {
                                 repository?.lockVault()
                                 vaultUnlocked = false
                                 entries.clear()
@@ -432,7 +442,14 @@ fun LifelogApp(
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
-                            onChangeVaultPassphrase = { changePassphraseOpen = true },
+                            vaultConfigured = vaultConfigured,
+                            onChangeVaultPassphrase = {
+                                if (vaultConfigured) changePassphraseOpen = true
+                                else {
+                                    vaultSetupRequested = true
+                                    vaultUnlocked = false
+                                }
+                            },
                             hasRecoveryCredential = repository?.hasRecoveryCredential == true,
                             recoveryCredentialDisplay = recoveryCredentialDisplay,
                             onCreateRecoveryCredential = {
@@ -1212,6 +1229,7 @@ private fun VaultGate(
     biometricEnrolled: Boolean,
     onBiometricUnlock: () -> Unit,
     onSubmit: (CharArray) -> Unit,
+    onCancelSetup: () -> Unit,
     onRecoverySubmit: (CharArray) -> Unit
 ) {
     var passphrase by remember(configured) { mutableStateOf("") }
@@ -1295,10 +1313,13 @@ private fun VaultGate(
         ) {
             Text(if (busy) "Please wait…" else if (configured) "Unlock LIFELOG" else "Create encrypted vault")
         }
-        if (!configured) Text(
-            "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe.",
-            style = MaterialTheme.typography.bodySmall
-        )
+        if (!configured) {
+            Text(
+                "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            TextButton(onClick = onCancelSetup, enabled = !busy) { Text("Not now — continue without vault") }
+        }
     }
 }
 
@@ -1312,6 +1333,7 @@ private fun SettingsScreen(
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit,
+    vaultConfigured: Boolean,
     onChangeVaultPassphrase: () -> Unit,
     hasRecoveryCredential: Boolean,
     recoveryCredentialDisplay: String?,
@@ -1379,14 +1401,20 @@ private fun SettingsScreen(
             item { OutlinedButton(onClick = onEnableBiometric, enabled = biometricAvailable, modifier = Modifier.fillMaxWidth()) { Text("Enable biometric unlock") } }
         }
         item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
-        item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
-        item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
-        item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
-        item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
-        item {
-            SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
+        if (vaultConfigured) {
+            item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
+            item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
+            item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
+            item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
+            item {
+                SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
+            }
+            item { OutlinedButton(onClick = onCreateRecoveryCredential, modifier = Modifier.fillMaxWidth()) { Text(if (hasRecoveryCredential) "Generate replacement recovery key" else "Generate recovery key") } }
+        } else {
+            item { SettingRow("Encrypted vault", "Off. Your diary stays local but is not encrypted with a vault passphrase. You can enable encryption later; existing records will be migrated.") }
+            item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Enable encrypted vault") } }
+            item { SettingRow("Attachments", "Encrypted attachments, voice notes and video imports require the vault to be enabled.") }
         }
-        item { OutlinedButton(onClick = onCreateRecoveryCredential, modifier = Modifier.fillMaxWidth()) { Text(if (hasRecoveryCredential) "Generate replacement recovery key" else "Generate recovery key") } }
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
         item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
