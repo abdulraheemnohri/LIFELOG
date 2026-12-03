@@ -70,6 +70,7 @@ class AndroidSyncArchiveService {
             SyncArchiveCrypto.encrypt(plain, backupPassphrase)
         } finally {
             plain.fill(0)
+            backupPassphrase.fill('\u0000')
         }
     }
 
@@ -79,11 +80,15 @@ class AndroidSyncArchiveService {
         encryptedBackup: ByteArray,
         backupPassphrase: CharArray
     ): SyncImportResult {
-        val plain = SyncArchiveCrypto.decrypt(encryptedBackup, backupPassphrase)
         val snapshot = try {
-            SyncArchiveCodec.decode(plain)
+            val plain = SyncArchiveCrypto.decrypt(encryptedBackup, backupPassphrase)
+            try {
+                SyncArchiveCodec.decode(plain)
+            } finally {
+                plain.fill(0)
+            }
         } finally {
-            plain.fill(0)
+            backupPassphrase.fill('\u0000')
         }
         return importSnapshot(repository, snapshot, applySyncSelection = false)
     }
