@@ -158,3 +158,8 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The captured file is briefly plaintext in private cache while the camera records and while import runs. This is not equivalent to direct-to-encrypted streaming. If the process is killed, stale capture cache files are removed after 24 hours on the next app launch.
 - Video attachments now offer in-app playback with play/pause/resume, seek, elapsed/total time and replay using `MediaPlayer` plus a custom in-memory `MediaDataSource`. Decrypted video bytes are held in bounded memory and wiped when playback closes; external Open / share remains available.
 - Device QA is required for camera-app compatibility, capture cancellation, 25 MiB rejection, process death cleanup, codecs, seek behavior, rotation and audio playback. No physical-device test is claimed.
+
+## Mood calendar and habit streaks
+- Mood workspace includes a navigable Monday-first month calendar with day selection, mood tint, entry counts and month totals. It uses only journal entries with a recorded mood and aggregates multiple moods per day deterministically.
+- Goals & habits supports a daily **Mark today done** check-in per saved goal/habit, current streak, best streak and total check-ins. Check-ins are stored as ordinary vault-protected workspace records with stable habit/date IDs, so repeat taps do not duplicate a day. Check-ins are excluded from goal completion totals and the main timeline.
+- Analytics are local and rule-based. Streak logic counts through today when checked in, otherwise through yesterday; duplicate dates count once. No cloud service or AI is required.
