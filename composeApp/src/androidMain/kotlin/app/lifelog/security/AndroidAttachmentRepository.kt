@@ -181,6 +181,72 @@ class AndroidAttachmentRepository(
         }
     }
 
+    /** Exports every attachment as bounded plaintext bytes for immediate archive encryption. */
+    suspend fun exportAllForBackup(): List<AndroidAttachmentBackupItem> {
+        val output = mutableListOf<AndroidAttachmentBackupItem>()
+        try {
+            dao.listAllAttachments().forEach { row ->
+                val metadataPlaintext = vault.decryptAttachment(metadataId(row.id), row.metadataCiphertext)
+                val metadata = try {
+                    decodeMetadata(row.id, row.diaryEntryId, metadataPlaintext)
+                } finally {
+                    metadataPlaintext.fill(0)
+                }
+                val bytes = read(row.id)
+                output += AndroidAttachmentBackupItem(
+                    id = metadata.id,
+                    diaryEntryId = metadata.diaryEntryId,
+                    displayName = metadata.displayName,
+                    mimeType = metadata.mimeType,
+                    createdAtEpochMillis = metadata.createdAtEpochMillis,
+                    bytes = bytes
+                )
+            }
+            return output
+        } catch (failure: Throwable) {
+            output.forEach { it.bytes.fill(0) }
+            throw failure
+        }
+    }
+
+    /** Restores one attachment without overwriting an existing ID or orphaned encrypted file. */
+    suspend fun restoreFromBackup(item: AndroidAttachmentBackupItem): Boolean {
+        require(item.id.isNotBlank() && item.id.length <= 200)
+        require(item.diaryEntryId.isNotBlank() && item.diaryEntryId.length <= 200)
+        require(item.displayName.isNotBlank() && item.displayName.length <= 240)
+        require(item.mimeType.isNotBlank() && item.mimeType.length <= 160)
+        require(item.bytes.isNotEmpty() && item.bytes.size <= MAX_ATTACHMENT_BYTES)
+        require(dao.findAttachment(item.id) == null) { "Attachment ID already exists." }
+        check(!store.exists(item.id)) { "An encrypted file already exists for this attachment ID; restore was stopped." }
+        val metadata = AndroidAttachmentMetadata(
+            item.id, item.diaryEntryId, item.displayName, item.mimeType,
+            item.bytes.size.toLong(), item.createdAtEpochMillis
+        )
+        val metadataPlaintext = encodeMetadata(metadata)
+        val encryptedMetadata = try {
+            vault.encryptAttachment(metadataId(item.id), metadataPlaintext)
+        } finally {
+            metadataPlaintext.fill(0)
+        }
+        store.save(item.id, item.bytes)
+        try {
+            dao.insertAttachment(
+                RoomMediaAttachment(
+                    id = item.id,
+                    diaryEntryId = item.diaryEntryId,
+                    metadataCiphertext = encryptedMetadata,
+                    createdAt = item.createdAtEpochMillis.toString()
+                )
+            )
+            return true
+        } catch (failure: Throwable) {
+            store.delete(item.id)
+            throw failure
+        } finally {
+            encryptedMetadata.fill(0)
+        }
+    }
+
     private suspend fun requireKnown(id: String): RoomMediaAttachment {
         require(id.isNotBlank() && id.length <= 200)
         return dao.findAttachment(id) ?: throw IllegalArgumentException("Attachment metadata was not found.")
