@@ -47,6 +47,36 @@ class VaultControllerTest {
         assertEquals(VaultState.LOCKED, controller.state)
     }
     @Test
+    fun platformAuthenticatedKeyCreatesIndependentSessionCopy() {
+        var now = 50L
+        val created = VaultManager().create("correct horse battery staple".toCharArray())
+        val suppliedKey = created.session.useKey { it.copyOf() }
+        val plain = "biometric unlocked content".encodeToByteArray()
+        val codec = EncryptedRecordCodec()
+        val sealed = created.session.useKey { codec.encrypt(it, "diary_entry", "bio-1", 1, plain) }
+        val controller = VaultController(nowMillis = { now })
+        try {
+            controller.unlockWithMasterKey(suppliedKey)
+            suppliedKey.fill(0)
+            assertContentEquals(plain, controller.decryptRecord("diary_entry", "bio-1", 1, sealed))
+            now += 1
+            assertEquals(VaultState.UNLOCKED, controller.state)
+        } finally {
+            created.session.destroy()
+            controller.lock()
+            suppliedKey.fill(0)
+            sealed.fill(0)
+        }
+    }
+
+    @Test
+    fun invalidPlatformKeyLeavesVaultLocked() {
+        val controller = VaultController(nowMillis = { 0L })
+        controller.create("correct horse battery staple".toCharArray())
+        assertFails { controller.unlockWithMasterKey(ByteArray(16)) }
+        assertEquals(VaultState.LOCKED, controller.state)
+    }
+    @Test
     fun appliesUpdatedIdleTimeoutWithoutResettingLastActivity() {
         var now = 0L
         val controller = VaultController(nowMillis = { now }, idleTimeoutMillis = 60_000L)
