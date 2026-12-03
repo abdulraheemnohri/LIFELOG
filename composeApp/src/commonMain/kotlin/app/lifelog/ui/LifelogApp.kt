@@ -167,6 +167,7 @@ fun LifelogApp(
     // Android Activity.onStop increments this signal before the app leaves the foreground.
     LaunchedEffect(backgroundLockSignal) {
         if (backgroundLockSignal > 0) {
+            recoveryCredentialDisplay = null
             repository?.lockVault()
             vaultUnlocked = false
             entries.clear()
@@ -442,6 +443,7 @@ fun LifelogApp(
                                     scope.launch {
                                         try {
                                             recoveryCredentialDisplay = activeVault.createRecoveryCredential()
+                                            recoveryConfigured = true
                                             settingsMessage = null
                                         } catch (error: Exception) {
                                             settingsMessage = "Recovery key could not be created: ${error.message ?: "storage error"}"
