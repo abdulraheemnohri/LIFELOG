@@ -55,6 +55,39 @@ class AndroidSyncArchiveService {
         }
     }
 
+    /** Export a complete local backup encrypted with a user-supplied backup passphrase. */
+    suspend fun exportEncryptedBackup(
+        repository: DiaryRepository,
+        backupPassphrase: CharArray
+    ): ByteArray {
+        val snapshot = SyncArchiveSnapshot(
+            exportedAt = Clock.System.now(),
+            entries = repository.listEntries(),
+            featureRecords = repository.listFeatureRecords()
+        )
+        val plain = SyncArchiveCodec.encode(snapshot)
+        return try {
+            SyncArchiveCrypto.encrypt(plain, backupPassphrase)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    /** Restore a complete encrypted backup additively; no existing record is overwritten. */
+    suspend fun importEncryptedBackup(
+        repository: DiaryRepository,
+        encryptedBackup: ByteArray,
+        backupPassphrase: CharArray
+    ): SyncImportResult {
+        val plain = SyncArchiveCrypto.decrypt(encryptedBackup, backupPassphrase)
+        val snapshot = try {
+            SyncArchiveCodec.decode(plain)
+        } finally {
+            plain.fill(0)
+        }
+        return importSnapshot(repository, snapshot, applySyncSelection = false)
+    }
+
     /**
      * Imports only new records. Identical IDs/content are ignored. Same-ID/different-content
      * records are reported as conflicts and are never silently overwritten.
