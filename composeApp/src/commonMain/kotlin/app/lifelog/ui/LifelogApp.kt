@@ -1241,7 +1241,7 @@ private fun FeatureScreen(
                                 Text(habit.title, style = MaterialTheme.typography.titleMedium)
                                 Text("Schedule: ${FeatureWorkspaceAnalytics.habitScheduleLabel(habit)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Text("${progress.currentStreak} day streak · best ${progress.longestStreak} · ${progress.totalCheckIns} total check-ins", style = MaterialTheme.typography.bodyMedium)
-                                Text("Last 7 days: ${progress.checkInsLastSevenDays}/7 completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("Last 7 days: ${progress.checkInsLastSevenDays}/${progress.scheduledDaysLastSevenDays} scheduled days completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 Button(onClick = { onCheckIn(habit) }, enabled = !progress.completedToday) {
                                     Text(if (progress.completedToday) "Done today ✓" else "Mark today done")
                                 }
@@ -1325,7 +1325,7 @@ private fun FeatureRecordDialog(
     var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot { it.startsWith("habit-days:") }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
-        mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split(',')?.joinToString(", ").orEmpty())
+        mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
     }
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onDismiss) {
@@ -1359,7 +1359,7 @@ private fun FeatureRecordDialog(
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
                             else -> {
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
-                                    .takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "habit-days:")
+                                    .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
                                 onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag)).joinToString(", "))
                             }
                         }
