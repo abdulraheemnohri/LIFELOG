@@ -27,6 +27,21 @@ class VaultManagerTest {
     }
 
     @Test
+    fun createAndUnlockClearCallerPassphraseArrays() {
+        val manager = VaultManager()
+        val createPassphrase = "correct horse battery staple".toCharArray()
+        val created = manager.create(createPassphrase)
+        assertContentEquals(CharArray(createPassphrase.size) { '\u0000' }, createPassphrase)
+
+        val unlockPassphrase = "correct horse battery staple".toCharArray()
+        val unlocked = manager.unlock(unlockPassphrase, created.envelope)
+        assertContentEquals(CharArray(unlockPassphrase.size) { '\u0000' }, unlockPassphrase)
+
+        created.session.destroy()
+        unlocked.destroy()
+    }
+
+    @Test
     fun createsDifferentSaltAndNonceForEachVault() {
         val manager = VaultManager()
         val first = manager.create("correct horse battery staple".toCharArray())
