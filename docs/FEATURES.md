@@ -57,7 +57,7 @@ This document distinguishes working local functionality from roadmap items. A na
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
 - Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
-- Android biometric unlock is optional and implemented using a strong-biometric-bound Keystore wrapper; physical-device validation is outstanding. Notification scheduling and background sync are not implemented. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
+- Android biometric unlock is optional and implemented using a strong-biometric-bound Keystore wrapper; physical-device validation is outstanding. Android daily reminders now use an inexact AlarmManager schedule, a runtime notification-permission request on Android 13+, a private notification channel, and reboot rescheduling. Background sync is not implemented. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
 
 ## Branding
 - Added a LIFELOG vector launcher icon to the Android application manifest.
@@ -106,3 +106,11 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Restore requires the unlocked Android vault, validates attachment-to-entry references, enforces a 25 MiB per-file and 120 MiB total media limit, and preserves attachment IDs.
 - Restore is additive: identical attachment IDs/content are counted as unchanged; different content under an existing ID is reported as a conflict; conflicting diary-entry records do not receive their archived attachments. New attachment writes are cleaned up if a later attachment write fails.
 - Attachment sync over the authenticated Wi-Fi session, Windows attachment interoperability and physical-device restore validation remain pending.
+
+
+### Android daily reminders and permissions
+- Settings exposes an enable/disable switch and local-time choices for the daily diary reminder.
+- Android 13+ requests POST_NOTIFICATIONS only when the user enables reminders; denial leaves the reminder preference saved but no alarm is scheduled until permission is granted.
+- Reminders use an inexact daily RTC alarm (no exact-alarm permission), a dedicated notification channel, a generic notification that contains no diary content, and a boot receiver that restores the next alarm after restart.
+- The reminder schedule is duplicated in app-private preferences for reliable boot restoration; the selected state and time are also persisted in the local settings repository.
+- LIFELOG does not request camera or broad photo/media permissions for OCR/attachments; it uses system pickers and the scanner-owned camera flow. Bluetooth permissions are declared for future supported Bluetooth transport, but Bluetooth transport is not yet active.
