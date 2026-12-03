@@ -779,8 +779,10 @@ private fun JournalScreen(
     onToggleAttachments: (String) -> Unit,
     onPreviewAttachment: (String, String) -> Unit
 ) {
+    var showSavedOnly by remember { mutableStateOf(false) }
     val filtered = entries.filter { entry ->
-        search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
+        (!showSavedOnly || entry.isFavorite) &&
+            (search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) })
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = if (wide) 32.dp else 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         item {
@@ -844,6 +846,24 @@ private fun JournalScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
             )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = !showSavedOnly,
+                    onClick = { showSavedOnly = false },
+                    label = { Text("All memories · ${entries.size}") }
+                )
+                FilterChip(
+                    selected = showSavedOnly,
+                    onClick = { showSavedOnly = true },
+                    label = { Text("★ Saved · ${entries.count { it.isFavorite }}") }
+                )
+            }
         }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
