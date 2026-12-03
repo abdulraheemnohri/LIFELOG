@@ -71,7 +71,7 @@ class VaultEncryptedDiaryRepositoryTest {
         )
         storage.saveEntry(firstEntry)
         storage.saveEntry(secondEntry)
-        storage.failOnEntrySaveNumber = 2
+        storage.failOnEntrySaveNumber = 4
 
         val interrupted = VaultEncryptedDiaryRepository(storage) { 1000L }
         interrupted.initialize()
