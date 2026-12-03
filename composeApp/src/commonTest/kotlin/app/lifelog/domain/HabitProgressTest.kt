@@ -92,4 +92,45 @@ class HabitProgressTest {
         assertEquals("Every day", FeatureWorkspaceAnalytics.habitScheduleLabel(habit))
     }
 
+    @Test
+    fun weeklyScheduleSkipsRestDaysWhenCalculatingStreakAndConsistency() {
+        val habit = FeatureRecord(
+            id = "scheduled-walk",
+            feature = LifelogFeature.GOALS,
+            title = "Walk",
+            createdAt = Instant.parse("2026-11-30T12:00:00Z"),
+            tags = listOf("habit-days:MON+WED+FRI")
+        )
+        val records = listOf(
+            habit,
+            checkIn("mon", "2026-11-30", "scheduled-walk"),
+            checkIn("wed", "2026-12-02", "scheduled-walk")
+        )
+        val progress = FeatureWorkspaceAnalytics.habitProgress(records, "scheduled-walk", "2026-12-03")
+        assertEquals(2, progress.currentStreak)
+        assertEquals(2, progress.longestStreak)
+        assertEquals(2, progress.checkInsLastSevenDays)
+        assertEquals(3, progress.scheduledDaysLastSevenDays)
+        assertFalse(progress.completedToday)
+    }
+
+    @Test
+    fun missedScheduledDayBreaksStreakButRestDaysDoNot() {
+        val habit = FeatureRecord(
+            id = "scheduled-read",
+            feature = LifelogFeature.GOALS,
+            title = "Read",
+            createdAt = Instant.parse("2026-11-30T12:00:00Z"),
+            tags = listOf("habit-days:MON+WED+FRI")
+        )
+        val records = listOf(
+            habit,
+            checkIn("fri", "2026-11-27", "scheduled-read"),
+            checkIn("mon", "2026-11-30", "scheduled-read")
+        )
+        val progress = FeatureWorkspaceAnalytics.habitProgress(records, "scheduled-read", "2026-12-03")
+        assertEquals(0, progress.currentStreak)
+        assertEquals(2, progress.longestStreak)
+    }
+
 }
