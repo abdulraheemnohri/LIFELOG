@@ -37,10 +37,14 @@ class AndroidVoiceRecorderSession {
                             val count = input.read(buffer)
                             if (count < 0) break
                             synchronized(output) {
-                                if (output.size().toLong() + count > MAX_BYTES) {
-                                    throw IOException("Voice recording exceeded the 25 MiB attachment limit.")
+                                if (readerFailure.get() != null) {
+                                    // Keep draining the pipe after a limit/error so MediaRecorder
+                                    // cannot deadlock on a full pipe while the user stops capture.
+                                } else if (output.size().toLong() + count > MAX_BYTES) {
+                                    readerFailure.compareAndSet(null, IOException("Voice recording exceeded the 25 MiB attachment limit."))
+                                } else {
+                                    output.write(buffer, 0, count)
                                 }
-                                output.write(buffer, 0, count)
                             }
                         }
                     } finally {
@@ -82,19 +86,32 @@ class AndroidVoiceRecorderSession {
         active = false
         val media = recorder
         recorder = null
+        var stopFailure: Throwable? = null
         try {
             media?.stop()
+        } catch (error: Throwable) {
+            stopFailure = error
         } finally {
             media?.release()
-            pipeWrite?.close()
+            runCatching { pipeWrite?.close() }
             pipeWrite = null
         }
         reader?.join(10_000)
-        check(reader?.isAlive != true) { "Audio stream did not finish safely." }
+        if (reader?.isAlive == true) {
+            closePipe()
+            reader?.join(1_000)
+            synchronized(output) { output.reset() }
+            reader = null
+            throw IOException("Audio stream did not finish safely.")
+        }
         reader = null
-        pipeRead?.close()
+        runCatching { pipeRead?.close() }
         pipeRead = null
-        readerFailure.get()?.let { throw IOException("Could not capture voice recording.", it) }
+        val failure = readerFailure.get() ?: stopFailure
+        if (failure != null) {
+            synchronized(output) { output.reset() }
+            throw IOException("Could not capture voice recording.", failure)
+        }
         val bytes = synchronized(output) { output.toByteArray() }
         synchronized(output) { output.reset() }
         require(bytes.isNotEmpty()) { "Recording was empty. Please try again." }
