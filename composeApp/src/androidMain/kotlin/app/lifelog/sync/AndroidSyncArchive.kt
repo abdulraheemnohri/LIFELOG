@@ -172,13 +172,31 @@ class AndroidSyncArchiveService {
         val savedEntryIds = mutableListOf<String>()
         val savedFeatureIds = mutableListOf<String>()
         try {
-            newEntries.forEach { repository.saveEntry(it); savedEntryIds += it.id }
-            newFeatures.forEach { repository.saveFeatureRecord(it); savedFeatureIds += it.id }
+            newEntries.forEach {
+                // Register before the write: a repository may persist and then throw.
+                savedEntryIds += it.id
+                repository.saveEntry(it)
+            }
+            newFeatures.forEach {
+                savedFeatureIds += it.id
+                repository.saveFeatureRecord(it)
+            }
         } catch (failure: Throwable) {
-            // Best-effort rollback. Existing records are never updated by this import path.
-            savedFeatureIds.asReversed().forEach { runCatching { repository.deleteFeatureRecord(it) } }
-            savedEntryIds.asReversed().forEach { runCatching { repository.deleteEntry(it) } }
-            throw IllegalStateException("Sync import failed; newly added records were rolled back where possible.", failure)
+            // Existing records are never updated. Report every rollback failure explicitly.
+            val rollbackFailures = mutableListOf<Throwable>()
+            savedFeatureIds.asReversed().forEach { id ->
+                runCatching { repository.deleteFeatureRecord(id) }.onFailure(rollbackFailures::add)
+            }
+            savedEntryIds.asReversed().forEach { id ->
+                runCatching { repository.deleteEntry(id) }.onFailure(rollbackFailures::add)
+            }
+            rollbackFailures.forEach(failure::addSuppressed)
+            val message = if (rollbackFailures.isEmpty()) {
+                "Backup restore failed. Newly added records were rolled back."
+            } else {
+                "Backup restore failed and rollback was incomplete; " + rollbackFailures.size + " cleanup operation(s) also failed. Review local records before retrying."
+            }
+            throw IllegalStateException(message, failure)
         }
 
         return SyncImportResult(
