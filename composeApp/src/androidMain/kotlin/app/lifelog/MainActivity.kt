@@ -105,6 +105,11 @@ class MainActivity : FragmentActivity() {
     private var pendingVoiceVault: VaultEncryptedDiaryRepository? = null
     private var pendingVoiceEntryId: String? = null
     private var pendingVoiceSaved: (() -> Unit)? = null
+    private lateinit var videoCaptureLauncher: ActivityResultLauncher<Intent>
+    private var pendingVideoFile: File? = null
+    private var pendingVideoVault: VaultEncryptedDiaryRepository? = null
+    private var pendingVideoEntryId: String? = null
+    private var pendingVideoSaved: (() -> Unit)? = null
     private var notificationPermissionGranted by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,6 +131,37 @@ class MainActivity : FragmentActivity() {
                 showVoiceRecordingDialog(vault, entryId, saved)
             } else {
                 Toast.makeText(this, "Microphone permission is required to record a voice note.", Toast.LENGTH_LONG).show()
+            }
+        }
+        videoCaptureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val file = pendingVideoFile
+            val vault = pendingVideoVault
+            val entryId = pendingVideoEntryId
+            val saved = pendingVideoSaved
+            pendingVideoFile = null
+            pendingVideoVault = null
+            pendingVideoEntryId = null
+            pendingVideoSaved = null
+            if (result.resultCode == RESULT_OK && file != null && file.isFile && file.length() > 0L && vault != null && entryId != null && saved != null) {
+                lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            AndroidAttachmentRepository(this@MainActivity, vault).addFromUri(
+                                entryId,
+                                Uri.fromFile(file)
+                            )
+                        }
+                        saved()
+                        Toast.makeText(this@MainActivity, "Video encrypted and saved to the diary.", Toast.LENGTH_SHORT).show()
+                    } catch (error: Exception) {
+                        Toast.makeText(this@MainActivity, error.message ?: "Could not import captured video.", Toast.LENGTH_LONG).show()
+                    } finally {
+                        file.delete()
+                    }
+                }
+            } else {
+                file?.delete()
+                if (result.resultCode == RESULT_OK) Toast.makeText(this, "Video capture returned no usable file.", Toast.LENGTH_LONG).show()
             }
         }
         trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
@@ -269,6 +305,7 @@ class MainActivity : FragmentActivity() {
                     attachmentPicker.launch(arrayOf(mimeType))
                 },
                 onRecordVoice = { vault, entryId, onSaved -> requestVoiceRecording(vault, entryId, onSaved) },
+                onCaptureVideo = { vault, entryId, onSaved -> startVideoCapture(vault, entryId, onSaved) },
                 onDeleteAttachments = { vault, entryId, onDeleted ->
                     lifecycleScope.launch {
                         try {
@@ -471,6 +508,42 @@ class MainActivity : FragmentActivity() {
     }
 
 
+
+    private fun startVideoCapture(vault: VaultEncryptedDiaryRepository, entryId: String, onSaved: () -> Unit) {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            Toast.makeText(this, "No camera is available on this device.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val captureIntent = Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+        if (captureIntent.resolveActivity(packageManager) == null) {
+            Toast.makeText(this, "No compatible camera app is installed.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val directory = File(cacheDir, "video_capture").apply { mkdirs() }
+        val file = File.createTempFile("lifelog_video_", ".mp4", directory)
+        val outputUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        pendingVideoFile = file
+        pendingVideoVault = vault
+        pendingVideoEntryId = entryId
+        pendingVideoSaved = onSaved
+        val intent = captureIntent.apply {
+            putExtra(android.provider.MediaStore.EXTRA_OUTPUT, outputUri)
+            putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 120)
+            putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 0)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = android.content.ClipData.newUri(contentResolver, "LIFELOG video capture", outputUri)
+        }
+        try {
+            videoCaptureLauncher.launch(intent)
+        } catch (error: Exception) {
+            pendingVideoFile = null
+            pendingVideoVault = null
+            pendingVideoEntryId = null
+            pendingVideoSaved = null
+            file.delete()
+            Toast.makeText(this, error.message ?: "Could not start video capture.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private fun requestVoiceRecording(vault: VaultEncryptedDiaryRepository, entryId: String, onSaved: () -> Unit) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
