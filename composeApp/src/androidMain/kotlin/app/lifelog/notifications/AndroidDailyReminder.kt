@@ -21,6 +21,7 @@ object AndroidDailyReminder {
     const val CHANNEL_ID = "lifelog_daily_reminder"
     private const val ALARM_ACTION = "app.lifelog.action.DAILY_REMINDER"
     private const val SNOOZE_ACTION = "app.lifelog.action.SNOOZE_DAILY_REMINDER"
+    private const val SNOOZE_FIRE_ACTION = "app.lifelog.action.DAILY_REMINDER_SNOOZE_FIRE"
     private const val NOTIFICATION_ID = 7301
     private const val SNOOZE_REQUEST_CODE = 7302
     private const val SNOOZE_MINUTES = 10L
@@ -86,7 +87,7 @@ object AndroidDailyReminder {
     }
 
     internal fun scheduleSnooze(context: Context) {
-        val intent = Intent(context, AndroidDailyReminderReceiver::class.java).setAction(SNOOZE_ACTION)
+        val intent = Intent(context, AndroidDailyReminderReceiver::class.java).setAction(SNOOZE_FIRE_ACTION)
         val pending = PendingIntent.getBroadcast(context, SNOOZE_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val triggerAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
         context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
