@@ -7,6 +7,8 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -86,6 +88,7 @@ class AndroidAttachmentContentProvider : ContentProvider() {
 
     companion object {
         private val payloads = ConcurrentHashMap<String, Payload>()
+        private const val PAYLOAD_TTL_MILLIS = 5 * 60 * 1000L
 
         fun register(context: Context, bytes: ByteArray, mimeType: String, displayName: String): Uri {
             require(bytes.isNotEmpty()) { "Attachment is empty." }
@@ -93,6 +96,7 @@ class AndroidAttachmentContentProvider : ContentProvider() {
             val safeMime = mimeType.takeIf { it.matches(Regex("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+")) }
                 ?: "application/octet-stream"
             payloads[token] = Payload(bytes.copyOf(), safeMime, displayName.take(240))
+            Handler(Looper.getMainLooper()).postDelayed({ payloads.remove(token)?.bytes?.fill(0) }, PAYLOAD_TTL_MILLIS)
             return Uri.Builder()
                 .scheme("content")
                 .authority("${context.packageName}.attachments")
