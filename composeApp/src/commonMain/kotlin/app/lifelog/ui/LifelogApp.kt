@@ -780,9 +780,15 @@ private fun JournalScreen(
     onPreviewAttachment: (String, String) -> Unit
 ) {
     var showSavedOnly by remember { mutableStateOf(false) }
-    val filtered = entries.filter { entry ->
+    var sortOrder by remember { mutableStateOf("newest") }
+    val matchingEntries = entries.filter { entry ->
         (!showSavedOnly || entry.isFavorite) &&
             (search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) })
+    }
+    val filtered = when (sortOrder) {
+        "oldest" -> matchingEntries.sortedBy { it.createdAt }
+        "saved" -> matchingEntries.sortedWith(compareByDescending<DiaryEntry> { it.isFavorite }.thenByDescending { it.createdAt })
+        else -> matchingEntries.sortedByDescending { it.createdAt }
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = if (wide) 32.dp else 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         item {
@@ -863,6 +869,17 @@ private fun JournalScreen(
                     onClick = { showSavedOnly = true },
                     label = { Text("★ Saved · ${entries.count { it.isFavorite }}") }
                 )
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(selected = sortOrder == "newest", onClick = { sortOrder = "newest" }, label = { Text("Newest") })
+                FilterChip(selected = sortOrder == "oldest", onClick = { sortOrder = "oldest" }, label = { Text("Oldest") })
+                FilterChip(selected = sortOrder == "saved", onClick = { sortOrder = "saved" }, label = { Text("Saved first") })
             }
         }
         item {
