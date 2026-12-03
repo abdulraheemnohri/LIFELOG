@@ -80,8 +80,36 @@ class AndroidAttachmentRepository(
     }
 
     suspend fun read(attachmentId: String): ByteArray {
-        requireKnown(attachmentId)
-        return store.read(attachmentId)
+        val row = requireKnown(attachmentId)
+        val metadataPlaintext = vault.decryptAttachment(metadataId(row.id), row.metadataCiphertext)
+        val metadata = try {
+            decodeMetadata(row.id, row.diaryEntryId, metadataPlaintext)
+        } finally {
+            metadataPlaintext.fill(0)
+        }
+        val content = store.read(attachmentId)
+        if (content.size.toLong() != metadata.sizeBytes) {
+            content.fill(0)
+            throw IllegalStateException("Attachment size does not match its authenticated metadata.")
+        }
+        return content
+    }
+
+    /**
+     * Removes metadata rows whose encrypted media file is missing. Safe to call after
+     * interrupted writes/restores; it never silently recreates or overwrites media.
+     */
+    suspend fun reconcileEntry(diaryEntryId: String): Int {
+        require(diaryEntryId.isNotBlank() && diaryEntryId.length <= 200)
+        var removed = 0
+        dao.listAttachments(diaryEntryId).forEach { row ->
+            if (!store.exists(row.id)) {
+                dao.deleteAttachment(row.id)
+                row.metadataCiphertext.fill(0)
+                removed++
+            }
+        }
+        return removed
     }
 
     suspend fun delete(attachmentId: String) {
