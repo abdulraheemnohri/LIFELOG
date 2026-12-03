@@ -1,5 +1,14 @@
 # LIFELOG Security Design
 
+## Android biometric vault unlock
+
+- Optional Android-only biometric unlock uses an Android Keystore AES-256-GCM wrapping key configured for strong biometric authentication on every use.
+- Only the encrypted vault master key and its GCM nonce are stored in app-private preferences; the Keystore wrapping key is non-exportable.
+- The biometric prompt releases a temporary master-key copy into the existing in-memory vault session. The repository clears the supplied key array after transferring it.
+- The original passphrase-wrapped vault envelope remains authoritative for recovery. Disabling biometrics removes only the biometric wrapper and does not change diary ciphertext or the vault passphrase.
+- Biometric enrollment changes invalidate the Keystore wrapper. In that case LIFELOG falls back to passphrase unlock; the user can then enrol biometrics again.
+- Biometric unlock is optional and unavailable on devices without an enrolled strong biometric. Windows continues to use the vault passphrase.
+
 ## Security goals
 Protect diary text, media, backups, and sync payloads from network observers, relay operators, and unauthorized paired devices. This does not protect plaintext from malware on an unlocked device, a compromised operating system, screenshots, or someone using an already-unlocked session.
 
