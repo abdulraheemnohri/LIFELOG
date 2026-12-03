@@ -97,14 +97,16 @@ object FeatureWorkspaceAnalytics {
             .toSet()
         val todayDate = runCatching { LocalDate.parse(today) }.getOrNull()
             ?: return HabitProgress(dates.size, 0, longestStreak(dates), false, 0, 0)
+        // A future-dated check-in must never inflate completed-day or streak metrics.
+        val completedDates = dates.filterTo(mutableSetOf()) { it <= todayDate }
         val habit = records.firstOrNull { it.id == habitId && it.feature == LifelogFeature.GOALS }
         val scheduledDays = habit?.let(::scheduledWeekdays).orEmpty()
         fun isScheduled(date: LocalDate): Boolean =
             scheduledDays.isEmpty() || date.dayOfWeek.name.take(3) in scheduledDays
-        val completedToday = todayDate in dates
+        val completedToday = todayDate in completedDates
         val windowDates = (0..6).map { offset -> todayDate.plus(kotlinx.datetime.DatePeriod(days = -offset)) }
         val scheduledDaysLastSevenDays = windowDates.count(::isScheduled)
-        val checkInsLastSevenDays = windowDates.count { it in dates && isScheduled(it) }
+        val checkInsLastSevenDays = windowDates.count { it in completedDates && isScheduled(it) }
         // For legacy habits without an explicit schedule, an unchecked current day
         // remains pending until it is completed; yesterday's streak is preserved.
         // Explicit schedules still evaluate the most recent scheduled opportunity.
@@ -115,13 +117,13 @@ object FeatureWorkspaceAnalytics {
         var examined = 0
         while (examined < 3660) {
             if (isScheduled(cursor)) {
-                if (cursor in dates) current++ else break
+                if (cursor in completedDates) current++ else break
             }
             cursor = cursor.plus(kotlinx.datetime.DatePeriod(days = -1))
             examined++
         }
-        val longest = longestScheduledStreak(dates, ::isScheduled)
-        return HabitProgress(dates.size, current, longest, completedToday, checkInsLastSevenDays, scheduledDaysLastSevenDays)
+        val longest = longestScheduledStreak(completedDates, ::isScheduled)
+        return HabitProgress(completedDates.size, current, longest, completedToday, checkInsLastSevenDays, scheduledDaysLastSevenDays)
     }
 
     private fun scheduledWeekdays(record: FeatureRecord): Set<String> =
