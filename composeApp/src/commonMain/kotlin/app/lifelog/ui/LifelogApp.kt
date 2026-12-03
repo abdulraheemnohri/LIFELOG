@@ -74,6 +74,7 @@ fun LifelogApp(
     onRequestNotificationPermission: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
     onConfigureDailyReminder: (Boolean, String) -> Unit = { _, _ -> },
+    onSetScreenProtection: (Boolean) -> Unit = {},
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
     onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
     onDisableBiometric: () -> Unit = {},
@@ -213,6 +214,7 @@ fun LifelogApp(
     var ocrEnabled by remember { mutableStateOf(true) }
     var dailyReminderEnabled by remember { mutableStateOf(false) }
     var dailyReminderTime by remember { mutableStateOf("20:30") }
+    var screenProtectionEnabled by remember { mutableStateOf(false) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repository) {
@@ -225,6 +227,8 @@ fun LifelogApp(
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
             dailyReminderEnabled = saved["reminder.daily.enabled"]?.toBooleanStrictOrNull() ?: false
             dailyReminderTime = saved["reminder.daily.time"]?.takeIf { it.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) } ?: "20:30"
+            screenProtectionEnabled = saved["privacy.screenProtection"]?.toBooleanStrictOrNull() ?: false
+            onSetScreenProtection(screenProtectionEnabled)
             onConfigureDailyReminder(dailyReminderEnabled, dailyReminderTime)
             repo.setAutoLockTimeoutMinutes(autoLockMinutes)
             syncOptions = saved.filterKeys { it.startsWith("sync.") }
@@ -429,6 +433,12 @@ fun LifelogApp(
                                 onConfigureDailyReminder(enabled, dailyReminderTime)
                             },
                             dailyReminderTime = dailyReminderTime,
+                            screenProtectionEnabled = screenProtectionEnabled,
+                            onScreenProtectionChange = { enabled ->
+                                screenProtectionEnabled = enabled
+                                onSetScreenProtection(enabled)
+                                persistSetting("privacy.screenProtection", enabled)
+                            },
                             onDailyReminderTimeChange = { time ->
                                 dailyReminderTime = time
                                 persistTextSetting("reminder.daily.time", time)
@@ -1242,6 +1252,8 @@ private fun SettingsScreen(
     dailyReminderEnabled: Boolean,
     onDailyReminderEnabledChange: (Boolean) -> Unit,
     dailyReminderTime: String,
+    screenProtectionEnabled: Boolean,
+    onScreenProtectionChange: (Boolean) -> Unit,
     onDailyReminderTimeChange: (String) -> Unit,
     onEnableBiometric: () -> Unit,
     onDisableBiometric: () -> Unit
@@ -1249,6 +1261,7 @@ private fun SettingsScreen(
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
+        item { SettingToggle("Protect app preview & screenshots", "Block screenshots, screen recording and the recent-apps preview while enabled. Some Android capture and accessibility workflows may be restricted.", screenProtectionEnabled, onScreenProtectionChange) }
         item {
             SettingRow(
                 "Biometric unlock",
