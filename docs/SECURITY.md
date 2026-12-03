@@ -63,7 +63,7 @@ The application now wraps both platform repositories with a common encrypted-rep
 - Workspace feature, title/body, target date, status and tags are encrypted as one authenticated record payload.
 - Stable row ID and creation timestamp remain visible to SQLite for identity and ordering. These metadata fields are not secret in this version.
 - Existing plaintext rows are migrated incrementally after vault creation or unlock. Each encrypted row is recognizable and a later unlock can resume a partially completed migration.
-- New record reads and writes are blocked while the vault is locked.
+- When a vault is configured, new record reads and writes are blocked while it is locked. On a fresh install the vault is optional: the app opens in local plaintext mode, and users can enable the vault later from Settings; existing records are then migrated incrementally.
 - The passphrase-wrapped vault envelope remains in the local settings table. It is not the plaintext master key.
 - Vault creation/unlock clears caller-supplied passphrase arrays and temporary passphrase, wrapping-key, salt, wrapped-key and decoded-envelope buffers on completion/failure where those arrays are owned by the implementation. JVM-managed intermediate strings cannot be reliably erased.
 
@@ -83,7 +83,7 @@ The application now wraps both platform repositories with a common encrypted-rep
 - Android and Windows shared vault code can generate a random 256-bit recovery credential, displayed as 64 hexadecimal characters.
 - The credential wraps the existing vault master key directly with AES-256-GCM and domain-separated associated data. The encrypted recovery envelope is stored in the local settings database; the raw recovery credential is not persisted.
 - The recovery credential can unlock the existing vault and resume an interrupted record migration without changing record ciphertext or the passphrase envelope.
-- Generating a replacement overwrites the previous local recovery envelope. The passphrase remains valid. A missing or revoked recovery envelope cannot be recreated from the recovery credential alone.
+- Generating a replacement overwrites the previous local recovery envelope. Settings also provides an explicit, confirmation-protected removal action; revocation deletes only the local wrapper and leaves diary ciphertext and the passphrase unchanged. The passphrase remains valid. A missing or revoked recovery envelope cannot be recreated from the recovery credential alone.
 - This is a same-device passphrase recovery path, not a device-loss recovery system. The recovery envelope is not currently included in the encrypted archive export. Keep a separate verified encrypted backup.
 - The recovery credential is displayed once. Anyone who obtains both the credential and the local recovery envelope can unlock the vault. No server or cloud recovery is involved.
 - Common repository tests cover recovery-key creation, vault unlock, revocation, and continued passphrase access. CI and real-device verification are required before production use.
