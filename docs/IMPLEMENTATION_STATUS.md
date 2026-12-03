@@ -298,7 +298,7 @@
 - Do not estimate overall product completion as a single percentage: the feature catalogue includes several substantial workflows not yet built (media, recurring habits, dedicated mood history, reminders, capsule cryptographic release, digital legacy, and production sync). The Android core is substantially implemented, but LIFELOG is not release-complete.
 
 
-- Attachment repository hardening: reads now decrypt authenticated metadata and compare the plaintext file length with the authenticated recorded size before returning bytes; mismatches zero the buffer and fail. A per-entry reconciliation operation removes stale metadata rows when encrypted files are missing. This does not yet replace lifecycle integration with diary deletion, picker/preview UI, backup or sync.
+- Attachment repository hardening: reads now decrypt authenticated metadata and compare the plaintext file length with the authenticated recorded size before returning bytes; mismatches zero the buffer and fail. A per-entry reconciliation operation removes stale metadata rows when encrypted files are missing. This is complemented by the Android picker, Journal listing/image preview, per-entry deletion cleanup and encrypted backup/restore; authenticated media sync and Windows support remain pending.
 
 
 ## Android attachment picker and diary lifecycle integration
@@ -314,7 +314,7 @@
 - Added attachment metadata listing in Journal cards, expandable/collapsible per entry, with display name, MIME type and approximate size.
 - Added per-attachment encrypted deletion with list refresh after successful removal.
 - Added image-only preview using authenticated repository reads and downsampled in-memory Bitmap decoding. Temporary plaintext byte arrays are zeroed after decode; the bitmap is recycled when the preview dialog closes. No plaintext preview file is written.
-- Non-image document open/share, backup/restore integration, sync transfer, media lifecycle reconciliation beyond diary deletion, and Windows attachment support remain outstanding. This work is committed but awaits CI confirmation.
+- Non-image document open/share, authenticated sync transfer, media lifecycle reconciliation beyond diary deletion, and Windows attachment support remain outstanding. The backup/restore integration is implemented; CI and physical-device validation are tracked separately.
 
 
 ## Encrypted attachment backup/restore implementation — 2026-12-03
