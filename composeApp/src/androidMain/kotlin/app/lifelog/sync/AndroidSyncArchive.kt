@@ -110,6 +110,7 @@ class AndroidSyncArchiveService {
             }
             val records = importSnapshot(repository, snapshot, applySyncSelection = false)
             if (snapshot.attachments.isEmpty()) return records
+            val activeAttachmentRepository = requireNotNull(attachmentRepository)
             val conflictingParents = records.conflictingRecordIds.toSet()
             val importedIds = mutableListOf<String>()
             val conflicts = mutableListOf<String>()
@@ -120,7 +121,7 @@ class AndroidSyncArchiveService {
                         conflicts += item.id
                     } else {
                         try {
-                            val restored = attachmentRepository.restoreFromBackup(item)
+                            val restored = activeAttachmentRepository.restoreFromBackup(item)
                             if (restored) importedIds += item.id else unchanged++
                         } catch (_: app.lifelog.security.AttachmentBackupConflictException) {
                             conflicts += item.id
@@ -130,7 +131,7 @@ class AndroidSyncArchiveService {
             } catch (failure: Throwable) {
                 val rollbackFailures = mutableListOf<Throwable>()
                 importedIds.asReversed().forEach { id ->
-                    runCatching { attachmentRepository.delete(id) }.onFailure { rollbackFailures += it }
+                    runCatching { activeAttachmentRepository.delete(id) }.onFailure { rollbackFailures += it }
                 }
                 rollbackFailures.forEach(failure::addSuppressed)
                 throw IllegalStateException(
