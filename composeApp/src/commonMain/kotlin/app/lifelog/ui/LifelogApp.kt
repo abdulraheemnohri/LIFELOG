@@ -80,7 +80,8 @@ fun LifelogApp(
     onDeleteAttachments: (VaultEncryptedDiaryRepository, String, () -> Unit) -> Unit = { _, _, done -> done() },
     onLoadAttachments: (VaultEncryptedDiaryRepository, String, (List<DiaryAttachmentItem>) -> Unit) -> Unit = { _, _, done -> done(emptyList()) },
     onDeleteAttachment: (VaultEncryptedDiaryRepository, String, String, () -> Unit) -> Unit = { _, _, _, done -> done() },
-    onPreviewAttachment: (VaultEncryptedDiaryRepository, String, String) -> Unit = { _, _, _ -> }
+    onPreviewAttachment: (VaultEncryptedDiaryRepository, String, String) -> Unit = { _, _, _ -> },
+    onManageAttachmentStorage: (VaultEncryptedDiaryRepository, (String) -> Unit) -> Unit = { _, done -> done("Attachment storage management is unavailable on this platform.") }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -107,6 +108,7 @@ fun LifelogApp(
     var biometricEnabled by remember { mutableStateOf(biometricEnrolled) }
     var vaultMessage by remember { mutableStateOf<String?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
+    var attachmentStorageStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(biometricEnrolled) { biometricEnabled = biometricEnrolled }
@@ -341,6 +343,16 @@ fun LifelogApp(
                             onOpenSyncOptions = { syncOptionsOpen = true },
                             onChangeVaultPassphrase = { changePassphraseOpen = true },
                             backupStatus = backupStatus,
+                            attachmentStorageStatus = attachmentStorageStatus,
+                            attachmentStorageAvailable = vaultUnlocked,
+                            onManageAttachmentStorage = {
+                                val activeVault = repository
+                                if (activeVault == null || !vaultUnlocked) {
+                                    attachmentStorageStatus = "Unlock the vault to inspect and repair encrypted attachments."
+                                } else {
+                                    onManageAttachmentStorage(activeVault) { report -> attachmentStorageStatus = report }
+                                }
+                            },
                             onExportBackup = { backupDialogMode = "export" },
                             onImportBackup = { backupDialogMode = "import" },
                             biometricAvailable = biometricAvailable,
@@ -961,6 +973,9 @@ private fun SettingsScreen(
     onOpenSyncOptions: () -> Unit,
     onChangeVaultPassphrase: () -> Unit,
     backupStatus: String,
+    attachmentStorageStatus: String?,
+    attachmentStorageAvailable: Boolean,
+    onManageAttachmentStorage: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     biometricAvailable: Boolean,
@@ -995,6 +1010,8 @@ private fun SettingsScreen(
         item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
         item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
         item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
+        item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
+        item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
