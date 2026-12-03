@@ -76,7 +76,7 @@ class HabitProgressTest {
             feature = LifelogFeature.GOALS,
             title = "Exercise",
             createdAt = Instant.parse("2026-12-01T12:00:00Z"),
-            tags = listOf("habit-days:FRI,MON,WED,MON")
+            tags = listOf("habit-days:FRI+MON+WED+MON")
         )
         assertEquals("Mon, Wed, Fri", FeatureWorkspaceAnalytics.habitScheduleLabel(habit))
     }
