@@ -93,6 +93,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var attachmentPicker: ActivityResultLauncher<Array<String>>
     private var pendingAttachmentVault: VaultEncryptedDiaryRepository? = null
     private var pendingAttachmentEntryId: String? = null
+    private var pendingAttachmentMimeType: String = "*/*"
     private var pendingAttachmentImported: (() -> Unit)? = null
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
@@ -119,6 +120,7 @@ class MainActivity : FragmentActivity() {
             val onImported = pendingAttachmentImported
             pendingAttachmentVault = null
             pendingAttachmentEntryId = null
+            pendingAttachmentMimeType = "*/*"
             pendingAttachmentImported = null
             if (uri != null && vault != null && entryId != null) {
                 lifecycleScope.launch {
@@ -239,11 +241,12 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 },
-                onPickAttachment = { vault, entryId, onImported ->
+                onPickAttachment = { vault, entryId, mimeType, onImported ->
                     pendingAttachmentVault = vault
                     pendingAttachmentEntryId = entryId
+                    pendingAttachmentMimeType = mimeType
                     pendingAttachmentImported = onImported
-                    attachmentPicker.launch(arrayOf("*/*"))
+                    attachmentPicker.launch(arrayOf(mimeType))
                 },
                 onDeleteAttachments = { vault, entryId, onDeleted ->
                     lifecycleScope.launch {
