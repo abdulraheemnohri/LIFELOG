@@ -25,10 +25,13 @@ class VaultEncryptedDiaryRepository(
     val isVaultConfigured: Boolean get() = envelopePresent
     val isUnlocked: Boolean get() = controller.state == VaultState.UNLOCKED
     private var envelopePresent = false
+    var hasRecoveryCredential: Boolean = false
+        private set
 
     override suspend fun initialize() {
         delegate.initialize()
-        envelopePresent = metadata.loadEnvelope() != null
+        envelopePresent = metadata.loadEnvelope()?.also { it.fill(0) } != null
+        hasRecoveryCredential = metadata.loadRecoveryEnvelope()?.also { it.fill(0) } != null
     }
 
     suspend fun createVault(passphrase: CharArray) {
@@ -65,6 +68,46 @@ class VaultEncryptedDiaryRepository(
      * Android BiometricPrompt + an authentication-bound Android Keystore key).
      * The supplied array is always cleared; the controller keeps its own session copy.
      */
+
+    /**
+     * Creates an independent recovery credential. The returned 64-character key must be
+     * shown once and stored somewhere outside this device.
+     */
+    suspend fun createRecoveryCredential(): String {
+        requireUnlocked()
+        val (credential, envelope) = controller.createRecoveryCredential()
+        try {
+            metadata.saveRecoveryEnvelope(envelope)
+            hasRecoveryCredential = true
+            return credential
+        } finally {
+            envelope.fill(0)
+        }
+    }
+
+    /** Unlocks and resumes any interrupted migration using the user-held recovery key. */
+    suspend fun unlockWithRecoveryCredential(recoveryCredential: CharArray) {
+        val envelope = metadata.loadRecoveryEnvelope()
+            ?: throw IllegalStateException("No recovery key is configured for this vault.")
+        try {
+            controller.unlockWithRecoveryCredential(recoveryCredential, envelope)
+            migratePlaintextRows()
+        } catch (error: Throwable) {
+            controller.lock()
+            throw error
+        } finally {
+            envelope.fill(0)
+            recoveryCredential.fill('\\u0000')
+        }
+    }
+
+    /** Revokes only the local recovery wrapper; the vault passphrase remains valid. */
+    suspend fun removeRecoveryCredential() {
+        requireUnlocked()
+        metadata.clearRecoveryEnvelope()
+        hasRecoveryCredential = false
+    }
+
     internal suspend fun unlockWithPlatformMasterKey(masterKey: ByteArray) {
         try {
             controller.unlockWithMasterKey(masterKey)
