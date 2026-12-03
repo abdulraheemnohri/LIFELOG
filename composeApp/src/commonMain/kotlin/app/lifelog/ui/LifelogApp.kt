@@ -1393,20 +1393,22 @@ private fun SettingsScreen(
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
         item { SettingToggle("Protect app preview & screenshots", "Block screenshots, screen recording and the recent-apps preview while enabled. Some Android capture and accessibility workflows may be restricted.", screenProtectionEnabled, onScreenProtectionChange) }
-        item {
-            SettingRow(
-                "Biometric unlock",
-                if (biometricEnrolled) "Enabled: Android Keystore protects a separate copy of the vault key. Your vault passphrase remains the recovery method."
-                else if (biometricAvailable) "Available: enable strong biometric authentication for faster vault unlock."
-                else "Unavailable: this device has no enrolled strong biometric. Passphrase unlock remains available."
-            )
+        if (vaultConfigured) {
+            item {
+                SettingRow(
+                    "Biometric unlock",
+                    if (biometricEnrolled) "Enabled: Android Keystore protects a separate copy of the vault key. Your vault passphrase remains the recovery method."
+                    else if (biometricAvailable) "Available: enable strong biometric authentication for faster vault unlock."
+                    else "Unavailable: this device has no enrolled strong biometric. Passphrase unlock remains available."
+                )
+            }
+            if (biometricEnrolled) {
+                item { OutlinedButton(onClick = onDisableBiometric, modifier = Modifier.fillMaxWidth()) { Text("Disable biometric unlock") } }
+            } else {
+                item { OutlinedButton(onClick = onEnableBiometric, enabled = biometricAvailable, modifier = Modifier.fillMaxWidth()) { Text("Enable biometric unlock") } }
+            }
+            item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
         }
-        if (biometricEnrolled) {
-            item { OutlinedButton(onClick = onDisableBiometric, modifier = Modifier.fillMaxWidth()) { Text("Disable biometric unlock") } }
-        } else {
-            item { OutlinedButton(onClick = onEnableBiometric, enabled = biometricAvailable, modifier = Modifier.fillMaxWidth()) { Text("Enable biometric unlock") } }
-        }
-        item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
         if (vaultConfigured) {
             item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
