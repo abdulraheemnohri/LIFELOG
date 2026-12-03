@@ -160,23 +160,64 @@ class AndroidSyncArchiveService {
      * The returned bytes are plaintext and MUST only be passed to AndroidAuthenticatedSyncSession.
      * Callers must clear the returned array after transfer.
      */
-    suspend fun exportArchiveForAuthenticatedSession(repository: DiaryRepository): ByteArray {
+    suspend fun exportArchiveForAuthenticatedSession(
+        repository: DiaryRepository,
+        attachmentRepository: AndroidAttachmentRepository? = null
+    ): ByteArray {
         val settings = repository.readSettings()
-        val snapshot = SyncArchiveSnapshot(
-            exportedAt = Clock.System.now(),
-            entries = if (settings.syncEnabled("sync.content.diary", true)) repository.listEntries() else emptyList(),
-            featureRecords = repository.listFeatureRecords().filter { it.isSelectedForSync(settings) }
-        )
-        return SyncArchiveCodec.encode(snapshot)
+        val entries = if (settings.syncEnabled("sync.content.diary", true)) repository.listEntries() else emptyList()
+        val selectedEntryIds = entries.mapTo(hashSetOf()) { it.id }
+        val includePhotos = settings.syncEnabled("sync.content.photos", false)
+        val includeVideos = settings.syncEnabled("sync.content.videos", false)
+        val includeVoice = settings.syncEnabled("sync.content.voice", false)
+        val includeOther = settings.syncEnabled("sync.content.attachments", false)
+        val wantsAttachments = includePhotos || includeVideos || includeVoice || includeOther
+        require(!wantsAttachments || attachmentRepository != null) {
+            "Attachment sync is enabled, but the unlocked Android vault is unavailable. Unlock LIFELOG and retry."
+        }
+        var allAttachments: List<AndroidAttachmentBackupItem> = emptyList()
+        try {
+            if (wantsAttachments) allAttachments = requireNotNull(attachmentRepository).exportAllForBackup()
+            val selectedAttachments = allAttachments.filter { item ->
+                if (item.diaryEntryId !in selectedEntryIds) return@filter false
+                when {
+                    item.mimeType.startsWith("image/", ignoreCase = true) -> includePhotos
+                    item.mimeType.startsWith("video/", ignoreCase = true) -> includeVideos
+                    item.mimeType.startsWith("audio/", ignoreCase = true) -> includeVoice
+                    else -> includeOther
+                }
+            }
+            val snapshot = SyncArchiveSnapshot(
+                exportedAt = Clock.System.now(),
+                entries = entries,
+                featureRecords = repository.listFeatureRecords().filter { it.isSelectedForSync(settings) },
+                attachments = selectedAttachments
+            )
+            return SyncArchiveCodec.encode(snapshot)
+        } finally {
+            // Includes items excluded by category or parent-entry selection.
+            allAttachments.forEach { it.bytes.fill(0) }
+        }
     }
 
     /** Imports a LIFEARCH payload received inside the authenticated encrypted session. */
     suspend fun importArchiveFromAuthenticatedSession(
         repository: DiaryRepository,
-        archive: ByteArray
+        archive: ByteArray,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ): SyncImportResult {
         val snapshot = SyncArchiveCodec.decode(archive)
-        return importSnapshot(repository, snapshot)
+        try {
+            val selected = snapshot.filterBySyncSelection(repository.readSettings())
+            val records = importSnapshot(repository, selected, applySyncSelection = false)
+            if (selected.attachments.isEmpty()) return records
+            requireNotNull(attachmentRepository) {
+                "The incoming sync contains attachments. Unlock the Android vault before importing media."
+            }
+            return importSelectedAttachments(repository, selected, records, attachmentRepository)
+        } finally {
+            snapshot.attachments.forEach { it.bytes.fill(0) }
+        }
     }
 
     /**
@@ -195,6 +236,49 @@ class AndroidSyncArchiveService {
             plain.fill(0)
         }
         return importSnapshot(repository, snapshot)
+    }
+
+    private suspend fun importSelectedAttachments(
+        repository: DiaryRepository,
+        snapshot: SyncArchiveSnapshot,
+        records: SyncImportResult,
+        attachmentRepository: AndroidAttachmentRepository
+    ): SyncImportResult {
+        val conflictingParents = records.conflictingRecordIds.toSet()
+        val availableParents = repository.listEntries().mapTo(hashSetOf()) { it.id }
+        val importedIds = mutableListOf<String>()
+        val conflicts = mutableListOf<String>()
+        var unchanged = 0
+        try {
+            snapshot.attachments.forEach { item ->
+                if (item.diaryEntryId in conflictingParents || item.diaryEntryId !in availableParents) {
+                    conflicts += item.id
+                } else {
+                    try {
+                        if (attachmentRepository.restoreFromBackup(item)) importedIds += item.id
+                        else unchanged++
+                    } catch (_: app.lifelog.security.AttachmentBackupConflictException) {
+                        conflicts += item.id
+                    }
+                }
+            }
+        } catch (failure: Throwable) {
+            val rollbackFailures = mutableListOf<Throwable>()
+            importedIds.asReversed().forEach { id ->
+                runCatching { attachmentRepository.delete(id) }.onFailure { rollbackFailures += it }
+            }
+            rollbackFailures.forEach(failure::addSuppressed)
+            throw IllegalStateException(
+                if (rollbackFailures.isEmpty()) "Attachment sync failed. Newly imported media was rolled back."
+                else "Attachment sync failed and rollback was incomplete; review local attachments before retrying.",
+                failure
+            )
+        }
+        return records.copy(
+            importedAttachments = importedIds.size,
+            unchangedAttachments = unchanged,
+            conflictingAttachmentIds = conflicts
+        )
     }
 
     private suspend fun importSnapshot(
@@ -597,8 +681,23 @@ private fun FeatureRecord.isSelectedForSync(settings: Map<String, String>): Bool
         LifelogFeature.JOURNAL, LifelogFeature.INSIGHTS -> false
     }
 
-private fun SyncArchiveSnapshot.filterBySyncSelection(settings: Map<String, String>): SyncArchiveSnapshot =
-    copy(
-        entries = if (settings.syncEnabled("sync.content.diary", true)) entries else emptyList(),
-        featureRecords = featureRecords.filter { it.isSelectedForSync(settings) }
+private fun SyncArchiveSnapshot.filterBySyncSelection(settings: Map<String, String>): SyncArchiveSnapshot {
+    val selectedEntries = if (settings.syncEnabled("sync.content.diary", true)) entries else emptyList()
+    val selectedIds = selectedEntries.mapTo(hashSetOf()) { it.id }
+    val photos = settings.syncEnabled("sync.content.photos", false)
+    val videos = settings.syncEnabled("sync.content.videos", false)
+    val voice = settings.syncEnabled("sync.content.voice", false)
+    val other = settings.syncEnabled("sync.content.attachments", false)
+    return copy(
+        entries = selectedEntries,
+        featureRecords = featureRecords.filter { it.isSelectedForSync(settings) },
+        attachments = attachments.filter { item ->
+            item.diaryEntryId in selectedIds && when {
+                item.mimeType.startsWith("image/", ignoreCase = true) -> photos
+                item.mimeType.startsWith("video/", ignoreCase = true) -> videos
+                item.mimeType.startsWith("audio/", ignoreCase = true) -> voice
+                else -> other
+            }
+        }
     )
+}
