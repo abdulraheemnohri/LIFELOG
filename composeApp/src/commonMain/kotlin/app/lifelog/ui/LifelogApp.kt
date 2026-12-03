@@ -1063,11 +1063,25 @@ private fun FeatureScreen(
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var workspaceSort by remember(feature) { mutableStateOf("newest") }
+    var goalStatusFilter by remember(feature) { mutableStateOf("all") }
+    val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val todayText = moodToday.toString()
+    fun isGoalComplete(record: FeatureRecord): Boolean =
+        record.status.trim().uppercase() in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")
+    fun isGoalOverdue(record: FeatureRecord): Boolean =
+        !isGoalComplete(record) && record.targetDate?.let { it < todayText } == true
     val matchingRecords = currentRecords.filter { record ->
-        workspaceSearch.isBlank() ||
+        val matchesSearch = workspaceSearch.isBlank() ||
             record.title.contains(workspaceSearch, true) ||
             record.body.contains(workspaceSearch, true) ||
             record.tags.any { it.contains(workspaceSearch, true) }
+        val matchesGoalStatus = feature != LifelogFeature.GOALS || when (goalStatusFilter) {
+            "active" -> !isGoalComplete(record) && !isGoalOverdue(record)
+            "completed" -> isGoalComplete(record)
+            "overdue" -> isGoalOverdue(record)
+            else -> true
+        }
+        matchesSearch && matchesGoalStatus
     }
     val visibleRecords = when (workspaceSort) {
         "oldest" -> matchingRecords.sortedBy { it.createdAt }
@@ -1077,7 +1091,6 @@ private fun FeatureScreen(
         )
         else -> matchingRecords.sortedByDescending { it.createdAt }
     }
-    val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     var calendarYear by remember { mutableIntStateOf(moodToday.year) }
     var calendarMonth by remember { mutableStateOf(moodToday.month) }
     var selectedMoodDate by remember { mutableStateOf(moodToday.toString()) }
@@ -1118,6 +1131,23 @@ private fun FeatureScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (feature == LifelogFeature.GOALS) {
+            item {
+                Text("GOAL STATUS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(selected = goalStatusFilter == "all", onClick = { goalStatusFilter = "all" }, label = { Text("All · ${currentRecords.size}") })
+                    FilterChip(selected = goalStatusFilter == "active", onClick = { goalStatusFilter = "active" }, label = { Text("Active · ${currentRecords.count { !isGoalComplete(it) && !isGoalOverdue(it) }}") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(selected = goalStatusFilter == "completed", onClick = { goalStatusFilter = "completed" }, label = { Text("Completed · ${currentRecords.count { isGoalComplete(it) }}") })
+                    FilterChip(selected = goalStatusFilter == "overdue", onClick = { goalStatusFilter = "overdue" }, label = { Text("Overdue · ${currentRecords.count { isGoalOverdue(it) }}") })
+                }
+            }
         }
         when (feature) {
             LifelogFeature.MOOD -> {
