@@ -376,10 +376,18 @@ internal object SyncArchiveCodec {
     private const val MAX_STRING_BYTES = 8 * 1024 * 1024
     private const val MAX_TAGS = 30
 
+    private class ZeroingByteArrayOutputStream : ByteArrayOutputStream() {
+        fun clear() {
+            buf.fill(0)
+            reset()
+        }
+    }
+
     fun encode(snapshot: SyncArchiveSnapshot): ByteArray {
         validateUniqueRecordIds(snapshot)
         require(snapshot.entries.size + snapshot.featureRecords.size <= MAX_RECORDS) { "Too many records in sync archive." }
-        val buffer = ByteArrayOutputStream()
+        val buffer = ZeroingByteArrayOutputStream()
+        try {
         DataOutputStream(buffer).use { out ->
             out.write(magic)
             out.writeInt(VERSION)
@@ -416,8 +424,14 @@ internal object SyncArchiveCodec {
                 out.write(attachment.bytes)
             }
         }
-        return buffer.toByteArray().also {
-            require(it.size <= MAX_ARCHIVE_BYTES) { "Uncompressed sync archive is too large." }
+        val encoded = buffer.toByteArray()
+        if (encoded.size > MAX_ARCHIVE_BYTES) {
+            encoded.fill(0)
+            throw IllegalArgumentException("Uncompressed sync archive is too large.")
+        }
+        return encoded
+        } finally {
+            buffer.clear()
         }
     }
 
@@ -540,9 +554,13 @@ internal object SyncArchiveCodec {
 
     private fun writeString(out: DataOutputStream, value: String) {
         val bytes = value.encodeToByteArray()
-        require(bytes.size <= MAX_STRING_BYTES) { "A sync field is too large." }
-        out.writeInt(bytes.size)
-        out.write(bytes)
+        try {
+            require(bytes.size <= MAX_STRING_BYTES) { "A sync field is too large." }
+            out.writeInt(bytes.size)
+            out.write(bytes)
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     private fun readString(input: DataInputStream): String {
