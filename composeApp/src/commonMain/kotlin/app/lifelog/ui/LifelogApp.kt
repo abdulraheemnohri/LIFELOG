@@ -1239,7 +1239,8 @@ private fun FeatureScreen(
                         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(habit.title, style = MaterialTheme.typography.titleMedium)
-                                Text("${progress.currentStreak} day streak · best ${progress.longestStreak} · ${progress.totalCheckIns} check-ins", style = MaterialTheme.typography.bodyMedium)
+                                Text("${progress.currentStreak} day streak · best ${progress.longestStreak} · ${progress.totalCheckIns} total check-ins", style = MaterialTheme.typography.bodyMedium)
+                                Text("Last 7 days: ${progress.checkInsLastSevenDays}/7 completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 Button(onClick = { onCheckIn(habit) }, enabled = !progress.completedToday) {
                                     Text(if (progress.completedToday) "Done today ✓" else "Mark today done")
                                 }
