@@ -204,6 +204,16 @@ class VaultEncryptedDiaryRepositoryTest {
         val reopened = VaultEncryptedDiaryRepository(storage) { 2000L }
         reopened.initialize()
         assertTrue(reopened.hasRecoveryCredential)
+        val incorrectKey = recoveryKey.toCharArray()
+        incorrectKey[0] = if (incorrectKey[0] == '0') '1' else '0'
+        var incorrectKeyRejected = false
+        try {
+            reopened.unlockWithRecoveryCredential(incorrectKey)
+        } catch (_: Exception) {
+            incorrectKeyRejected = true
+        }
+        assertTrue(incorrectKeyRejected)
+        assertFalse(reopened.isUnlocked)
         reopened.unlockWithRecoveryCredential(recoveryKey.toCharArray())
         assertEquals(original, reopened.listEntries().single())
 
