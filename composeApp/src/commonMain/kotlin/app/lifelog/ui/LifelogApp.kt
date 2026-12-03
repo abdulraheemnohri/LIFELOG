@@ -260,9 +260,40 @@ fun LifelogApp(
             }
         }
     }
-    val scheme = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB5D2C3), background = androidx.compose.ui.graphics.Color(0xFF111815), surface = androidx.compose.ui.graphics.Color(0xFF1A2420)) else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF58766A), background = androidx.compose.ui.graphics.Color(0xFFF5F4EF), surface = androidx.compose.ui.graphics.Color.White)
+    val scheme = if (dark) {
+        darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFFB7D9C8),
+            onPrimary = androidx.compose.ui.graphics.Color(0xFF17382B),
+            secondary = androidx.compose.ui.graphics.Color(0xFFD2C4A7),
+            tertiary = androidx.compose.ui.graphics.Color(0xFFB9C9E8),
+            background = androidx.compose.ui.graphics.Color(0xFF101713),
+            surface = androidx.compose.ui.graphics.Color(0xFF18221C),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF25332B),
+            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFB8C8BD),
+            outline = androidx.compose.ui.graphics.Color(0xFF53645A)
+        )
+    } else {
+        lightColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF426B58),
+            onPrimary = androidx.compose.ui.graphics.Color.White,
+            primaryContainer = androidx.compose.ui.graphics.Color(0xFFDCEDE2),
+            onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF153B29),
+            secondary = androidx.compose.ui.graphics.Color(0xFF826B45),
+            tertiary = androidx.compose.ui.graphics.Color(0xFF526A91),
+            background = androidx.compose.ui.graphics.Color(0xFFF6F7F3),
+            surface = androidx.compose.ui.graphics.Color(0xFFFFFEFA),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE9EEE8),
+            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF5E6B62),
+            outline = androidx.compose.ui.graphics.Color(0xFFB8C4BA)
+        )
+    }
+    val appShapes = Shapes(
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(28.dp)
+    )
 
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, shapes = appShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints {
                 val wide = maxWidth >= 760.dp
@@ -314,14 +345,37 @@ fun LifelogApp(
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (showSettings) "YOUR PREFERENCES" else "YOUR PRIVATE SPACE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineMedium)
-                                Text(repository?.storageEngine ?: "Opening local database…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(46.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("L", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
                             }
-                            TextButton(onClick = { dark = !dark; persistSetting("appearance.dark", dark) }) { Text(if (dark) "☀ Light" else "☾ Dark") }
-                            TextButton(onClick = {
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (showSettings) "PERSONALIZE YOUR SPACE" else "YOUR PRIVATE SPACE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    if (repository == null) "Preparing your local space…" else "Private · encrypted · stored on this device",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { dark = !dark; persistSetting("appearance.dark", dark) }) {
+                                Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleLarge)
+                            }
+                            IconButton(onClick = {
                                 repository?.lockVault()
                                 vaultUnlocked = false
                                 entries.clear()
@@ -330,8 +384,12 @@ fun LifelogApp(
                                 featureEditor = null
                                 editorOpen = false
                                 featureEditorOpen = false
-                            }) { Text("Lock vault") }
-                            if (!wide) TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "Close" else "⚙") }
+                            }) { Text("🔒", style = MaterialTheme.typography.titleMedium) }
+                            if (!wide) {
+                                IconButton(onClick = { showSettings = !showSettings }) {
+                                    Text(if (showSettings) "×" else "⚙", style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
                         }
                         if (showSettings) SettingsScreen(
                             compact, { compact = it; persistSetting("appearance.compact", it) },
@@ -414,10 +472,27 @@ fun LifelogApp(
                                 } }
                             )
                         }
-                        if (!wide && !showSettings) NavigationBar {
+                        if (!wide && !showSettings) NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            tonalElevation = 6.dp
+                        ) {
                             val nav = listOf(LifelogFeature.JOURNAL, LifelogFeature.MEMORIES, LifelogFeature.MOOD, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS)
+                            val symbols = mapOf(
+                                LifelogFeature.JOURNAL to "✎",
+                                LifelogFeature.MEMORIES to "▧",
+                                LifelogFeature.MOOD to "♡",
+                                LifelogFeature.TIMELINE to "◷",
+                                LifelogFeature.INSIGHTS to "▥"
+                            )
                             nav.forEach { feature ->
-                                NavigationBarItem(selected == feature, { selected = feature }, icon = { Text(feature.label.take(1)) }, label = { Text(feature.label.substringBefore(' ')) })
+                                NavigationBarItem(
+                                    selected = selected == feature,
+                                    onClick = { selected = feature },
+                                    icon = { Text(symbols[feature] ?: "•", style = MaterialTheme.typography.titleLarge) },
+                                    label = { Text(feature.label.substringBefore(' '), style = MaterialTheme.typography.labelSmall) },
+                                    alwaysShowLabel = true
+                                )
                             }
                         }
                     }
