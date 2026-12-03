@@ -105,8 +105,11 @@ class AndroidSyncArchiveService {
             backupPassphrase.fill('\u0000')
         }
         try {
+            require(snapshot.attachments.isEmpty() || attachmentRepository != null) {
+                "This backup contains attachments. Restore it while the unlocked Android vault is available."
+            }
             val records = importSnapshot(repository, snapshot, applySyncSelection = false)
-            if (snapshot.attachments.isEmpty() || attachmentRepository == null) return records
+            if (snapshot.attachments.isEmpty()) return records
             val conflictingParents = records.conflictingRecordIds.toSet()
             val importedIds = mutableListOf<String>()
             val conflicts = mutableListOf<String>()
@@ -453,33 +456,39 @@ internal object SyncArchiveCodec {
                     tags = readTags(input)
                 )
             }
-            val attachments = if (archiveVersion >= 2) {
-                val count = input.readInt()
-                require(count in 0..MAX_ATTACHMENTS) { "Invalid attachment count in LIFELOG archive." }
-                var totalBytes = 0L
-                List(count) {
-                    val id = readString(input)
-                    val diaryEntryId = readString(input)
-                    val displayName = readString(input)
-                    val mimeType = readString(input)
-                    val createdAt = input.readLong()
-                    val size = input.readInt()
-                    require(size in 1..MAX_ATTACHMENT_BYTES && size <= input.available()) {
-                        "Invalid or truncated attachment payload in LIFELOG archive."
+            val attachments = mutableListOf<AndroidAttachmentBackupItem>()
+            try {
+                if (archiveVersion >= 2) {
+                    val count = input.readInt()
+                    require(count in 0..MAX_ATTACHMENTS) { "Invalid attachment count in LIFELOG archive." }
+                    var totalBytes = 0L
+                    repeat(count) {
+                        val id = readString(input)
+                        val diaryEntryId = readString(input)
+                        val displayName = readString(input)
+                        val mimeType = readString(input)
+                        val createdAt = input.readLong()
+                        val size = input.readInt()
+                        require(size in 1..MAX_ATTACHMENT_BYTES && size <= input.available()) {
+                            "Invalid or truncated attachment payload in LIFELOG archive."
+                        }
+                        totalBytes += size.toLong()
+                        require(totalBytes <= MAX_TOTAL_ATTACHMENT_BYTES) {
+                            "Total attachment data exceeds the 120 MiB backup safety limit."
+                        }
+                        val content = ByteArray(size)
+                        input.readFully(content)
+                        attachments += AndroidAttachmentBackupItem(id, diaryEntryId, displayName, mimeType, createdAt, content)
                     }
-                    totalBytes += size.toLong()
-                    require(totalBytes <= MAX_TOTAL_ATTACHMENT_BYTES) {
-                        "Total attachment data exceeds the 120 MiB backup safety limit."
-                    }
-                    val content = ByteArray(size)
-                    input.readFully(content)
-                    AndroidAttachmentBackupItem(id, diaryEntryId, displayName, mimeType, createdAt, content)
                 }
-            } else emptyList()
-            require(input.available() == 0) { "Unexpected trailing data in LIFELOG archive." }
-            val snapshot = SyncArchiveSnapshot(exportedAt, entries, features, attachments)
-            validateUniqueRecordIds(snapshot)
-            return snapshot
+                require(input.available() == 0) { "Unexpected trailing data in LIFELOG archive." }
+                val snapshot = SyncArchiveSnapshot(exportedAt, entries, features, attachments.toList())
+                validateUniqueRecordIds(snapshot)
+                return snapshot
+            } catch (failure: Throwable) {
+                attachments.forEach { it.bytes.fill(0) }
+                throw failure
+            }
         }
     }
 
