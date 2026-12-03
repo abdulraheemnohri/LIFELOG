@@ -188,21 +188,25 @@ class AndroidAttachmentRepository(
         val output = mutableListOf<AndroidAttachmentBackupItem>()
         try {
             dao.listAllAttachments().forEach { row ->
-                val metadataPlaintext = vault.decryptAttachment(metadataId(row.id), row.metadataCiphertext)
-                val metadata = try {
-                    decodeMetadata(row.id, row.diaryEntryId, metadataPlaintext)
+                try {
+                    val metadataPlaintext = vault.decryptAttachment(metadataId(row.id), row.metadataCiphertext)
+                    val metadata = try {
+                        decodeMetadata(row.id, row.diaryEntryId, metadataPlaintext)
+                    } finally {
+                        metadataPlaintext.fill(0)
+                    }
+                    val bytes = read(row.id)
+                    output += AndroidAttachmentBackupItem(
+                        id = metadata.id,
+                        diaryEntryId = metadata.diaryEntryId,
+                        displayName = metadata.displayName,
+                        mimeType = metadata.mimeType,
+                        createdAtEpochMillis = metadata.createdAtEpochMillis,
+                        bytes = bytes
+                    )
                 } finally {
-                    metadataPlaintext.fill(0)
+                    row.metadataCiphertext.fill(0)
                 }
-                val bytes = read(row.id)
-                output += AndroidAttachmentBackupItem(
-                    id = metadata.id,
-                    diaryEntryId = metadata.diaryEntryId,
-                    displayName = metadata.displayName,
-                    mimeType = metadata.mimeType,
-                    createdAtEpochMillis = metadata.createdAtEpochMillis,
-                    bytes = bytes
-                )
             }
             return output
         } catch (failure: Throwable) {
