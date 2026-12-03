@@ -19,9 +19,12 @@ This document distinguishes working local functionality from roadmap items. A na
 ### Goals and habits workspace
 - Create, edit and delete goal/habit workspace records.
 - Mark a goal complete directly from its workspace card; the update is persisted to the platform database.
-- Store status, target date, notes and tags.
+- Store status, target date, notes, tags and an optional 0–100% progress value.
+- Goal cards show an optional progress bar; malformed or out-of-range progress metadata is ignored.
 - Calculate total, completed, active, overdue and completion percentage from saved records.
-- Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses. This is a goal summary, not yet a recurring habit scheduler or streak engine.
+- Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses.
+- Habit records support a configurable weekly schedule (Mon–Sun), unique daily check-ins, current and longest streaks, and seven-day consistency against scheduled days. Rest days do not break a streak; a missed scheduled day does. Legacy daily habits preserve yesterday's streak while the current day is still unchecked.
+- Future-dated check-ins are excluded from totals and streak calculations. Check-ins remain local; no background reminder scheduler is attached to each habit yet.
 
 ### Mood tracker
 - Journal moods are grouped by recorded calendar date.
@@ -67,7 +70,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Full settings encryption and remaining media workflows. Android already has encrypted attachment storage, picker/list/image preview/deletion, and encrypted backup/restore; non-image document open/share and authenticated device-sync transfer remain pending.
 - Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
 - Biometric unlock, proactive background/inactivity locking and recovery key flow.
-- Recurring habits, check-in history, streaks and reminders.
+- Per-habit reminder scheduling and notification actions; weekly schedule, check-in history and streak calculations are implemented, but do not yet create individual reminder alarms.
 - Android now has a Room v1→v2 migration for attachment metadata and a repository that stores display name/MIME/size metadata encrypted under the vault key, linked to a diary-entry ID. The repository supports bounded document-provider URI import (maximum 25 MiB), without retaining the source URI or writing plaintext to disk; reads verify decrypted content length against authenticated metadata. The Android picker, listing, image preview, deletion cleanup and encrypted backup/restore are implemented; device sync transfer and Windows support remain pending.
 - Mood calendar heatmap, trends and mood-specific notes.
 - Time capsule encryption and authenticated unlock.
