@@ -2,6 +2,9 @@ package app.lifelog.ocr
 
 import android.content.Context
 import android.net.Uri
+import android.graphics.BitmapFactory
+import com.googlecode.tesseract.android.TessBaseAPI
+import java.io.File
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -24,11 +27,13 @@ object AndroidOcrProcessor {
     const val CHINESE = "CHINESE"
     const val JAPANESE = "JAPANESE"
     const val KOREAN = "KOREAN"
+    const val URDU = "URDU"
 
-    val supportedScripts = setOf(LATIN, DEVANAGARI, CHINESE, JAPANESE, KOREAN)
+    val supportedScripts = setOf(LATIN, DEVANAGARI, CHINESE, JAPANESE, KOREAN, URDU)
 
     fun recognize(context: Context, imageUri: Uri, script: String = LATIN): String {
         require(script in supportedScripts) { "Choose a supported OCR script." }
+        if (script == URDU) return recognizeUrdu(context, imageUri)
         val image = InputImage.fromFilePath(context, imageUri)
         val recognizer: TextRecognizer = when (script) {
             LATIN -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -42,6 +47,30 @@ object AndroidOcrProcessor {
             Tasks.await(recognizer.process(image)).text.trim()
         } finally {
             recognizer.close()
+        }
+    }
+
+    private fun recognizeUrdu(context: Context, imageUri: Uri): String {
+        require(AndroidUrduOcrModel.isInstalled(context)) {
+            "Urdu OCR model is not installed. Download it from Settings -> OCR models first."
+        }
+        val bitmap = context.contentResolver.openInputStream(imageUri)?.use { input ->
+            BitmapFactory.decodeStream(input)
+        } ?: error("Could not decode the selected image.")
+        val api = TessBaseAPI()
+        try {
+            val dataPath = AndroidUrduOcrModel.dataDirectory(context).absolutePath + File.separator
+            check(api.init(dataPath, "urd", TessBaseAPI.OEM_LSTM_ONLY)) {
+                "Could not initialize the Urdu OCR engine."
+            }
+            api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
+            api.setImage(bitmap)
+            return api.getUTF8Text()?.trim().orEmpty().also { text ->
+                require(text.isNotBlank()) { "No readable Urdu text was found." }
+            }
+        } finally {
+            api.recycle()
+            bitmap.recycle()
         }
     }
 }
