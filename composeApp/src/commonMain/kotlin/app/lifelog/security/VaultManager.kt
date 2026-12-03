@@ -24,10 +24,10 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
             require(passphraseBytes.size >= 12) { "Passphrase must contain at least 12 UTF-8 bytes." }
             salt = crypto.randomBytes(SALT_BYTES)
             masterKey = crypto.randomBytes(KEY_BYTES)
-            wrappingKey = crypto.deriveWrappingKey(passphraseBytes, salt)
-            wrapped = crypto.encrypt(wrappingKey, masterKey, WRAP_AAD)
-            val envelope = encodeEnvelope(salt, wrapped)
-            val sessionKey = masterKey
+            wrappingKey = crypto.deriveWrappingKey(requireNotNull(passphraseBytes), requireNotNull(salt))
+            wrapped = crypto.encrypt(requireNotNull(wrappingKey), requireNotNull(masterKey), WRAP_AAD)
+            val envelope = encodeEnvelope(requireNotNull(salt), requireNotNull(wrapped))
+            val sessionKey = requireNotNull(masterKey)
             masterKey = null // Ownership transfers to the live session.
             return VaultCreation(envelope, VaultSession(sessionKey))
         } finally {
@@ -49,10 +49,11 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
             decoded = decodeEnvelope(envelope)
             passphraseBytes = passphrase.concatToString().encodeToByteArray()
             require(passphraseBytes.size >= 12) { "Passphrase must contain at least 12 UTF-8 bytes." }
-            wrappingKey = crypto.deriveWrappingKey(passphraseBytes, decoded.first)
-            masterKey = crypto.decrypt(wrappingKey, decoded.second, WRAP_AAD)
-            require(masterKey.size == KEY_BYTES) { "Invalid vault master key." }
-            val sessionKey = masterKey
+            val parts = requireNotNull(decoded)
+            wrappingKey = crypto.deriveWrappingKey(requireNotNull(passphraseBytes), parts.first)
+            masterKey = crypto.decrypt(requireNotNull(wrappingKey), parts.second, WRAP_AAD)
+            require(requireNotNull(masterKey).size == KEY_BYTES) { "Invalid vault master key." }
+            val sessionKey = requireNotNull(masterKey)
             masterKey = null // Ownership transfers to the live session.
             return VaultSession(sessionKey)
         } finally {
