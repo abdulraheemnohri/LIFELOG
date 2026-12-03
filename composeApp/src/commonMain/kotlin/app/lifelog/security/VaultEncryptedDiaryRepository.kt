@@ -93,6 +93,12 @@ class VaultEncryptedDiaryRepository(
         }
     }
 
+    /** Temporary copy used only to enrol the Android Keystore biometric wrapper. */
+    internal fun copyMasterKeyForBiometricEnrollment(): ByteArray {
+        check(controller.state == VaultState.UNLOCKED) { "Unlock the vault before enabling biometrics." }
+        return controller.copyMasterKeyForPlatform()
+    }
+
     fun lockVault() = controller.lock()
 
     /** Configure the local vault auto-lock timeout (1–60 minutes). */
