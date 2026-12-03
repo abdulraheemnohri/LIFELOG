@@ -893,9 +893,22 @@ private fun JournalScreen(
         if (filtered.isEmpty()) item {
             Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text(if (search.isBlank()) "Your story starts here" else "No matching entries", style = MaterialTheme.typography.titleLarge)
-                    Text(if (search.isBlank()) "Create your first entry and capture a small moment." else "Try another word or tag.")
-                    if (search.isBlank()) OutlinedButton(onClick = onCreate) { Text("Write today's entry") }
+                    Text(
+                        when {
+                            showSavedOnly && search.isBlank() -> "No saved memories yet"
+                            search.isBlank() && entries.isEmpty() -> "Your story starts here"
+                            else -> "No matching entries"
+                        },
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text(
+                        when {
+                            showSavedOnly && search.isBlank() -> "Save a memory with the star button and it will appear in this collection."
+                            search.isBlank() && entries.isEmpty() -> "Create your first entry and capture a small moment."
+                            else -> "Try another word, tag or collection filter."
+                        }
+                    )
+                    if (search.isBlank() && !showSavedOnly) OutlinedButton(onClick = onCreate) { Text("Write today's entry") }
                 }
             }
         }
