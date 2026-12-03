@@ -173,9 +173,14 @@ class MainActivity : FragmentActivity() {
                                 out.toByteArray()
                             } ?: error("Could not read the selected backup file.")
                         }
-                        val result = withContext(Dispatchers.IO) { backupService.importEncryptedBackup(repo, bytes!!, passphrase) }
+                        val vault = repo as? VaultEncryptedDiaryRepository
+                            ?: error("Unlock the LIFELOG vault before restoring attachments.")
+                        val attachmentRepository = AndroidAttachmentRepository(this@MainActivity, vault)
+                        val result = withContext(Dispatchers.IO) {
+                            backupService.importEncryptedBackup(repo, bytes!!, passphrase, attachmentRepository)
+                        }
                         dataRefreshSignal++
-                        backupStatus = "Restore complete: ${result.importedEntries} diary entries, ${result.importedFeatureRecords} workspace records added, ${result.unchangedRecords} unchanged, ${result.conflictingRecordIds.size} conflicts."
+                        backupStatus = "Restore complete: ${result.importedEntries} diary entries, ${result.importedFeatureRecords} workspace records, ${result.importedAttachments} attachments added; ${result.unchangedRecords + result.unchangedAttachments} unchanged; ${result.conflictingRecordIds.size + result.conflictingAttachmentIds.size} conflicts."
                     } catch (error: Exception) {
                         backupStatus = error.message ?: "Backup restore failed; no successful restore was confirmed."
                     } finally {
@@ -347,8 +352,11 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch {
             backupStatus = "Encrypting complete backup on this device…"
             try {
+                val vault = repository as? VaultEncryptedDiaryRepository
+                    ?: error("Unlock the LIFELOG vault before exporting attachments.")
+                val attachmentRepository = AndroidAttachmentRepository(this@MainActivity, vault)
                 val archive = withContext(Dispatchers.IO) {
-                    backupService.exportEncryptedBackup(repository, passphrase)
+                    backupService.exportEncryptedBackup(repository, passphrase, attachmentRepository)
                 }
                 pendingExportArchive?.fill(0)
                 pendingExportArchive = archive
