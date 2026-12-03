@@ -235,6 +235,42 @@ class VaultEncryptedDiaryRepository(
         )
     }
 
+    /**
+     * Encrypts one media attachment with the active vault key. The returned envelope is
+     * opaque ciphertext and is safe to persist as a private file. The attachment ID is
+     * authenticated as AES-GCM record context, preventing ciphertext from being swapped
+     * between attachment files.
+     *
+     * The caller retains ownership of [plaintext] and must clear it when no longer needed.
+     */
+    fun encryptAttachment(attachmentId: String, plaintext: ByteArray): ByteArray {
+        require(attachmentId.isNotBlank() && attachmentId.length <= 200) { "Attachment ID is invalid." }
+        require(plaintext.isNotEmpty() && plaintext.size <= MAX_ATTACHMENT_BYTES) {
+            "Attachment must be between 1 byte and 25 MiB."
+        }
+        requireUnlocked()
+        return controller.encryptRecord("media_attachment", attachmentId, ATTACHMENT_SCHEMA_VERSION, plaintext)
+    }
+
+    /**
+     * Decrypts a previously stored attachment envelope. The returned plaintext is owned by
+     * the caller and must be cleared after it has been consumed.
+     */
+    fun decryptAttachment(attachmentId: String, encryptedEnvelope: ByteArray): ByteArray {
+        require(attachmentId.isNotBlank() && attachmentId.length <= 200) { "Attachment ID is invalid." }
+        require(encryptedEnvelope.isNotEmpty() && encryptedEnvelope.size <= MAX_ATTACHMENT_BYTES + 128) {
+            "Encrypted attachment size is invalid."
+        }
+        requireUnlocked()
+        return controller.decryptRecord("media_attachment", attachmentId, ATTACHMENT_SCHEMA_VERSION, encryptedEnvelope)
+            .also { plaintext ->
+                require(plaintext.isNotEmpty() && plaintext.size <= MAX_ATTACHMENT_BYTES) {
+                    plaintext.fill(0)
+                    "Decrypted attachment size is invalid."
+                }
+            }
+    }
+
     private fun requireUnlocked() {
         check(envelopePresent && controller.state == VaultState.UNLOCKED) {
             "LIFELOG vault is locked. Unlock it before accessing private records."
