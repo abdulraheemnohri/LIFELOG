@@ -8,7 +8,7 @@ import android.os.Looper
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import android.app.AlertDialog
 import java.io.IOException
 
 /** Small in-memory audio player for authenticated attachment bytes; no plaintext media file. */
