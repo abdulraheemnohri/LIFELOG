@@ -60,6 +60,7 @@ fun LifelogApp(
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var changePassphraseOpen by remember { mutableStateOf(false) }
     var syncCenterOpen by remember { mutableStateOf(false) }
     var syncOptionsOpen by remember { mutableStateOf(false) }
     var syncOptions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -276,7 +277,8 @@ fun LifelogApp(
                             ocrAvailable, onDownloadOcrModel,
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
-                            onOpenSyncOptions = { syncOptionsOpen = true }
+                            onOpenSyncOptions = { syncOptionsOpen = true },
+                            onChangeVaultPassphrase = { changePassphraseOpen = true }
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
@@ -345,6 +347,29 @@ fun LifelogApp(
         text = ocrText, status = ocrStatus, busy = ocrBusy,
         onDismiss = onClearOcr,
         onUseText = { recognized -> ocrDraftText = recognized; editing = null; editorOpen = true; onClearOcr() }
+    )
+    if (changePassphraseOpen) ChangeVaultPassphraseDialog(
+        busy = vaultBusy,
+        message = vaultMessage,
+        onDismiss = { if (!vaultBusy) changePassphraseOpen = false },
+        onSubmit = { current, replacement ->
+            scope.launch {
+                vaultBusy = true
+                vaultMessage = null
+                try {
+                    (repository ?: error("Local database is not ready"))
+                        .changePassphrase(current, replacement)
+                    vaultMessage = "Vault passphrase changed successfully."
+                    changePassphraseOpen = false
+                } catch (error: Exception) {
+                    current.fill('\\u0000')
+                    replacement.fill('\\u0000')
+                    vaultMessage = error.message ?: "Passphrase change failed."
+                } finally {
+                    vaultBusy = false
+                }
+            }
+        }
     )
     if (syncOptionsOpen) SyncOptionsDialog(
         saved = syncOptions,
@@ -784,7 +809,8 @@ private fun SettingsScreen(
     ocrAvailable: Boolean, onDownloadOcrModel: () -> Unit,
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
-    onOpenSyncOptions: () -> Unit
+    onOpenSyncOptions: () -> Unit,
+    onChangeVaultPassphrase: () -> Unit
 ) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
@@ -792,6 +818,7 @@ private fun SettingsScreen(
         item { SettingRow("Biometric unlock", "Not active: platform biometric key protection has not been implemented.") }
         item { SettingChoice("Automatic lock", "Lock the vault after inactivity. Android also locks when the app leaves the foreground.", autoLockMinutes, listOf(1, 5, 10, 15, 30, 60), setAutoLockMinutes) }
         item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
+        item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
         item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
@@ -911,4 +938,41 @@ private fun SettingRow(title: String, detail: String) {
             Text(detail, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun ChangeVaultPassphraseDialog(
+    busy: Boolean,
+    message: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (CharArray, CharArray) -> Unit
+) {
+    var current by remember { mutableStateOf("") }
+    var replacement by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Change vault passphrase") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Your current passphrase is required. Use at least 12 characters for the new passphrase.")
+                OutlinedTextField(current, { current = it }, label = { Text("Current passphrase") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), enabled = !busy)
+                OutlinedTextField(replacement, { replacement = it }, label = { Text("New passphrase") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), enabled = !busy)
+                OutlinedTextField(confirmation, { confirmation = it }, label = { Text("Confirm new passphrase") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), enabled = !busy)
+                if (message != null) Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && current.isNotEmpty() && replacement.length >= 12 && replacement == confirmation,
+                onClick = {
+                    val oldChars = current.toCharArray()
+                    val newChars = replacement.toCharArray()
+                    current = ""; replacement = ""; confirmation = ""
+                    onSubmit(oldChars, newChars)
+                }
+            ) { Text(if (busy) "Changing…" else "Change passphrase") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
+    )
 }
