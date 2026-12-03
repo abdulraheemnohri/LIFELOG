@@ -54,4 +54,19 @@ class HabitProgressTest {
         assertEquals(1, progress.totalCheckIns)
         assertEquals(1, progress.currentStreak)
     }
+    @Test
+    fun countsUniqueCheckInsInRollingSevenDayWindowAndExcludesFutureDates() {
+        val records = listOf(
+            checkIn("1", "2026-11-27"),
+            checkIn("2", "2026-11-28"),
+            checkIn("3", "2026-11-29"),
+            checkIn("4", "2026-12-01"),
+            checkIn("5", "2026-12-02"),
+            checkIn("6", "2026-12-03"),
+            checkIn("7", "2026-12-04")
+        )
+        val progress = FeatureWorkspaceAnalytics.habitProgress(records, "walk", "2026-12-03")
+        assertEquals(5, progress.checkInsLastSevenDays)
+    }
+
 }
