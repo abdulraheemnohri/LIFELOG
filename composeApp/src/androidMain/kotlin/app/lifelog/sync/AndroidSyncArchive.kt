@@ -180,7 +180,7 @@ class AndroidSyncArchiveService {
             if (wantsAttachments) allAttachments = requireNotNull(attachmentRepository).exportAllForBackup()
             val selectedAttachments = allAttachments.filter { item ->
                 if (item.diaryEntryId !in selectedEntryIds) return@filter false
-                isAttachmentSelectedForSync(item.mimeType, parentDiaryEntryIncluded = true, settings)
+                isAttachmentSelectedForSync(item.mimeType, parentDiaryEntryIncluded = true, settings = settings)
             }
             val snapshot = SyncArchiveSnapshot(
                 exportedAt = Clock.System.now(),
