@@ -253,13 +253,13 @@ class MainActivity : FragmentActivity() {
                                     ?: error("Could not decode this image.")
                                 bytes!!.fill(0)
                                 bytes = null
+                                val previewBitmap = requireNotNull(bitmap)
                                 val image = ImageView(this@MainActivity).apply {
-                                    setImageBitmap(bitmap)
+                                    setImageBitmap(previewBitmap)
                                     adjustViewBounds = true
                                     scaleType = ImageView.ScaleType.FIT_CENTER
                                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                                 }
-                                val previewBitmap = bitmap
                                 android.app.AlertDialog.Builder(this@MainActivity)
                                     .setTitle(metadata.displayName)
                                     .setView(image)
