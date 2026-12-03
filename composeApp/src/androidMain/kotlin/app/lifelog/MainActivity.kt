@@ -296,7 +296,41 @@ class MainActivity : FragmentActivity() {
                             val metadata = withContext(Dispatchers.IO) { repository.list(entryId).firstOrNull { it.id == attachmentId } }
                                 ?: error("Attachment metadata was not found.")
                             if (!metadata.mimeType.startsWith("image/")) {
-                                Toast.makeText(this@MainActivity, "Preview currently supports image attachments. Document viewing is not yet available.", Toast.LENGTH_LONG).show()
+                                bytes = withContext(Dispatchers.IO) { repository.read(attachmentId) }
+                                val contentUri = app.lifelog.security.AndroidAttachmentContentProvider.register(
+                                    this@MainActivity,
+                                    requireNotNull(bytes),
+                                    metadata.mimeType,
+                                    metadata.displayName
+                                )
+                                bytes?.fill(0)
+                                bytes = null
+                                val openIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(contentUri, metadata.mimeType)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, contentUri)
+                                }
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = metadata.mimeType
+                                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, contentUri)
+                                }
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle(metadata.displayName)
+                                    .setItems(arrayOf("Open with…", "Share…")) { _, choice ->
+                                        val action = if (choice == 0) openIntent else Intent.createChooser(shareIntent, "Share attachment")
+                                        runCatching { startActivity(action) }
+                                            .onFailure {
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    if (choice == 0) "No app can open this file type." else "No app can share this attachment.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                    }
+                                    .setNegativeButton("Cancel", null)
+                                    .show()
                             } else {
                                 bytes = withContext(Dispatchers.IO) { repository.read(attachmentId) }
                                 val imageBytes = requireNotNull(bytes)
