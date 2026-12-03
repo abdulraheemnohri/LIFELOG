@@ -86,6 +86,6 @@ The Android Activity forwards user interaction and `onStop` events to the shared
 ## Media attachment security status — 2026-12-03
 
 - Common vault code encrypts attachment bytes with AES-GCM using the attachment ID and schema version as authenticated record context. Plaintext is capped at 25 MiB.
-- Android `AndroidEncryptedAttachmentStore` writes encrypted bytes only to app-private files, uses opaque SHA-256 filenames, validates file size before reads, syncs a temporary ciphertext file and atomically replaces the target. It does not write decrypted temporary media to disk.
+- Android `AndroidEncryptedAttachmentStore` writes encrypted bytes only to app-private files, uses opaque SHA-256 filenames, validates file size before reads, syncs a temporary ciphertext file and atomically replaces the target. Attachment display name, MIME type and size metadata are encrypted under the vault key; the Room row still exposes the diary-entry relationship, opaque ID and creation timestamp. It does not write decrypted temporary media to disk.
 - The attachment store is currently a platform storage primitive, not a complete user-facing feature. Attachment metadata/relations, import picker, previews, lifecycle cleanup, backup inclusion, and sync transfer remain outstanding.
 - The media primitive CI initially failed due to missing size/schema constants; a follow-up commit corrected the constants. Verify the latest Android and Windows Actions runs before treating the fix as passed.
