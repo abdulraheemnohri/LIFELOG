@@ -22,6 +22,16 @@ data class AndroidAttachmentMetadata(
     val createdAtEpochMillis: Long
 )
 
+/** Plain attachment payload exists only in memory inside an already-encrypted backup flow. */
+data class AndroidAttachmentBackupItem(
+    val id: String,
+    val diaryEntryId: String,
+    val displayName: String,
+    val mimeType: String,
+    val createdAtEpochMillis: Long,
+    val bytes: ByteArray
+)
+
 /**
  * Coordinates encrypted file bytes and encrypted attachment metadata.
  * Diary content, display names and MIME types are never persisted as plaintext metadata.
