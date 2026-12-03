@@ -184,8 +184,11 @@ class AndroidAttachmentRepository(
     }
 
     /** Exports every attachment as bounded plaintext bytes for immediate archive encryption. */
-    suspend fun exportAllForBackup(): List<AndroidAttachmentBackupItem> {
+    suspend fun exportAllForBackup(
+        include: (AndroidAttachmentMetadata) -> Boolean = { true }
+    ): List<AndroidAttachmentBackupItem> {
         val output = mutableListOf<AndroidAttachmentBackupItem>()
+        var totalBytes = 0L
         try {
             dao.listAllAttachments().forEach { row ->
                 try {
@@ -195,15 +198,29 @@ class AndroidAttachmentRepository(
                     } finally {
                         metadataPlaintext.fill(0)
                     }
-                    val bytes = read(row.id)
-                    output += AndroidAttachmentBackupItem(
-                        id = metadata.id,
-                        diaryEntryId = metadata.diaryEntryId,
-                        displayName = metadata.displayName,
-                        mimeType = metadata.mimeType,
-                        createdAtEpochMillis = metadata.createdAtEpochMillis,
-                        bytes = bytes
-                    )
+                    if (include(metadata)) {
+                        require(output.size < MAX_BACKUP_ATTACHMENT_COUNT) {
+                            "Backup contains more than 5,000 attachments."
+                        }
+                        val bytes = read(row.id)
+                        try {
+                            require(totalBytes + bytes.size <= MAX_TOTAL_BACKUP_ATTACHMENT_BYTES) {
+                                "Total attachment data exceeds the 120 MiB backup/sync limit."
+                            }
+                            totalBytes += bytes.size
+                            output += AndroidAttachmentBackupItem(
+                                id = metadata.id,
+                                diaryEntryId = metadata.diaryEntryId,
+                                displayName = metadata.displayName,
+                                mimeType = metadata.mimeType,
+                                createdAtEpochMillis = metadata.createdAtEpochMillis,
+                                bytes = bytes
+                            )
+                        } catch (failure: Throwable) {
+                            bytes.fill(0)
+                            throw failure
+                        }
+                    }
                 } finally {
                     row.metadataCiphertext.fill(0)
                 }
@@ -315,5 +332,7 @@ class AndroidAttachmentRepository(
     private companion object {
         const val METADATA_VERSION = 1
         const val MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+        const val MAX_BACKUP_ATTACHMENT_COUNT = 5_000
+        const val MAX_TOTAL_BACKUP_ATTACHMENT_BYTES = 120 * 1024 * 1024
     }
 }
