@@ -125,3 +125,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Same-ID identical attachments are unchanged; same-ID different-content attachments are reported as conflicts and never overwritten. Attachments whose parent entry conflicts or is unavailable are skipped. Newly imported media is rolled back if a later media import fails.
 - Sender and receiver clear in-memory attachment payload arrays after encoding/import.
 - Bluetooth, USB/MTP transfer and automatic background sync remain inactive; the manual Wi-Fi session is the active transport.
+
+
+### Encrypted attachment storage maintenance
+- Android Settings includes an attachment storage inspection and repair action available only while the vault is unlocked.
+- Reports attachment count and logical plaintext size without exposing file paths or decrypting data to external apps.
+- Removes metadata rows whose encrypted files are missing and deletes orphaned encrypted media files only after a 24-hour grace period. The grace period avoids racing recent/in-progress writes.
+- Temporary `.tmp` files are eligible for cleanup only after the same grace period. No broad storage permission is requested; all operations remain inside app-private storage.
