@@ -326,3 +326,12 @@
 - Restore is additive and idempotent for identical attachment IDs/content. Conflicting IDs are reported instead of overwritten. Newly written attachments are removed if a later attachment write fails; diary/workspace records imported before a media failure are not part of a single cross-store transaction and may remain.
 - Added codec tests for v2 attachment round-trip, missing parent/duplicate ID rejection, and v1 backward compatibility. These tests are committed but not yet confirmed by the latest Android CI run.
 - Not implemented yet: attachment transfer through authenticated Wi-Fi sync, non-image document open/share, Windows attachment support, and physical-device backup/restore validation.
+
+
+## Android reminder and permission integration — 2026-12-03
+- Added daily reminder enable/disable and reminder-time controls to Settings. Values are persisted in the existing local settings repository.
+- Added Android notification permission handling: Android 13+ requests POST_NOTIFICATIONS only after the user enables reminders; older Android versions do not prompt.
+- Added an inexact AlarmManager RTC schedule, a generic notification channel/content that does not expose diary text, cancellation when disabled or permission is revoked, and reboot rescheduling.
+- Reminder state/time are mirrored into app-private SharedPreferences so the boot receiver can restore scheduling without opening the diary database or vault.
+- No exact-alarm permission, full-screen intent, wake lock, camera permission, or broad media permission was added.
+- Physical-device verification (permission allow/deny, reboot, timezone changes, battery/doze behavior and notification channel settings) remains required. Inexact alarms can be delayed by Android power management.
