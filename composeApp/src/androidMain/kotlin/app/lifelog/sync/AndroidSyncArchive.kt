@@ -180,12 +180,7 @@ class AndroidSyncArchiveService {
             if (wantsAttachments) allAttachments = requireNotNull(attachmentRepository).exportAllForBackup()
             val selectedAttachments = allAttachments.filter { item ->
                 if (item.diaryEntryId !in selectedEntryIds) return@filter false
-                when {
-                    item.mimeType.startsWith("image/", ignoreCase = true) -> includePhotos
-                    item.mimeType.startsWith("video/", ignoreCase = true) -> includeVideos
-                    item.mimeType.startsWith("audio/", ignoreCase = true) -> includeVoice
-                    else -> includeOther
-                }
+                isAttachmentSelectedForSync(item.mimeType, parentDiaryEntryIncluded = true, settings)
             }
             val snapshot = SyncArchiveSnapshot(
                 exportedAt = Clock.System.now(),
@@ -662,6 +657,20 @@ internal object SyncArchiveCodec {
 }
 
 
+internal fun isAttachmentSelectedForSync(
+    mimeType: String,
+    parentDiaryEntryIncluded: Boolean,
+    settings: Map<String, String>
+): Boolean {
+    if (!parentDiaryEntryIncluded) return false
+    return when {
+        mimeType.startsWith("image/", ignoreCase = true) -> settings.syncEnabled("sync.content.photos", false)
+        mimeType.startsWith("video/", ignoreCase = true) -> settings.syncEnabled("sync.content.videos", false)
+        mimeType.startsWith("audio/", ignoreCase = true) -> settings.syncEnabled("sync.content.voice", false)
+        else -> settings.syncEnabled("sync.content.attachments", false)
+    }
+}
+
 private fun Map<String, String>.syncEnabled(key: String, default: Boolean): Boolean =
     this[key]?.toBooleanStrictOrNull() ?: default
 
@@ -692,12 +701,11 @@ private fun SyncArchiveSnapshot.filterBySyncSelection(settings: Map<String, Stri
         entries = selectedEntries,
         featureRecords = featureRecords.filter { it.isSelectedForSync(settings) },
         attachments = attachments.filter { item ->
-            item.diaryEntryId in selectedIds && when {
-                item.mimeType.startsWith("image/", ignoreCase = true) -> photos
-                item.mimeType.startsWith("video/", ignoreCase = true) -> videos
-                item.mimeType.startsWith("audio/", ignoreCase = true) -> voice
-                else -> other
-            }
+            isAttachmentSelectedForSync(
+                item.mimeType,
+                parentDiaryEntryIncluded = item.diaryEntryId in selectedIds,
+                settings = settings
+            )
         }
     )
 }
