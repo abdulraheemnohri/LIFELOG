@@ -662,22 +662,74 @@ private fun JournalScreen(
     }
     LazyColumn(contentPadding = PaddingValues(horizontal = if (wide) 32.dp else 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         item {
-            Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(24.dp)) {
+            Card(
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(if (wide) 28.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                    ) {
+                        Text(
+                            "PRIVATE BY DESIGN  ·  WORKS OFFLINE",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     Text("A little space for your life", style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Your memories stay yours. Write freely, even offline.")
-                    Spacer(Modifier.height(18.dp))
-                    Button(onClick = onCreate) { Text("＋ New diary entry") }
-                    if (ocrAvailable) OcrScriptSelector(ocrScript, onOcrScriptChange)
-                    if (ocrAvailable) OutlinedButton(onClick = { onStartOcr(ocrScript) }, enabled = !ocrBusy) { Text(if (ocrBusy) "Reading image…" else "▧ Choose image for OCR") }
-                    if (ocrAvailable) OutlinedButton(onClick = { onStartOcrCamera(ocrScript) }, enabled = !ocrBusy) { Text("Take photo for OCR") }
-                    if (ocrAvailable) Text("On-device OCR · review before saving. Urdu/Arabic script is not yet supported.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Keep the moments that matter. Your diary stays encrypted on this device.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
+                        Text("＋  Write a new memory")
+                    }
+                    if (ocrAvailable) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        Text("CAPTURE FROM AN IMAGE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        OcrScriptSelector(ocrScript, onOcrScriptChange)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { onStartOcr(ocrScript) }, enabled = !ocrBusy, modifier = Modifier.weight(1f)) {
+                                Text(if (ocrBusy) "Reading…" else "Choose image")
+                            }
+                            OutlinedButton(onClick = { onStartOcrCamera(ocrScript) }, enabled = !ocrBusy, modifier = Modifier.weight(1f)) {
+                                Text("Take photo")
+                            }
+                        }
+                        Text(
+                            "On-device OCR · review before saving. Urdu/Arabic script is not yet supported.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
-        item { OutlinedTextField(value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth(), label = { Text("Search entries, tags…") }, singleLine = true, shape = RoundedCornerShape(16.dp)) }
-        item { Text("YOUR JOURNAL · ${entries.size} entries", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+        item {
+            OutlinedTextField(
+                value = search,
+                onValueChange = onSearch,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search memories and tags") },
+                leadingIcon = { Text("⌕", style = MaterialTheme.typography.headlineSmall) },
+                trailingIcon = {
+                    if (search.isNotEmpty()) TextButton(onClick = { onSearch("") }) { Text("Clear") }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp)
+            )
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("YOUR JOURNAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.weight(1f))
+                Text("${filtered.size} of ${entries.size} memories", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         storageMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         if (filtered.isEmpty()) item {
             Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
@@ -689,20 +741,46 @@ private fun JournalScreen(
             }
         }
         items(filtered, key = { it.id }) { entry ->
-            Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(if (compact) 14.dp else 18.dp)) {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(if (compact) 14.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(entry.title, style = MaterialTheme.typography.titleLarge)
-                            Text(entry.createdAt.toString().replace("T", " · ").substringBefore('.'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                            Text(
+                                entry.createdAt.toString().replace("T", " · ").substringBefore('.'),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
                         }
-                        TextButton(onClick = { onFavorite(entry.id) }) { Text(if (entry.isFavorite) "★" else "☆") }
-                        TextButton(onClick = { onEdit(entry) }) { Text("Edit") }
-                        TextButton(onClick = { onDelete(entry.id) }) { Text("Delete") }
+                        TextButton(onClick = { onFavorite(entry.id) }) {
+                            Text(if (entry.isFavorite) "★ Saved" else "☆ Save")
+                        }
                     }
-                    if (entry.body.isNotBlank()) Text(entry.body, maxLines = 8, style = MaterialTheme.typography.bodyLarge)
-                    entry.mood?.let { Text("Mood: ${it.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
-                    if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    if (entry.body.isNotBlank()) {
+                        Text(entry.body, maxLines = 8, style = MaterialTheme.typography.bodyLarge)
+                    }
+                    entry.mood?.let {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text(
+                                "Mood · ${it.name.lowercase().replace('_', ' ')}",
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                    if (entry.tags.isNotEmpty()) {
+                        Text(entry.tags.joinToString("   ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { onEdit(entry) }, modifier = Modifier.weight(1f)) { Text("Edit") }
+                        TextButton(onClick = { onDelete(entry.id) }, modifier = Modifier.weight(1f)) { Text("Delete") }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = { onAddAttachment(entry.id, "*/*") }, modifier = Modifier.weight(1f)) { Text("Attach") }
                         OutlinedButton(onClick = { onAddAttachment(entry.id, "audio/*") }, modifier = Modifier.weight(1f)) { Text("Audio") }
