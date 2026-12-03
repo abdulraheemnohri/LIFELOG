@@ -136,9 +136,10 @@ class AndroidSyncArchiveService {
 
     private suspend fun importSnapshot(
         repository: DiaryRepository,
-        snapshot: SyncArchiveSnapshot
+        snapshot: SyncArchiveSnapshot,
+        applySyncSelection: Boolean = true
     ): SyncImportResult {
-        val selectedSnapshot = snapshot.filterBySyncSelection(repository.readSettings())
+        val selectedSnapshot = if (applySyncSelection) snapshot.filterBySyncSelection(repository.readSettings()) else snapshot
         val existingEntries = repository.listEntries().associateBy { it.id }
         val existingFeatures = repository.listFeatureRecords().associateBy { it.id }
         val newEntries = mutableListOf<DiaryEntry>()
