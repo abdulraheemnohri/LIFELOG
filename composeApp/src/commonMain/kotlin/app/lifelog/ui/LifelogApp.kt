@@ -472,6 +472,27 @@ fun LifelogApp(
                                         if (index >= 0) featureRecords[index] = updated
                                         storageMessage = null
                                     } catch (error: Exception) { storageMessage = "Update failed: ${error.message ?: "storage error"}" }
+                                } },
+                                { habit -> scope.launch {
+                                    try {
+                                        val repo = repository ?: error("Local database is not ready")
+                                        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+                                        val checkInId = "habit-checkin-${habit.id}-$today"
+                                        if (featureRecords.none { it.id == checkInId }) {
+                                            val checkIn = FeatureRecord(
+                                                id = checkInId,
+                                                feature = LifelogFeature.GOALS,
+                                                title = "Habit check-in: ${habit.title}",
+                                                createdAt = Clock.System.now(),
+                                                targetDate = today,
+                                                status = "DONE",
+                                                tags = listOf("habit-checkin:${habit.id}")
+                                            )
+                                            repo.saveFeatureRecord(checkIn)
+                                            featureRecords.add(checkIn)
+                                        }
+                                        storageMessage = null
+                                    } catch (error: Exception) { storageMessage = "Habit check-in failed: ${error.message ?: "storage error"}" }
                                 } }
                             )
                         }
@@ -890,9 +911,10 @@ private fun FeatureScreen(
     onCreate: () -> Unit,
     onEdit: (FeatureRecord) -> Unit,
     onDelete: (String) -> Unit,
-    onUpdate: (FeatureRecord) -> Unit
+    onUpdate: (FeatureRecord) -> Unit,
+    onCheckIn: (FeatureRecord) -> Unit
 ) {
-    val currentRecords = records.filter { it.feature == feature }
+    val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
@@ -986,6 +1008,20 @@ private fun FeatureScreen(
                 item { StatCard("Completion", summary.completionPercent.toString() + "%", summary.completed.toString() + " of " + summary.total + " goals completed") }
                 item { StatCard("Active", summary.active.toString(), "Goals not marked complete") }
                 item { StatCard("Overdue", summary.overdue.toString(), "Past target date and not completed") }
+                currentRecords.forEach { habit ->
+                    val progress = FeatureWorkspaceAnalytics.habitProgress(records, habit.id, today)
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(habit.title, style = MaterialTheme.typography.titleMedium)
+                                Text("${progress.currentStreak} day streak · best ${progress.longestStreak} · ${progress.totalCheckIns} check-ins", style = MaterialTheme.typography.bodyMedium)
+                                Button(onClick = { onCheckIn(habit) }, enabled = !progress.completedToday) {
+                                    Text(if (progress.completedToday) "Done today ✓" else "Mark today done")
+                                }
+                            }
+                        }
+                    }
+                }
             }
             LifelogFeature.CAPSULES -> {
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
