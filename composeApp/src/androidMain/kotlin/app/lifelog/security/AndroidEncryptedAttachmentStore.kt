@@ -75,6 +75,24 @@ class AndroidEncryptedAttachmentStore(
         fileFor(attachmentId).isFile
     }
 
+    suspend fun removeOrphanedFiles(
+        knownAttachmentIds: Set<String>,
+        minimumAgeMillis: Long = 24L * 60 * 60 * 1000
+    ): Int = withContext(Dispatchers.IO) {
+        if (!directory.isDirectory) return@withContext 0
+        val expectedNames = knownAttachmentIds.mapTo(hashSetOf()) { fileFor(it).name }
+        val cutoff = System.currentTimeMillis() - minimumAgeMillis.coerceAtLeast(0)
+        var removed = 0
+        directory.listFiles().orEmpty().forEach { file ->
+            val orphanedMedia = file.name.endsWith(".lifemedia") && file.name !in expectedNames
+            val staleTemporary = file.name.endsWith(".tmp") && file.name.startsWith(".")
+            if ((orphanedMedia || staleTemporary) && file.isFile && file.lastModified() <= cutoff && file.delete()) {
+                removed++
+            }
+        }
+        removed
+    }
+
     private fun fileFor(attachmentId: String): File {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(attachmentId.encodeToByteArray())
