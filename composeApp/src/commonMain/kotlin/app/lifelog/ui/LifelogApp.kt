@@ -1,6 +1,7 @@
 package app.lifelog
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -897,19 +898,71 @@ private fun FeatureScreen(
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
         when (feature) {
             LifelogFeature.MOOD -> {
-                val days = FeatureWorkspaceAnalytics.moodCalendar(entries)
-                item { StatCard("Mood days", days.size.toString(), "Days with recorded journal moods") }
-                item { StatCard("Mood entries", days.sumOf { it.entryCount }.toString(), "Total mood-tagged entries") }
-                days.take(14).forEach { day ->
-                    item {
-                        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(day.date, style = MaterialTheme.typography.titleMedium)
-                                Text(day.moodCounts.filterValues { it > 0 }.entries.joinToString(" · ") { it.key.name.lowercase() + ": " + it.value })
+                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+                var calendarYear by remember { mutableIntStateOf(today.year) }
+                var calendarMonth by remember { mutableStateOf(today.month) }
+                var selectedMoodDate by remember { mutableStateOf(today.toString()) }
+                val calendar = remember(entries, calendarYear, calendarMonth) {
+                    MoodCalendarModel.build(entries, calendarYear, calendarMonth)
+                }
+                val selectedDay = calendar.cells.firstOrNull { it.date?.toString() == selectedMoodDate }
+                item {
+                    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = {
+                                    val shifted = MoodCalendarModel.shift(calendarYear, calendarMonth, -1)
+                                    calendarYear = shifted.first; calendarMonth = shifted.second
+                                }) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
+                                Text("${calendarMonth.name.lowercase().replaceFirstChar { it.uppercase() }} ${calendarYear}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                IconButton(onClick = {
+                                    val shifted = MoodCalendarModel.shift(calendarYear, calendarMonth, 1)
+                                    calendarYear = shifted.first; calendarMonth = shifted.second
+                                }) { Text("›", style = MaterialTheme.typography.headlineMedium) }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBetween, modifier = Modifier.fillMaxWidth()) {
+                                listOf("M", "T", "W", "T", "F", "S", "S").forEach { label ->
+                                    Text(label, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            calendar.cells.chunked(7).forEach { week ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                                    week.forEach { cell ->
+                                        val dateText = cell.date?.toString()
+                                        val isSelected = dateText != null && dateText == selectedMoodDate
+                                        Surface(
+                                            modifier = Modifier.weight(1f).aspectRatio(1f).then(if (dateText != null) Modifier.clickable { selectedMoodDate = dateText } else Modifier),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = when {
+                                                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                                cell.primaryMood != null -> moodCalendarColor(cell.primaryMood)
+                                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                            }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                if (cell.date != null) {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                                        Text(cell.date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium, color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                                        if (cell.entryCount > 0) Text("•", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text("${calendar.moodDays} mood days · ${calendar.entriesWithMood} entries this month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            selectedDay?.let { day ->
+                                Text(selectedMoodDate, style = MaterialTheme.typography.titleMedium)
+                                if (day.entryCount == 0) Text("No mood recorded for this day.")
+                                else Text(day.moodCounts.filterValues { it > 0 }.entries.joinToString(" · ") { it.key.name.lowercase().replaceFirstChar { ch -> ch.uppercase() } + ": " + it.value })
                             }
                         }
                     }
                 }
+                val days = FeatureWorkspaceAnalytics.moodCalendar(entries)
+                item { StatCard("Mood days", days.size.toString(), "Days with recorded journal moods") }
+                item { StatCard("Mood entries", days.sumOf { it.entryCount }.toString(), "Total mood-tagged entries") }
             }
             LifelogFeature.TIMELINE -> {
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
@@ -1419,4 +1472,11 @@ private fun BackupPassphraseDialog(
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
     )
 }
-
+@Composable
+private fun moodCalendarColor(mood: Mood): androidx.compose.ui.graphics.Color = when (mood) {
+    Mood.GREAT -> androidx.compose.ui.graphics.Color(0xFFD8EEDC)
+    Mood.GOOD -> androidx.compose.ui.graphics.Color(0xFFE5F0D9)
+    Mood.NEUTRAL -> androidx.compose.ui.graphics.Color(0xFFE8EAE6)
+    Mood.LOW -> androidx.compose.ui.graphics.Color(0xFFE5E5F4)
+    Mood.DIFFICULT -> androidx.compose.ui.graphics.Color(0xFFF3DDDA)
+}
