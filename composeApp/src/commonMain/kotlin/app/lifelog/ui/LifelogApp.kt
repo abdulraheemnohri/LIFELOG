@@ -1305,12 +1305,20 @@ private fun FeatureScreen(
                         if (milestones.isNotEmpty()) {
                             val completedMilestones = milestones.count { it.completed }
                             Text("Milestones · $completedMilestones/${milestones.size} complete", style = MaterialTheme.typography.labelMedium)
-                            milestones.take(3).forEach { milestone ->
-                                Text(
-                                    "${if (milestone.completed) "✓" else "○"} ${milestone.date} · ${milestone.title}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (milestone.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            milestones.take(3).forEachIndexed { index, milestone ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${if (milestone.completed) "✓" else "○"} ${milestone.date} · ${milestone.title}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (milestone.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = {
+                                        onUpdate(FeatureWorkspaceAnalytics.updateGoalMilestone(record, index, !milestone.completed))
+                                    }) {
+                                        Text(if (milestone.completed) "Reopen" else "Done")
+                                    }
+                                }
                             }
                             if (milestones.size > 3) Text("+ ${milestones.size - 3} more milestones", style = MaterialTheme.typography.labelSmall)
                         }
