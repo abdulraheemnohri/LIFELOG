@@ -71,6 +71,7 @@ fun LifelogApp(
     reminderSupported: Boolean = false,
     notificationPermissionGranted: Boolean = false,
     onRequestNotificationPermission: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
     onConfigureDailyReminder: (Boolean, String) -> Unit = { _, _ -> },
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
     onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
@@ -347,6 +348,7 @@ fun LifelogApp(
                             reminderSupported = reminderSupported,
                             notificationPermissionGranted = notificationPermissionGranted,
                             onRequestNotificationPermission = onRequestNotificationPermission,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
                             dailyReminderEnabled = dailyReminderEnabled,
                             onDailyReminderEnabledChange = { enabled ->
                                 dailyReminderEnabled = enabled
@@ -966,6 +968,7 @@ private fun SettingsScreen(
     reminderSupported: Boolean,
     notificationPermissionGranted: Boolean,
     onRequestNotificationPermission: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     dailyReminderEnabled: Boolean,
     onDailyReminderEnabledChange: (Boolean) -> Unit,
     dailyReminderTime: String,
@@ -1023,6 +1026,7 @@ private fun SettingsScreen(
             if (!notificationPermissionGranted) {
                 item { SettingRow("Notification permission", "Android requires your approval before LIFELOG can show reminders. You can change this later in Android Settings.") }
                 item { OutlinedButton(onClick = onRequestNotificationPermission, modifier = Modifier.fillMaxWidth()) { Text("Allow notifications") } }
+                item { TextButton(onClick = onOpenNotificationSettings, modifier = Modifier.fillMaxWidth()) { Text("Open Android notification settings") } }
             } else {
                 item { SettingRow("Notification permission", "Allowed. LIFELOG schedules an inexact daily reminder and restores it after device restart.") }
             }
