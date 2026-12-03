@@ -114,3 +114,14 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Reminders use an inexact daily RTC alarm (no exact-alarm permission), a dedicated notification channel, a generic notification that contains no diary content, and a boot receiver protected by RECEIVE_BOOT_COMPLETED that restores the next alarm after restart.
 - The reminder schedule is duplicated in app-private preferences for reliable boot restoration; the selected state and time are also persisted in the local settings repository.
 - LIFELOG does not request camera or broad photo/media permissions for OCR/attachments; it uses system pickers and the scanner-owned camera flow. Bluetooth permissions are declared for future supported Bluetooth transport, but Bluetooth transport is not yet active.
+
+
+### Authenticated Wi-Fi attachment sync
+- Manual paired-device Wi-Fi sync can include attachment bytes inside the authenticated, record-encrypted archive transfer.
+- Photos, videos, voice/audio and other files follow their separate Sync Options category switches. All categories default to disabled.
+- Attachments are exported only when their parent diary entry is selected for sync; the receiver applies its own local category selection before import.
+- The vault must be unlocked on both Android devices when the selected transfer includes attachments. If attachment transfer is selected but the vault repository is unavailable, sync fails clearly instead of silently omitting media.
+- Attachment bytes remain encrypted at rest on each device. Transfer uses the existing authenticated encrypted session; no plaintext media files are written.
+- Same-ID identical attachments are unchanged; same-ID different-content attachments are reported as conflicts and never overwritten. Attachments whose parent entry conflicts or is unavailable are skipped. Newly imported media is rolled back if a later media import fails.
+- Sender and receiver clear in-memory attachment payload arrays after encoding/import.
+- Bluetooth, USB/MTP transfer and automatic background sync remain inactive; the manual Wi-Fi session is the active transport.
