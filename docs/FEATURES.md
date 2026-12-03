@@ -57,18 +57,18 @@ This document distinguishes working local functionality from roadmap items. A na
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
 - Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
-- Biometric unlock, notification scheduling and background sync are not implemented. Their old preference keys are no longer read or written as if they controlled real features; the settings screen labels these capabilities as unavailable. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
+- Android biometric unlock is optional and implemented using a strong-biometric-bound Keystore wrapper; physical-device validation is outstanding. Notification scheduling and background sync are not implemented. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
 
 ## Branding
 - Added a LIFELOG vector launcher icon to the Android application manifest.
 
 ## Not implemented / release gates
 
-- Encrypted media attachments and encrypted settings/metadata.
+- Encrypted settings/metadata and full media attachment workflows (metadata, picker, preview, backup and sync). Android vault-encrypted media primitives and a private encrypted file-store foundation exist, but are not yet exposed in the UI.
 - Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
 - Biometric unlock, proactive background/inactivity locking and recovery key flow.
 - Recurring habits, check-in history, streaks and reminders.
-- Media capture, encrypted attachment storage and media viewer.
+- Media capture/import UI, attachment metadata persistence, media viewer, and backup/sync integration. Android encrypted attachment file storage foundation exists but is not yet connected to diary entries.
 - Mood calendar heatmap, trends and mood-specific notes.
 - Time capsule encryption and authenticated unlock.
 - Encrypted backup/export/import and restore verification.
