@@ -280,6 +280,10 @@ class MainActivity : FragmentActivity() {
                 onRequestNotificationPermission = { requestNotificationPermission() },
                 onOpenNotificationSettings = { openNotificationSettings() },
                 onConfigureDailyReminder = { enabled, time -> configureDailyReminder(enabled, time) },
+                onSetScreenProtection = { enabled ->
+                    if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                },
                 onManageAttachmentStorage = { vault, onComplete ->
                     lifecycleScope.launch {
                         runCatching {
