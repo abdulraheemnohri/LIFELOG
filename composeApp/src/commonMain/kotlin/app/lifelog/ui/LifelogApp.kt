@@ -1301,9 +1301,24 @@ private fun FeatureScreen(
                             Text("Progress · $percent%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                         }
+                        val milestones = FeatureWorkspaceAnalytics.goalMilestones(record)
+                        if (milestones.isNotEmpty()) {
+                            val completedMilestones = milestones.count { it.completed }
+                            Text("Milestones · $completedMilestones/${milestones.size} complete", style = MaterialTheme.typography.labelMedium)
+                            milestones.take(3).forEach { milestone ->
+                                Text(
+                                    "${if (milestone.completed) "✓" else "○"} ${milestone.date} · ${milestone.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (milestone.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (milestones.size > 3) Text("+ ${milestones.size - 3} more milestones", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
-                    val visibleTags = record.tags.filterNot { it.startsWith("habit-days:") || it.startsWith("goal-progress:") }
+                    val visibleTags = record.tags.filterNot {
+                        it.startsWith("habit-days:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
+                    }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                         if (feature == LifelogFeature.GOALS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")) {
@@ -1333,7 +1348,12 @@ private fun FeatureRecordDialog(
     var goalProgress by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("goal-progress:") }?.removePrefix("goal-progress:").orEmpty())
     }
-    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot { it.startsWith("habit-days:") || it.startsWith("goal-progress:") }?.joinToString(", ").orEmpty()) }
+    var milestoneText by remember(initial?.id) {
+        mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::goalMilestoneEditorText).orEmpty())
+    }
+    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot {
+        it.startsWith("habit-days:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
+    }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
     }
@@ -1363,6 +1383,15 @@ private fun FeatureRecordDialog(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
+                    OutlinedTextField(
+                        value = milestoneText,
+                        onValueChange = { milestoneText = it },
+                        label = { Text("Goal milestones (optional)") },
+                        supportingText = { Text("One per line: YYYY-MM-DD | title | done or todo. Maximum 50.") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        maxLines = 6
+                    )
                 }
                 OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -1380,7 +1409,13 @@ private fun FeatureRecordDialog(
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
                                     .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
                                 val progressTag = goalProgress.toIntOrNull()?.let { "goal-progress:$it" }
-                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, progressTag)).joinToString(", "))
+                                val milestoneTag = runCatching {
+                                    FeatureWorkspaceAnalytics.encodeGoalMilestones(
+                                        FeatureWorkspaceAnalytics.parseGoalMilestoneEditor(milestoneText)
+                                    )
+                                }.getOrElse { error = it.message ?: "Check milestone format."; null }
+                                if (milestoneText.isNotBlank() && milestoneTag == null) return@Button
+                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, progressTag, milestoneTag)).joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
