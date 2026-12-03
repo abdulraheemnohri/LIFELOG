@@ -48,6 +48,20 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals(25, summary.completionPercent)
     }
 
+    @Test fun readsOnlyValidGoalProgressPercentages() {
+        val valid = goal("progress", "OPEN", null).copy(tags = listOf("goal-progress:65"))
+        val outOfRange = goal("out-of-range", "OPEN", null).copy(tags = listOf("goal-progress:140"))
+        val malformed = goal("malformed", "OPEN", null).copy(tags = listOf("goal-progress:half"))
+        val otherFeature = FeatureRecord(
+            "other", LifelogFeature.TRAVEL, "Trip", createdAt = now,
+            tags = listOf("goal-progress:80")
+        )
+        assertEquals(65, FeatureWorkspaceAnalytics.goalProgressPercent(valid))
+        assertEquals(null, FeatureWorkspaceAnalytics.goalProgressPercent(outOfRange))
+        assertEquals(null, FeatureWorkspaceAnalytics.goalProgressPercent(malformed))
+        assertEquals(null, FeatureWorkspaceAnalytics.goalProgressPercent(otherFeature))
+    }
+
     @Test fun keepsFutureCapsulesSealedUntilTheirDate() {
         val records = listOf(
             capsule("future", "2026-12-03"),
