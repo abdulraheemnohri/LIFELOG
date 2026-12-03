@@ -6,6 +6,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Private Android file store for vault-encrypted media.
@@ -37,12 +39,12 @@ class AndroidEncryptedAttachmentStore(
                 output.flush()
                 output.fd.sync()
             }
-            if (target.exists() && !target.delete()) {
-                throw IllegalStateException("Could not replace the existing encrypted attachment.")
-            }
-            if (!temporary.renameTo(target)) {
-                throw IllegalStateException("Could not commit encrypted attachment to private storage.")
-            }
+            Files.move(
+                temporary.toPath(),
+                target.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            )
         } finally {
             encrypted.fill(0)
             if (temporary.exists()) temporary.delete()
