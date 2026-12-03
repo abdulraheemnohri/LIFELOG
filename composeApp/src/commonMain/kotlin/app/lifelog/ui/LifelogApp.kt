@@ -1306,13 +1306,26 @@ private fun FeatureScreen(
                             val completedMilestones = milestones.count { it.completed }
                             Text("Milestones · $completedMilestones/${milestones.size} complete", style = MaterialTheme.typography.labelMedium)
                             milestones.take(3).forEachIndexed { index, milestone ->
+                                val timing = FeatureWorkspaceAnalytics.milestoneTiming(milestone, today)
+                                val timingLabel = when (timing) {
+                                    MilestoneTiming.COMPLETED -> "Done"
+                                    MilestoneTiming.DUE_TODAY -> "Due today"
+                                    MilestoneTiming.OVERDUE -> "Overdue"
+                                    MilestoneTiming.UPCOMING -> "Upcoming"
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "${if (milestone.completed) "✓" else "○"} ${milestone.date} · ${milestone.title}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (milestone.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "${if (milestone.completed) "✓" else "○"} ${milestone.date} · ${milestone.title}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (milestone.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            timingLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (timing == MilestoneTiming.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     TextButton(onClick = {
                                         onUpdate(FeatureWorkspaceAnalytics.updateGoalMilestone(record, index, !milestone.completed))
                                     }) {
