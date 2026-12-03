@@ -375,3 +375,9 @@
 - Pipe reader continues draining after the size limit is reached to avoid back-pressure deadlock; stop/cancel cleanup closes descriptors and clears buffered bytes.
 - Added in-app playback for audio attachments with play/pause/resume, seek, elapsed/total time and replay. `MediaPlayer` reads from a custom in-memory `MediaDataSource`; playback bytes are cleared when the dialog closes. External Open / share remains available.
 - CI and physical-device tests are required. No microphone/codec hardware result is claimed; verify permission denial, interruptions, headset routing, stop/cancel, and device-specific MediaRecorder behavior.
+
+## Android video capture and playback — 2026-12-03
+- Added a Journal Capture video action that launches `ACTION_VIDEO_CAPTURE` with a private FileProvider output URI, 120-second limit and low-quality preference. No camera permission is requested by LIFELOG; capture is performed by the system camera app.
+- Capture output temporarily exists as plaintext in app-private `cache/video_capture`. The repository's bounded URI importer enforces the 25 MiB attachment limit, stores the media using the encrypted attachment repository, and the source cache file is deleted after success, failure or cancellation. Files left by process death are cleaned after 24 hours on a subsequent app launch.
+- Added in-app video playback for encrypted video attachments with play/pause/resume, seek, time display and replay. `MediaPlayer` reads from a custom in-memory `MediaDataSource`; no decrypted video temp file is created for playback. External Open / share remains available.
+- CI and real-device testing are required for the latest revision; system camera behavior and MediaPlayer codec support vary by device.
