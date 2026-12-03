@@ -311,6 +311,7 @@ class MainActivity : FragmentActivity() {
                 onPreviewAttachment = { vault, entryId, attachmentId ->
                     lifecycleScope.launch {
                         var bytes: ByteArray? = null
+                        var audioPayload: ByteArray? = null
                         var bitmap: Bitmap? = null
                         try {
                             val repository = AndroidAttachmentRepository(this@MainActivity, vault)
@@ -318,13 +319,16 @@ class MainActivity : FragmentActivity() {
                                 ?: error("Attachment metadata was not found.")
                             if (!metadata.mimeType.startsWith("image/")) {
                                 bytes = withContext(Dispatchers.IO) { repository.read(attachmentId) }
+                                if (metadata.mimeType.startsWith("audio/")) {
+                                    audioPayload = requireNotNull(bytes)
+                                }
                                 val contentUri = app.lifelog.security.AndroidAttachmentContentProvider.register(
                                     this@MainActivity,
                                     requireNotNull(bytes),
                                     metadata.mimeType,
                                     metadata.displayName
                                 )
-                                bytes?.fill(0)
+                                if (audioPayload == null) bytes?.fill(0)
                                 bytes = null
                                 val openIntent = Intent(Intent.ACTION_VIEW).apply {
                                     setDataAndType(contentUri, metadata.mimeType)
@@ -337,18 +341,32 @@ class MainActivity : FragmentActivity() {
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     clipData = android.content.ClipData.newUri(contentResolver, metadata.displayName, contentUri)
                                 }
+                                val isAudio = audioPayload != null
                                 android.app.AlertDialog.Builder(this@MainActivity)
                                     .setTitle(metadata.displayName)
-                                    .setItems(arrayOf("Open with…", "Share…")) { _, choice ->
-                                        val action = if (choice == 0) openIntent else Intent.createChooser(shareIntent, "Share attachment")
-                                        runCatching { startActivity(action) }
-                                            .onFailure {
-                                                Toast.makeText(
-                                                    this@MainActivity,
-                                                    if (choice == 0) "No app can open this file type." else "No app can share this attachment.",
-                                                    Toast.LENGTH_LONG
-                                                ).show()
-                                            }
+                                    .setItems(if (isAudio) arrayOf("Play in LIFELOG", "Open with…", "Share…") else arrayOf("Open with…", "Share…")) { _, choice ->
+                                        if (isAudio && choice == 0) {
+                                            val payload = audioPayload
+                                            audioPayload = null
+                                            if (payload != null) app.lifelog.media.AndroidAudioPlaybackDialog.show(
+                                                this@MainActivity,
+                                                metadata.displayName,
+                                                payload
+                                            )
+                                        } else {
+                                            audioPayload?.fill(0)
+                                            audioPayload = null
+                                            val openChoice = if (isAudio) choice == 1 else choice == 0
+                                            val action = if (openChoice) openIntent else Intent.createChooser(shareIntent, "Share attachment")
+                                            runCatching { startActivity(action) }
+                                                .onFailure {
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        if (openChoice) "No app can open this file type." else "No app can share this attachment.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                        }
                                     }
                                     .setNegativeButton("Cancel", null)
                                     .show()
@@ -384,6 +402,7 @@ class MainActivity : FragmentActivity() {
                             Toast.makeText(this@MainActivity, error.message ?: "Could not preview attachment.", Toast.LENGTH_LONG).show()
                         } finally {
                             bytes?.fill(0)
+                            audioPayload?.fill(0)
                             bitmap?.recycle()
                         }
                     }
