@@ -290,10 +290,10 @@
 ## Latest verified source state — 2026-12-03
 
 - Android biometric vault unlock is implemented as an optional strong-biometric-only Android Keystore AES-256-GCM wrapper around the existing 256-bit vault master key. The passphrase envelope remains the recovery path. Device-level validation is still required.
-- Android encrypted full-record backup/restore is implemented with a separate backup passphrase, authenticated encryption, additive import, conflict reporting and rollback handling. Media files are not included.
+- Android encrypted full-record backup/restore is implemented with a separate backup passphrase, authenticated encryption, additive import, conflict reporting and rollback handling. Attachment inclusion is now implemented in archive format v2; CI and device restore validation are still required.
 - Android Wi-Fi sync includes authenticated device pairing, encrypted session records, bounded chunked archive transfer, import receipts and additive conflict-safe record import. Physical-device validation and media transfer remain outstanding; Bluetooth/USB and Windows interoperability are not complete.
 - Media encryption primitives are implemented in the common vault repository. AES-GCM ciphertext is authenticated against the attachment ID; plaintext size is capped at 25 MiB. Common tests cover encryption/decryption, attachment-ID substitution, locked-vault rejection and payload bounds.
-- Android now has an app-private encrypted attachment file store plus Room schema v2 metadata records. Metadata payloads (display name, MIME type, size and creation time) are encrypted with the vault key; the Room row links the opaque attachment ID to the diary entry. The repository coordinates add/list/read/delete and per-entry bulk deletion. Picker/preview UI, automatic cleanup on diary deletion, backup inclusion and sync transfer remain unimplemented.
+- Android now has an app-private encrypted attachment file store plus Room schema v2 metadata records. Metadata payloads (display name, MIME type, size and creation time) are encrypted with the vault key; the Room row links the opaque attachment ID to the diary entry. The repository coordinates add/list/read/delete and per-entry bulk deletion. Picker, attachment listing, image preview, individual deletion, diary-delete cleanup and encrypted backup/restore inclusion are now code-implemented. Secure Wi-Fi attachment transfer and Windows attachment support remain outstanding.
 - The first CI run for the media primitives failed because the new attachment size/schema constants were not added to the repository companion object. This was corrected in a follow-up commit; the latest CI run for that fix is queued. Do not call this milestone build-verified until Android and Windows CI both pass.
 - Do not estimate overall product completion as a single percentage: the feature catalogue includes several substantial workflows not yet built (media, recurring habits, dedicated mood history, reminders, capsule cryptographic release, digital legacy, and production sync). The Android core is substantially implemented, but LIFELOG is not release-complete.
 
@@ -315,3 +315,14 @@
 - Added per-attachment encrypted deletion with list refresh after successful removal.
 - Added image-only preview using authenticated repository reads and downsampled in-memory Bitmap decoding. Temporary plaintext byte arrays are zeroed after decode; the bitmap is recycled when the preview dialog closes. No plaintext preview file is written.
 - Non-image document open/share, backup/restore integration, sync transfer, media lifecycle reconciliation beyond diary deletion, and Windows attachment support remain outstanding. This work is committed but awaits CI confirmation.
+
+
+## Encrypted attachment backup/restore implementation — 2026-12-03
+
+- LIFEARCH v2 stores attachment metadata and file bytes inside the same authenticated encrypted backup payload as diary and workspace records. The vault master key is never included.
+- LIFEARCH v1 remains readable; v1 archives restore with an empty attachment collection.
+- Android export uses the unlocked vault-backed attachment repository, decrypts each file in memory, validates its authenticated metadata/size, and clears plaintext buffers after archive encryption.
+- Android restore requires the unlocked vault and the attachment repository. It validates parent-entry references and duplicate IDs, caps each attachment at 25 MiB, caps aggregate attachment bytes at 120 MiB, and never writes plaintext attachment files to disk.
+- Restore is additive and idempotent for identical attachment IDs/content. Conflicting IDs are reported instead of overwritten. Newly written attachments are removed if a later attachment write fails; diary/workspace records imported before a media failure are not part of a single cross-store transaction and may remain.
+- Added codec tests for v2 attachment round-trip, missing parent/duplicate ID rejection, and v1 backward compatibility. These tests are committed but not yet confirmed by the latest Android CI run.
+- Not implemented yet: attachment transfer through authenticated Wi-Fi sync, non-image document open/share, Windows attachment support, and physical-device backup/restore validation.
