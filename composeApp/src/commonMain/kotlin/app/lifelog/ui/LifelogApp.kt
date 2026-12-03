@@ -1013,7 +1013,11 @@ private fun SettingsScreen(
         item { SettingRow("Wi-Fi hotspot", "Experimental Android-to-Android Wi-Fi sync now includes authenticated pairing, two-device approval and encrypted additive archive import. Real-device testing is still required.") }
         item { SettingRow("Bluetooth & USB", "Bluetooth Classic pairing and automatic USB/MTP sync are not integrated yet; current USB support is manual encrypted-archive hand-off only.") }
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
-        item { SettingToggle("Daily diary reminder", if (!reminderSupported) "Available on Android. The desktop app does not schedule system notifications." else "Receive one private reminder each day at the selected local time. No diary content is included in the notification.", dailyReminderEnabled, onDailyReminderEnabledChange) }
+        if (reminderSupported) {
+            item { SettingToggle("Daily diary reminder", "Receive one private reminder each day at the selected local time. No diary content is included in the notification.", dailyReminderEnabled, onDailyReminderEnabledChange) }
+        } else {
+            item { SettingRow("Daily diary reminder", "System notifications are currently supported by the Android app only.") }
+        }
         if (reminderSupported && dailyReminderEnabled) {
             item { SettingTimeChoice("Reminder time", dailyReminderTime, onDailyReminderTimeChange) }
             if (!notificationPermissionGranted) {
