@@ -24,7 +24,7 @@ class FeatureWorkspaceAnalyticsTest {
     @Test fun groupsMoodEntriesUsingTheSelectedLocalTimeZone() {
         val entry = DiaryEntry(
             "late-utc", "Late UTC", "",
-            Instant.parse("2026-12-01T18:30:00Z"), Mood.GOOD
+            Instant.parse("2026-12-01T20:30:00Z"), Mood.GOOD
         )
         val days = FeatureWorkspaceAnalytics.moodCalendar(
             listOf(entry),
