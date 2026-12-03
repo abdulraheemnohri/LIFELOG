@@ -1,6 +1,7 @@
 package app.lifelog.sync
 
 import app.lifelog.data.DiaryRepository
+import app.lifelog.security.AndroidAttachmentRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,11 +19,12 @@ class AndroidAuthenticatedSyncCoordinator(
         repository: DiaryRepository,
         trustedStore: AndroidTrustedDeviceStore,
         peerDisplayName: String,
-        userApprovedPeer: Boolean
+        userApprovedPeer: Boolean,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ) = withContext(Dispatchers.IO) {
         require(userApprovedPeer) { "Approve the displayed peer fingerprint before syncing." }
         exchangeMutualApproval(session, MODE_SEND)
-        val archive = archiveService.exportArchiveForAuthenticatedSession(repository)
+        val archive = archiveService.exportArchiveForAuthenticatedSession(repository, attachmentRepository)
         try {
             AndroidSyncArchiveTransfer.sendArchive(session, archive)
             val receipt = AndroidSyncArchiveTransfer.awaitImportReceipt(session)
@@ -39,14 +41,15 @@ class AndroidAuthenticatedSyncCoordinator(
         repository: DiaryRepository,
         trustedStore: AndroidTrustedDeviceStore,
         peerDisplayName: String,
-        userApprovedPeer: Boolean
+        userApprovedPeer: Boolean,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ): SyncImportResult = withContext(Dispatchers.IO) {
         require(userApprovedPeer) { "Approve the displayed peer fingerprint before syncing." }
         exchangeMutualApproval(session, MODE_RECEIVE)
         val archive = AndroidSyncArchiveTransfer.receiveArchive(session)
         try {
             val result = try {
-                archiveService.importArchiveFromAuthenticatedSession(repository, archive)
+                archiveService.importArchiveFromAuthenticatedSession(repository, archive, attachmentRepository)
             } catch (failure: Throwable) {
                 runCatching { AndroidSyncArchiveTransfer.sendImportReceipt(session, null) }
                 throw failure
