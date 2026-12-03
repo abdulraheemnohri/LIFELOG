@@ -299,3 +299,11 @@
 
 
 - Attachment repository hardening: reads now decrypt authenticated metadata and compare the plaintext file length with the authenticated recorded size before returning bytes; mismatches zero the buffer and fail. A per-entry reconciliation operation removes stale metadata rows when encrypted files are missing. This does not yet replace lifecycle integration with diary deletion, picker/preview UI, backup or sync.
+
+
+## Android attachment picker and diary lifecycle integration
+
+- Added an **Add attachment** action to each saved Journal entry. The Android Storage Access Framework `OpenDocument` picker imports the selected document through the encrypted attachment repository.
+- Import uses the unlocked vault instance, runs repository I/O off the main thread, and reports success/failure without exposing file contents or persisting the source URI.
+- Diary deletion now invokes attachment cleanup first. If any encrypted attachment cannot be removed, the diary deletion is aborted rather than silently leaving orphaned media.
+- The picker and delete lifecycle integration are code-committed; latest Android CI must pass before calling the change build-verified. Attachment listing, preview/open/share, backup/sync inclusion and Windows attachment support remain outstanding.
