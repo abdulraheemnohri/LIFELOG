@@ -14,6 +14,45 @@ import kotlin.test.assertTrue
 
 class VaultEncryptedDiaryRepositoryTest {
     @Test
+    fun optionalVaultAllowsPlainLocalUseAndCanBeEnabledLater() = runTest {
+        val storage = MemoryRepository()
+        val local = VaultEncryptedDiaryRepository(storage) { 1000L }
+        local.initialize()
+        assertFalse(local.isVaultConfigured)
+        assertFalse(local.isUnlocked)
+
+        val entry = DiaryEntry(
+            id = "optional-vault-entry",
+            title = "Local mode title",
+            body = "Saved without setting a passphrase",
+            createdAt = Instant.parse("2026-12-03T12:00:00Z"),
+            mood = Mood.CALM,
+            tags = listOf("local")
+        )
+        val feature = FeatureRecord(
+            id = "optional-vault-feature",
+            feature = LifelogFeature.GOALS,
+            title = "Local mode goal",
+            body = "A workspace record",
+            createdAt = Instant.parse("2026-12-03T12:30:00Z"),
+            status = "OPEN"
+        )
+        local.saveEntry(entry)
+        local.saveFeatureRecord(feature)
+        assertEquals(entry, local.listEntries().single())
+        assertEquals(feature, local.listFeatureRecords().single())
+        assertEquals("Local mode title", storage.listEntries().single().title)
+
+        local.createVault("enable optional vault passphrase".toCharArray())
+        assertTrue(local.isVaultConfigured)
+        assertTrue(local.isUnlocked)
+        assertEquals(entry, local.listEntries().single())
+        assertEquals(feature, local.listFeatureRecords().single())
+        assertTrue(storage.listEntries().single().title.startsWith("LIFEENC1:"))
+        assertTrue(storage.listFeatureRecords().single().title.startsWith("LIFEENC1:"))
+    }
+
+    @Test
     fun encryptsExistingRowsAndRestoresThemAfterUnlock() = runTest {
         val storage = MemoryRepository()
         val original = DiaryEntry(
