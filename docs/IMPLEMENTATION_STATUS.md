@@ -346,3 +346,10 @@
 - The existing encrypted authenticated session protects the archive in transit; local media remains encrypted by the vault-backed attachment repository.
 - Added MIME-category selection tests covering default-off behavior, each media category, generic files, and parent-entry exclusion.
 - Remaining: receipt protocol still reports the existing record counts (no attachment-specific sender receipt field to preserve peer wire compatibility); physical two-device transfer, large archive and locked-vault behavior need device testing. Automatic background sync, Bluetooth and USB transports remain unimplemented.
+
+
+## Encrypted attachment storage maintenance — 2026-12-03
+- Added vault-gated storage inspection/repair action in Android Settings.
+- Repository reconciles Room attachment rows with encrypted media files, removes missing-file metadata rows, calculates logical attachment usage, and cleans orphaned opaque media files after a 24-hour grace period.
+- The store cleanup only touches its app-private attachment directory and only deletes stale files; no broad storage permission or external file access is used.
+- Physical-device testing is still required for concurrent sync/import and interrupted-write recovery.
