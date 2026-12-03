@@ -78,6 +78,16 @@ The application now wraps both platform repositories with a common encrypted-rep
 - The security implementation requires Android and Windows build/test verification and an independent review before production use.
 
 
+## Independent vault recovery credential
+
+- Android and Windows shared vault code can generate a random 256-bit recovery credential, displayed as 64 hexadecimal characters.
+- The credential wraps the existing vault master key directly with AES-256-GCM and domain-separated associated data. The encrypted recovery envelope is stored in the local settings database; the raw recovery credential is not persisted.
+- The recovery credential can unlock the existing vault and resume an interrupted record migration without changing record ciphertext or the passphrase envelope.
+- Generating a replacement overwrites the previous local recovery envelope. The passphrase remains valid. A missing or revoked recovery envelope cannot be recreated from the recovery credential alone.
+- This is a same-device passphrase recovery path, not a device-loss recovery system. The recovery envelope is not currently included in the encrypted archive export. Keep a separate verified encrypted backup.
+- The recovery credential is displayed once. Anyone who obtains both the credential and the local recovery envelope can unlock the vault. No server or cloud recovery is involved.
+- Common repository tests cover recovery-key creation, vault unlock, revocation, and continued passphrase access. CI and real-device verification are required before production use.
+
 ## Android foreground and idle locking
 
 The Android Activity forwards user interaction and `onStop` events to the shared vault UI. Interaction refreshes the controller's five-minute idle deadline. A 15-second UI poll checks the deadline and returns to the vault gate when it expires. `onStop` locks immediately, covering app switching and screen lock. The idle timeout is configurable from 1 to 60 minutes in Settings and persisted locally. Optional Android biometric unlock uses a strong-biometric-bound Keystore AES-GCM key; the passphrase-wrapped vault envelope remains the recovery path. Biometric enrollment changes can invalidate the wrapper, in which case the user must unlock with the passphrase and enrol again.
