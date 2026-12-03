@@ -179,6 +179,52 @@ class VaultEncryptedDiaryRepositoryTest {
         assertFalse(second.isUnlocked)
     }
 
+
+    @Test
+    fun recoveryCredentialUnlocksSameVaultAndCanBeRevoked() = runTest {
+        val storage = MemoryRepository()
+        val original = DiaryEntry(
+            id = "recovery-entry",
+            title = "Recovery keeps data",
+            body = "The original encrypted payload remains readable",
+            createdAt = Instant.parse("2026-12-03T10:00:00Z"),
+            mood = Mood.GOOD,
+            tags = listOf("recovery")
+        )
+        val first = VaultEncryptedDiaryRepository(storage) { 1000L }
+        first.initialize()
+        first.createVault("recovery feature passphrase".toCharArray())
+        first.saveEntry(original)
+        val recoveryKey = first.createRecoveryCredential()
+        assertEquals(64, recoveryKey.length)
+        assertTrue(recoveryKey.all { it in "0123456789abcdef" })
+        assertTrue(first.hasRecoveryCredential)
+        first.lockVault()
+
+        val reopened = VaultEncryptedDiaryRepository(storage) { 2000L }
+        reopened.initialize()
+        assertTrue(reopened.hasRecoveryCredential)
+        reopened.unlockWithRecoveryCredential(recoveryKey.toCharArray())
+        assertEquals(original, reopened.listEntries().single())
+
+        reopened.removeRecoveryCredential()
+        assertFalse(reopened.hasRecoveryCredential)
+        reopened.lockVault()
+
+        val afterRevocation = VaultEncryptedDiaryRepository(storage) { 3000L }
+        afterRevocation.initialize()
+        assertFalse(afterRevocation.hasRecoveryCredential)
+        var rejected = false
+        try {
+            afterRevocation.unlockWithRecoveryCredential(recoveryKey.toCharArray())
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+        afterRevocation.unlockVault("recovery feature passphrase".toCharArray())
+        assertEquals(original, afterRevocation.listEntries().single())
+    }
+
     private class MemoryRepository : ManagedDiaryRepository {
         private val entries = linkedMapOf<String, DiaryEntry>()
         private val features = linkedMapOf<String, FeatureRecord>()
