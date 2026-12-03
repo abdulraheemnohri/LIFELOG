@@ -55,7 +55,10 @@ fun LifelogApp(
     onStartOcr: (String) -> Unit = {},
     onStartOcrCamera: (String) -> Unit = {},
     onClearOcr: () -> Unit = {},
-    onDownloadOcrModel: () -> Unit = {}
+    onDownloadOcrModel: () -> Unit = {},
+    backupStatus: String = "",
+    onExportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
+    onImportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -281,8 +284,8 @@ fun LifelogApp(
                             onOpenSyncOptions = { syncOptionsOpen = true },
                             onChangeVaultPassphrase = { changePassphraseOpen = true },
                             backupStatus = backupStatus,
-                            onExportBackup = { backupDialogMode = \"export\" },
-                            onImportBackup = { backupDialogMode = \"import\" }
+                            onExportBackup = { backupDialogMode = "export" },
+                            onImportBackup = { backupDialogMode = "import" }
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
@@ -383,7 +386,7 @@ fun LifelogApp(
         onSubmit = { passphrase ->
             val repo = repository
             if (repo == null) {
-                passphrase.fill('\\u0000')
+                passphrase.fill('\u0000')
                 vaultMessage = "Local database is not ready."
             } else if (backupDialogMode == "export") {
                 backupDialogMode = null
@@ -833,7 +836,10 @@ private fun SettingsScreen(
     settingsMessage: String?,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit,
-    onChangeVaultPassphrase: () -> Unit
+    onChangeVaultPassphrase: () -> Unit,
+    backupStatus: String,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit
 ) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
