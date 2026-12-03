@@ -285,3 +285,14 @@
 
 - Backup regression coverage now checks that a wrong passphrase and a modified authenticated ciphertext are rejected before any record is imported; repeated restore is idempotent for matching IDs.
 - Backup passphrase character arrays are zeroed by the archive service on both successful and failed encryption/decryption paths. This is best-effort memory hygiene, not a guarantee that all runtime copies are erased.
+
+
+## Latest verified source state — 2026-12-03
+
+- Android biometric vault unlock is implemented as an optional strong-biometric-only Android Keystore AES-256-GCM wrapper around the existing 256-bit vault master key. The passphrase envelope remains the recovery path. Device-level validation is still required.
+- Android encrypted full-record backup/restore is implemented with a separate backup passphrase, authenticated encryption, additive import, conflict reporting and rollback handling. Media files are not included.
+- Android Wi-Fi sync includes authenticated device pairing, encrypted session records, bounded chunked archive transfer, import receipts and additive conflict-safe record import. Physical-device validation and media transfer remain outstanding; Bluetooth/USB and Windows interoperability are not complete.
+- Media encryption primitives are implemented in the common vault repository. AES-GCM ciphertext is authenticated against the attachment ID; plaintext size is capped at 25 MiB. Common tests cover encryption/decryption, attachment-ID substitution, locked-vault rejection and payload bounds.
+- Android now has an app-private encrypted attachment file-store foundation. It writes only vault ciphertext, uses opaque SHA-256 filenames, bounds file sizes, syncs a temporary file before atomic replacement, and exposes save/read/delete/exists operations. The UI, attachment metadata table, diary-to-attachment relationship, picker/preview, deletion lifecycle integration, backup inclusion and sync transfer are not implemented yet.
+- The first CI run for the media primitives failed because the new attachment size/schema constants were not added to the repository companion object. This was corrected in a follow-up commit; the latest CI run for that fix is queued. Do not call this milestone build-verified until Android and Windows CI both pass.
+- Do not estimate overall product completion as a single percentage: the feature catalogue includes several substantial workflows not yet built (media, recurring habits, dedicated mood history, reminders, capsule cryptographic release, digital legacy, and production sync). The Android core is substantially implemented, but LIFELOG is not release-complete.
