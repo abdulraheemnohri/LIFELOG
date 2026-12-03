@@ -17,12 +17,12 @@ class VaultManagerTest {
     }
 
     @Test
-    fun rejectsWrongPassphrase() {
+    fun rejectsWrongPassphraseAndClearsInputBuffer() {
         val manager = VaultManager()
         val created = manager.create("correct horse battery staple".toCharArray())
-        assertFails {
-            manager.unlock("wrong passphrase entirely".toCharArray(), created.envelope)
-        }
+        val wrong = "wrong passphrase entirely".toCharArray()
+        assertFails { manager.unlock(wrong, created.envelope) }
+        assertContentEquals(CharArray(wrong.size) { '\u0000' }, wrong)
         created.session.destroy()
     }
 
