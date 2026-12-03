@@ -86,6 +86,22 @@ class FeatureWorkspaceAnalyticsTest {
         )
     }
 
+    @Test fun milestoneCompletionCanBeMarkedDoneAndReopenedWithoutLosingOtherTags() {
+        val record = goal("milestone-actions", "OPEN", null).copy(
+            tags = listOf(
+                "priority:high",
+                FeatureWorkspaceAnalytics.encodeGoalMilestones(
+                    listOf(GoalMilestone("2026-12-05", "Prepare", false))
+                )!!
+            )
+        )
+        val completed = FeatureWorkspaceAnalytics.updateGoalMilestone(record, 0, true)
+        assertEquals(true, FeatureWorkspaceAnalytics.goalMilestones(completed).single().completed)
+        assertEquals(true, completed.tags.contains("priority:high"))
+        val reopened = FeatureWorkspaceAnalytics.updateGoalMilestone(completed, 0, false)
+        assertEquals(false, FeatureWorkspaceAnalytics.goalMilestones(reopened).single().completed)
+    }
+
     @Test fun milestoneEditorRejectsInvalidDatesAndUnknownStates() {
         val invalidDate = runCatching {
             FeatureWorkspaceAnalytics.parseGoalMilestoneEditor("2026-02-30 | Invalid date")
