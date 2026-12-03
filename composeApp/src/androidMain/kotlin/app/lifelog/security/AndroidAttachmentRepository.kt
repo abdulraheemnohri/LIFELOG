@@ -34,6 +34,13 @@ data class AndroidAttachmentBackupItem(
     val bytes: ByteArray
 )
 
+data class AndroidAttachmentStorageReport(
+    val attachmentCount: Int,
+    val totalPlaintextBytes: Long,
+    val removedMissingFileRows: Int,
+    val removedOrphanedFiles: Int
+)
+
 /**
  * Coordinates encrypted file bytes and encrypted attachment metadata.
  * Diary content, display names and MIME types are never persisted as plaintext metadata.
@@ -181,6 +188,52 @@ class AndroidAttachmentRepository(
             dao.deleteAttachment(row.id)
             row.metadataCiphertext.fill(0)
         }
+    }
+
+    /**
+     * Reconciles encrypted media files against the encrypted metadata index and reports
+     * current logical storage usage. Orphan files are removed only after a 24-hour grace
+     * period so an interrupted or concurrent write is not mistaken for abandoned data.
+     */
+    suspend fun repairStorageAndGetReport(): AndroidAttachmentStorageReport = withContext(Dispatchers.IO) {
+        check(vault.isUnlocked) { "Unlock the LIFELOG vault before managing encrypted attachments." }
+        val rows = dao.listAllAttachments()
+        val knownIds = mutableSetOf<String>()
+        var removedRows = 0
+        rows.forEach { row ->
+            try {
+                if (store.exists(row.id)) {
+                    knownIds += row.id
+                } else {
+                    dao.deleteAttachment(row.id)
+                    removedRows++
+                }
+            } finally {
+                row.metadataCiphertext.fill(0)
+            }
+        }
+        val removedFiles = store.removeOrphanedFiles(knownIds)
+        val currentRows = dao.listAllAttachments()
+        var totalBytes = 0L
+        currentRows.forEach { row ->
+            try {
+                val plaintext = vault.decryptAttachment(metadataId(row.id), row.metadataCiphertext)
+                val metadata = try {
+                    decodeMetadata(row.id, row.diaryEntryId, plaintext)
+                } finally {
+                    plaintext.fill(0)
+                }
+                totalBytes += metadata.sizeBytes
+            } finally {
+                row.metadataCiphertext.fill(0)
+            }
+        }
+        AndroidAttachmentStorageReport(
+            attachmentCount = currentRows.size,
+            totalPlaintextBytes = totalBytes,
+            removedMissingFileRows = removedRows,
+            removedOrphanedFiles = removedFiles
+        )
     }
 
     /** Exports every attachment as bounded plaintext bytes for immediate archive encryption. */
