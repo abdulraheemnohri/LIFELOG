@@ -157,32 +157,50 @@ class VaultEncryptedDiaryRepository(
     }
 
     override suspend fun listEntries(): List<DiaryEntry> {
+        if (!envelopePresent) return delegate.listEntries()
         requireUnlocked()
         return delegate.listEntries().map(::decryptEntry)
     }
 
     override suspend fun saveEntry(entry: DiaryEntry) {
+        if (!envelopePresent) {
+            delegate.saveEntry(entry)
+            return
+        }
         requireUnlocked()
         delegate.saveEntry(encryptEntry(entry))
     }
 
     override suspend fun deleteEntry(id: String) {
+        if (!envelopePresent) {
+            delegate.deleteEntry(id)
+            return
+        }
         requireUnlocked()
         delegate.deleteEntry(id)
     }
 
     override suspend fun listFeatureRecords(feature: LifelogFeature?): List<FeatureRecord> {
+        if (!envelopePresent) return delegate.listFeatureRecords(feature)
         requireUnlocked()
         val records = delegate.listFeatureRecords(null).map(::decryptFeatureRecord)
         return if (feature == null) records else records.filter { it.feature == feature }
     }
 
     override suspend fun saveFeatureRecord(record: FeatureRecord) {
+        if (!envelopePresent) {
+            delegate.saveFeatureRecord(record)
+            return
+        }
         requireUnlocked()
         delegate.saveFeatureRecord(encryptFeatureRecord(record))
     }
 
     override suspend fun deleteFeatureRecord(id: String) {
+        if (!envelopePresent) {
+            delegate.deleteFeatureRecord(id)
+            return
+        }
         requireUnlocked()
         delegate.deleteFeatureRecord(id)
     }
