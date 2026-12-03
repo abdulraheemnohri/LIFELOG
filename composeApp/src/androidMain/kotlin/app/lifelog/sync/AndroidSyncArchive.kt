@@ -175,12 +175,16 @@ class AndroidSyncArchiveService {
         require(!wantsAttachments || attachmentRepository != null) {
             "Attachment sync is enabled, but the unlocked Android vault is unavailable. Unlock LIFELOG and retry."
         }
-        var allAttachments: List<AndroidAttachmentBackupItem> = emptyList()
+        var selectedAttachments: List<AndroidAttachmentBackupItem> = emptyList()
         try {
-            if (wantsAttachments) allAttachments = requireNotNull(attachmentRepository).exportAllForBackup()
-            val selectedAttachments = allAttachments.filter { item ->
-                if (item.diaryEntryId !in selectedEntryIds) return@filter false
-                isAttachmentSelectedForSync(item.mimeType, parentDiaryEntryIncluded = true, settings = settings)
+            if (wantsAttachments) {
+                selectedAttachments = requireNotNull(attachmentRepository).exportAllForBackup { metadata ->
+                    isAttachmentSelectedForSync(
+                        metadata.mimeType,
+                        parentDiaryEntryIncluded = metadata.diaryEntryId in selectedEntryIds,
+                        settings = settings
+                    )
+                }
             }
             val snapshot = SyncArchiveSnapshot(
                 exportedAt = Clock.System.now(),
@@ -190,8 +194,7 @@ class AndroidSyncArchiveService {
             )
             return SyncArchiveCodec.encode(snapshot)
         } finally {
-            // Includes items excluded by category or parent-entry selection.
-            allAttachments.forEach { it.bytes.fill(0) }
+            selectedAttachments.forEach { it.bytes.fill(0) }
         }
     }
 
