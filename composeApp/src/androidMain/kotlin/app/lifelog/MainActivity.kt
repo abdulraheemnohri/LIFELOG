@@ -610,9 +610,10 @@ class MainActivity : FragmentActivity() {
             AndroidDailyReminder.restoreAfterBoot(this)
             return
         }
-        if (AndroidDailyReminder.hasNotificationPermission(this)) {
-            notificationPermissionGranted = true
-            AndroidDailyReminder.restoreAfterBoot(this)
+        if (AndroidDailyReminder.hasRuntimeNotificationPermission(this)) {
+            notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
+            if (notificationPermissionGranted) AndroidDailyReminder.restoreAfterBoot(this)
+            else openNotificationSettings()
         } else {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
