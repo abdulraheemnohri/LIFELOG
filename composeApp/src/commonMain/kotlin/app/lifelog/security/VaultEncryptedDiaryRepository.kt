@@ -348,5 +348,7 @@ class VaultEncryptedDiaryRepository(
         const val PREFIX = "LIFEENC1:"
         const val MAX_FIELD_BYTES = 1_048_576
         const val MAX_PAYLOAD_BYTES = 8_388_608
+        const val MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+        const val ATTACHMENT_SCHEMA_VERSION = 1
     }
 }
