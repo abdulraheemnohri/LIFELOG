@@ -23,7 +23,7 @@ import java.security.SecureRandom
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
@@ -32,13 +32,14 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.lifelog.ocr.AndroidOcrProcessor
+import app.lifelog.security.AndroidBiometricVaultKeyStore
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var interactionSignal by mutableIntStateOf(0)
     private var backgroundLockSignal by mutableIntStateOf(0)
     private var pairingInvitePayload by mutableStateOf<String?>(null)
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private var backupStatus by mutableStateOf("")
     private var backupPickerActive = false
     private val backupService by lazy { AndroidSyncArchiveService() }
+    private val biometricVault by lazy { AndroidBiometricVaultKeyStore(this) }
     private var pendingExportArchive: ByteArray? = null
     private var pendingImportRepository: DiaryRepository? = null
     private var pendingImportPassphrase: CharArray? = null
