@@ -118,14 +118,52 @@ class AndroidSyncArchiveBackupTest {
         }
     }
 
+    @Test
+    fun restoreReportsRollbackFailuresAndAttemptsCleanupAfterWriteThenThrow() = kotlinx.coroutines.runBlocking {
+        val source = MemoryDiaryRepository().apply {
+            entries["partial-entry"] = DiaryEntry(
+                id = "partial-entry", title = "Partial write", body = "Must be reported",
+                createdAt = Clock.System.now()
+            )
+            features["partial-feature"] = FeatureRecord(
+                id = "partial-feature", feature = LifelogFeature.GOALS, title = "Write then fail",
+                body = "Simulated repository failure", createdAt = Clock.System.now()
+            )
+        }
+        val service = AndroidSyncArchiveService()
+        val archive = service.exportEncryptedBackup(source, "partial-rollback-pass".toCharArray())
+        val target = MemoryDiaryRepository().apply {
+            failFeatureAfterWrite = true
+            failEntryDeletes = true
+        }
+        try {
+            var failure: Exception? = null
+            try {
+                service.importEncryptedBackup(target, archive, "partial-rollback-pass".toCharArray())
+            } catch (error: Exception) {
+                failure = error
+            }
+            assertTrue(failure?.message?.contains("rollback was incomplete") == true)
+            assertEquals(1, failure?.suppressed?.size)
+            assertTrue(target.entries.containsKey("partial-entry"), "Injected delete failure should leave the entry visible for manual review")
+            assertTrue(target.features.isEmpty(), "Cleanup should still be attempted for other records")
+        } finally {
+            archive.fill(0)
+        }
+    }
     private class MemoryDiaryRepository : DiaryRepository {
         val entries = linkedMapOf<String, DiaryEntry>()
         val features = linkedMapOf<String, FeatureRecord>()
         val settings = mutableMapOf<String, String>()
         var failFeatureWrites = false
+        var failFeatureAfterWrite = false
+        var failEntryDeletes = false
         override suspend fun listEntries() = entries.values.toList()
         override suspend fun saveEntry(entry: DiaryEntry) { entries[entry.id] = entry }
-        override suspend fun deleteEntry(id: String) { entries.remove(id) }
+        override suspend fun deleteEntry(id: String) {
+            check(!failEntryDeletes) { "Simulated entry rollback failure" }
+            entries.remove(id)
+        }
         override suspend fun readSettings() = settings.toMap()
         override suspend fun writeSetting(key: String, value: String) { settings[key] = value }
         override suspend fun listFeatureRecords(feature: LifelogFeature?) =
@@ -133,6 +171,7 @@ class AndroidSyncArchiveBackupTest {
         override suspend fun saveFeatureRecord(record: FeatureRecord) {
             check(!failFeatureWrites) { "Simulated feature write failure" }
             features[record.id] = record
+            check(!failFeatureAfterWrite) { "Simulated failure after feature write" }
         }
         override suspend fun deleteFeatureRecord(id: String) { features.remove(id) }
     }
