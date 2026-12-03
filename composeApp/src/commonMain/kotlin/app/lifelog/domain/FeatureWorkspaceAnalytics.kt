@@ -90,6 +90,15 @@ object FeatureWorkspaceAnalytics {
         return order.filter { it in schedule }.joinToString(", ") { names.getValue(it) }
     }
 
+    /** Returns a validated optional progress percentage stored on a goal record. */
+    fun goalProgressPercent(record: FeatureRecord): Int? {
+        if (record.feature != LifelogFeature.GOALS) return null
+        return record.tags.firstOrNull { it.startsWith("goal-progress:") }
+            ?.removePrefix("goal-progress:")
+            ?.toIntOrNull()
+            ?.takeIf { it in 0..100 }
+    }
+
     fun habitProgress(records: List<FeatureRecord>, habitId: String, today: String): HabitProgress {
         val dates = records.asSequence()
             .filter { it.feature == LifelogFeature.GOALS && isHabitCheckIn(it) && it.tags.contains("habit-checkin:$habitId") }
