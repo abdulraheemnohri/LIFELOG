@@ -1343,7 +1343,7 @@ private fun SettingsScreen(
             title = { Text("Save your LIFELOG recovery key") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("This key is shown only now. Copy it exactly and store it offline, away from this device. Anyone with this key and the recovery envelope can unlock your vault.")
+                    Text("This key is shown only now. Copy it exactly and store it offline, separately from this device. It can unlock this vault while its local recovery envelope is still available. Anyone with both the key and envelope can unlock your vault.")
                     SelectionContainer {
                         Text(
                             recoveryCredentialDisplay,
@@ -1351,7 +1351,7 @@ private fun SettingsScreen(
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                         )
                     }
-                    Text("Generating another key later will invalidate this one. Losing both your passphrase and recovery key means the vault cannot be recovered.")
+                    Text("Generating another key later will invalidate this one. This is not a substitute for an encrypted backup: if the device and its local recovery envelope are lost, this key alone cannot restore your records.")
                 }
             },
             confirmButton = {
@@ -1382,7 +1382,7 @@ private fun SettingsScreen(
         item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
         item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
         item {
-            SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured. Keep your recovery key offline and separate from this phone. Generating a replacement invalidates the previous key." else "Not configured. Create a separate 256-bit recovery key in case you lose your vault passphrase.")
+            SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
         }
         item { OutlinedButton(onClick = onCreateRecoveryCredential, modifier = Modifier.fillMaxWidth()) { Text(if (hasRecoveryCredential) "Generate replacement recovery key" else "Generate recovery key") } }
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
