@@ -617,9 +617,11 @@ class MainActivity : FragmentActivity() {
 
     private fun configureDailyReminder(enabled: Boolean, time: String) {
         runCatching {
+            val wasEnabled = getSharedPreferences(AndroidDailyReminder.PREFS, MODE_PRIVATE)
+                .getBoolean(AndroidDailyReminder.KEY_ENABLED, false)
             AndroidDailyReminder.configure(this, enabled, time)
             notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
-            if (enabled && !notificationPermissionGranted) requestNotificationPermission()
+            if (enabled && !wasEnabled && !notificationPermissionGranted) requestNotificationPermission()
         }.onFailure { error ->
             Toast.makeText(this, error.message ?: "Could not configure daily reminder.", Toast.LENGTH_LONG).show()
         }
