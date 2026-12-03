@@ -915,18 +915,18 @@ private fun FeatureScreen(
     onCheckIn: (FeatureRecord) -> Unit
 ) {
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
+    val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    var calendarYear by remember { mutableIntStateOf(moodToday.year) }
+    var calendarMonth by remember { mutableStateOf(moodToday.month) }
+    var selectedMoodDate by remember { mutableStateOf(moodToday.toString()) }
+    val calendar = remember(entries, calendarYear, calendarMonth) {
+        MoodCalendarModel.build(entries, calendarYear, calendarMonth)
+    }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
         when (feature) {
             LifelogFeature.MOOD -> {
-                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-                var calendarYear by remember { mutableIntStateOf(today.year) }
-                var calendarMonth by remember { mutableStateOf(today.month) }
-                var selectedMoodDate by remember { mutableStateOf(today.toString()) }
-                val calendar = remember(entries, calendarYear, calendarMonth) {
-                    MoodCalendarModel.build(entries, calendarYear, calendarMonth)
-                }
                 val selectedDay = calendar.cells.firstOrNull { it.date?.toString() == selectedMoodDate }
                 item {
                     Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
@@ -942,7 +942,7 @@ private fun FeatureScreen(
                                     calendarYear = shifted.first; calendarMonth = shifted.second
                                 }) { Text("›", style = MaterialTheme.typography.headlineMedium) }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBetween, modifier = Modifier.fillMaxWidth()) {
+                            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                 listOf("M", "T", "W", "T", "F", "S", "S").forEach { label ->
                                     Text(label, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -952,12 +952,13 @@ private fun FeatureScreen(
                                     week.forEach { cell ->
                                         val dateText = cell.date?.toString()
                                         val isSelected = dateText != null && dateText == selectedMoodDate
+                                        val mood = cell.primaryMood
                                         Surface(
                                             modifier = Modifier.weight(1f).aspectRatio(1f).then(if (dateText != null) Modifier.clickable { selectedMoodDate = dateText } else Modifier),
                                             shape = RoundedCornerShape(10.dp),
                                             color = when {
                                                 isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                                cell.primaryMood != null -> moodCalendarColor(cell.primaryMood)
+                                                mood != null -> moodCalendarColor(mood)
                                                 else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                                             }
                                         ) {
