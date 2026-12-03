@@ -35,6 +35,12 @@ data class CapsuleAvailability(
     val sealed: List<FeatureRecord>
 )
 
+data class GoalMilestone(
+    val date: String,
+    val title: String,
+    val completed: Boolean
+)
+
 data class TimelineItem(
     val id: String,
     val title: String,
@@ -88,6 +94,59 @@ object FeatureWorkspaceAnalytics {
         val order = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
         val names = mapOf("MON" to "Mon", "TUE" to "Tue", "WED" to "Wed", "THU" to "Thu", "FRI" to "Fri", "SAT" to "Sat", "SUN" to "Sun")
         return order.filter { it in schedule }.joinToString(", ") { names.getValue(it) }
+    }
+
+    /** Reads milestone metadata from a goal's single reserved tag. */
+    fun goalMilestones(record: FeatureRecord): List<GoalMilestone> {
+        if (record.feature != LifelogFeature.GOALS) return emptyList()
+        val payload = record.tags.firstOrNull { it.startsWith("goal-milestones:") }
+            ?.removePrefix("goal-milestones:")
+            ?: return emptyList()
+        return payload.split('~').mapNotNull { item ->
+            val parts = item.split('^', limit = 3)
+            if (parts.size != 3 || parts[1] !in setOf("0", "1") || parts[2].isBlank()) return@mapNotNull null
+            val date = runCatching { LocalDate.parse(parts[0]).toString() }.getOrNull() ?: return@mapNotNull null
+            GoalMilestone(date, parts[2], parts[1] == "1")
+        }.take(50)
+    }
+
+    /** Parses editor lines in the form YYYY-MM-DD | milestone title | done (done is optional). */
+    fun parseGoalMilestoneEditor(text: String): List<GoalMilestone> {
+        val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        require(lines.size <= 50) { "Use no more than 50 milestones." }
+        return lines.map { line ->
+            val parts = line.split('|', limit = 3).map { it.trim() }
+            require(parts.size >= 2 && parts[1].isNotBlank()) {
+                "Use YYYY-MM-DD | milestone title | done (optional)."
+            }
+            val date = runCatching { LocalDate.parse(parts[0]).toString() }.getOrNull()
+                ?: throw IllegalArgumentException("Milestone dates must use a valid YYYY-MM-DD date.")
+            val completed = parts.getOrNull(2)?.let {
+                when (it.lowercase()) {
+                    "", "todo", "open", "0" -> false
+                    "done", "complete", "completed", "1" -> true
+                    else -> throw IllegalArgumentException("Milestone status must be done or todo.")
+                }
+            } ?: false
+            GoalMilestone(date, parts[1].replace('^', ' ').replace('~', ' ').replace(',', ' '), completed)
+        }
+    }
+
+    fun goalMilestoneEditorText(record: FeatureRecord): String =
+        goalMilestones(record).joinToString("\\n") {
+            "${it.date} | ${it.title} | ${if (it.completed) "done" else "todo"}"
+        }
+
+    fun encodeGoalMilestones(milestones: List<GoalMilestone>): String? {
+        if (milestones.isEmpty()) return null
+        require(milestones.size <= 50) { "Use no more than 50 milestones." }
+        val payload = milestones.joinToString("~") { milestone ->
+            val date = LocalDate.parse(milestone.date).toString()
+            val title = milestone.title.trim().replace('^', ' ').replace('~', ' ').replace(',', ' ')
+            require(title.isNotBlank()) { "Milestone titles cannot be blank." }
+            "$date^${if (milestone.completed) "1" else "0"}^$title"
+        }
+        return "goal-milestones:$payload"
     }
 
     /** Returns a validated optional progress percentage stored on a goal record. */
