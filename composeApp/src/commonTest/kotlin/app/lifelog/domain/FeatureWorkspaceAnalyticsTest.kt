@@ -62,6 +62,56 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals(null, FeatureWorkspaceAnalytics.goalProgressPercent(otherFeature))
     }
 
+    @Test fun goalMilestonesRoundTripDatesTitlesAndCompletionState() {
+        val record = goal("milestones", "OPEN", null).copy(
+            tags = listOf(
+                FeatureWorkspaceAnalytics.encodeGoalMilestones(
+                    listOf(
+                        GoalMilestone("2026-12-05", "Plan the first release", false),
+                        GoalMilestone("2026-12-12", "Publish version one", true)
+                    )
+                )!!
+            )
+        )
+        assertEquals(
+            listOf(
+                GoalMilestone("2026-12-05", "Plan the first release", false),
+                GoalMilestone("2026-12-12", "Publish version one", true)
+            ),
+            FeatureWorkspaceAnalytics.goalMilestones(record)
+        )
+        assertEquals(
+            "2026-12-05 | Plan the first release | todo\\n2026-12-12 | Publish version one | done",
+            FeatureWorkspaceAnalytics.goalMilestoneEditorText(record)
+        )
+    }
+
+    @Test fun milestoneEditorRejectsInvalidDatesAndUnknownStates() {
+        val invalidDate = runCatching {
+            FeatureWorkspaceAnalytics.parseGoalMilestoneEditor("2026-02-30 | Invalid date")
+        }
+        val invalidState = runCatching {
+            FeatureWorkspaceAnalytics.parseGoalMilestoneEditor("2026-12-05 | Ship | maybe")
+        }
+        assertEquals(true, invalidDate.isFailure)
+        assertEquals(true, invalidState.isFailure)
+    }
+
+    @Test fun milestoneParserIgnoresMalformedStoredMetadataAndNonGoalRecords() {
+        val malformed = goal("bad-milestone", "OPEN", null).copy(
+            tags = listOf("goal-milestones:bad^2^Title~2026-12-05^0^Valid")
+        )
+        val otherFeature = FeatureRecord(
+            "other", LifelogFeature.TRAVEL, "Trip", createdAt = now,
+            tags = listOf("goal-milestones:2026-12-05^1^Not a goal")
+        )
+        assertEquals(
+            listOf(GoalMilestone("2026-12-05", "Valid", false)),
+            FeatureWorkspaceAnalytics.goalMilestones(malformed)
+        )
+        assertEquals(emptyList(), FeatureWorkspaceAnalytics.goalMilestones(otherFeature))
+    }
+
     @Test fun keepsFutureCapsulesSealedUntilTheirDate() {
         val records = listOf(
             capsule("future", "2026-12-03"),
