@@ -1,6 +1,7 @@
 package app.lifelog.domain
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 data class MoodDay(
     val date: String,
