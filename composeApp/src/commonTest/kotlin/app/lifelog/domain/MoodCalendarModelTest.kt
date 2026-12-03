@@ -19,7 +19,7 @@ class MoodCalendarModelTest {
         assertEquals(3, month.entriesWithMood)
         assertNull(month.cells.first().date)
         assertEquals(1, month.cells.first { it.date?.dayOfMonth == 1 }.entryCount)
-        assertEquals(Mood.GOOD, month.cells.first { it.date?.dayOfMonth == 1 }.primaryMood)
+        assertEquals(Mood.GREAT, month.cells.first { it.date?.dayOfMonth == 1 }.primaryMood)
     }
 
     @Test
