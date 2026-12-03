@@ -69,4 +69,27 @@ class HabitProgressTest {
         assertEquals(6, progress.checkInsLastSevenDays)
     }
 
+    @Test
+    fun displaysCustomWeeklyHabitScheduleInCalendarOrder() {
+        val habit = FeatureRecord(
+            id = "custom",
+            feature = LifelogFeature.GOALS,
+            title = "Exercise",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z"),
+            tags = listOf("habit-days:FRI,MON,WED,MON")
+        )
+        assertEquals("Mon, Wed, Fri", FeatureWorkspaceAnalytics.habitScheduleLabel(habit))
+    }
+
+    @Test
+    fun defaultsUnconfiguredHabitScheduleToEveryDay() {
+        val habit = FeatureRecord(
+            id = "daily",
+            feature = LifelogFeature.GOALS,
+            title = "Read",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z")
+        )
+        assertEquals("Every day", FeatureWorkspaceAnalytics.habitScheduleLabel(habit))
+    }
+
 }
