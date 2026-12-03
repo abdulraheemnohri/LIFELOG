@@ -48,11 +48,12 @@ class AndroidSyncArchiveService {
         pairingSecret: CharArray,
         attachmentRepository: AndroidAttachmentRepository? = null
     ): ByteArray {
-        val plain = exportArchiveForAuthenticatedSession(repository, attachmentRepository)
-        return try {
-            SyncArchiveCrypto.encrypt(plain, pairingSecret)
+        var plain: ByteArray? = null
+        try {
+            plain = exportArchiveForAuthenticatedSession(repository, attachmentRepository)
+            return SyncArchiveCrypto.encrypt(plain, pairingSecret)
         } finally {
-            plain.fill(0)
+            plain?.fill(0)
             pairingSecret.fill('\u0000')
         }
     }
