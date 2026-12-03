@@ -37,6 +37,10 @@ import app.lifelog.DiaryAttachmentItem
 import app.lifelog.security.AndroidAttachmentRepository
 import app.lifelog.security.VaultEncryptedDiaryRepository
 import android.widget.Toast
+import android.widget.ImageView
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -224,6 +228,51 @@ class MainActivity : FragmentActivity() {
                             Toast.makeText(this@MainActivity, "Encrypted attachment removed.", Toast.LENGTH_SHORT).show()
                         } catch (error: Exception) {
                             Toast.makeText(this@MainActivity, error.message ?: "Could not remove attachment.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onPreviewAttachment = { vault, entryId, attachmentId ->
+                    lifecycleScope.launch {
+                        var bytes: ByteArray? = null
+                        var bitmap: Bitmap? = null
+                        try {
+                            val repository = AndroidAttachmentRepository(this@MainActivity, vault)
+                            val metadata = withContext(Dispatchers.IO) { repository.list(entryId).firstOrNull { it.id == attachmentId } }
+                                ?: error("Attachment metadata was not found.")
+                            if (!metadata.mimeType.startsWith("image/")) {
+                                Toast.makeText(this@MainActivity, "Preview currently supports image attachments. Document viewing is not yet available.", Toast.LENGTH_LONG).show()
+                            } else {
+                                bytes = withContext(Dispatchers.IO) { repository.read(attachmentId) }
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes!!.size, bounds)
+                                val options = BitmapFactory.Options()
+                                var sample = 1
+                                while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+                                options.inSampleSize = sample
+                                bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes!!.size, options)
+                                    ?: error("Could not decode this image.")
+                                bytes!!.fill(0)
+                                bytes = null
+                                val image = ImageView(this@MainActivity).apply {
+                                    setImageBitmap(bitmap)
+                                    adjustViewBounds = true
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
+                                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                                }
+                                val previewBitmap = bitmap
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle(metadata.displayName)
+                                    .setView(image)
+                                    .setPositiveButton("Close", null)
+                                    .setOnDismissListener { image.setImageDrawable(null); previewBitmap.recycle() }
+                                    .show()
+                                bitmap = null
+                            }
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, error.message ?: "Could not preview attachment.", Toast.LENGTH_LONG).show()
+                        } finally {
+                            bytes?.fill(0)
+                            bitmap?.recycle()
                         }
                     }
                 },
