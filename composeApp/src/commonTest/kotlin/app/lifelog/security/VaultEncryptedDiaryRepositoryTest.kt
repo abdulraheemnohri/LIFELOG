@@ -69,8 +69,17 @@ class VaultEncryptedDiaryRepositoryTest {
             createdAt = Instant.parse("2026-12-03T09:30:00Z"),
             mood = Mood.NEUTRAL
         )
+        val workspaceRecord = FeatureRecord(
+            id = "migration-goal",
+            feature = LifelogFeature.GOALS,
+            title = "Private goal",
+            body = "Workspace content must migrate too",
+            createdAt = Instant.parse("2026-12-03T10:00:00Z"),
+            status = "OPEN"
+        )
         storage.saveEntry(firstEntry)
         storage.saveEntry(secondEntry)
+        storage.saveFeatureRecord(workspaceRecord)
         storage.failOnEntrySaveNumber = 4
 
         val interrupted = VaultEncryptedDiaryRepository(storage) { 1000L }
@@ -90,7 +99,9 @@ class VaultEncryptedDiaryRepositoryTest {
         resumed.initialize()
         resumed.unlockVault("migration resume test passphrase".toCharArray())
         assertEquals(setOf(firstEntry, secondEntry), resumed.listEntries().toSet())
+        assertEquals(workspaceRecord, resumed.listFeatureRecords().single())
         assertTrue(storage.listEntries().all { it.title.startsWith("LIFEENC1:") })
+        assertTrue(storage.listFeatureRecords().single().title.startsWith("LIFEENC1:"))
     }
 
     @Test
