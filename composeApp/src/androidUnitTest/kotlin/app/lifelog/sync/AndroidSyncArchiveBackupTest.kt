@@ -87,10 +87,42 @@ class AndroidSyncArchiveBackupTest {
         }
     }
 
+    @Test
+    fun restoreRollsBackNewEntriesWhenLaterFeatureWriteFails() = kotlinx.coroutines.runBlocking {
+        val now = Clock.System.now()
+        val source = MemoryDiaryRepository().apply {
+            entries["rollback-entry"] = DiaryEntry(
+                id = "rollback-entry", title = "Rollback", body = "Must not remain",
+                createdAt = now
+            )
+            features["rollback-feature"] = FeatureRecord(
+                id = "rollback-feature", feature = LifelogFeature.GOALS, title = "Failing goal",
+                body = "Force the second write to fail", createdAt = now
+            )
+        }
+        val service = AndroidSyncArchiveService()
+        val archive = service.exportEncryptedBackup(source, "rollback-backup-pass".toCharArray())
+        val target = MemoryDiaryRepository().apply { failFeatureWrites = true }
+        try {
+            var failed = false
+            try {
+                service.importEncryptedBackup(target, archive, "rollback-backup-pass".toCharArray())
+            } catch (_: Exception) {
+                failed = true
+            }
+            assertTrue(failed)
+            assertTrue(target.entries.isEmpty(), "New diary entry should be rolled back")
+            assertTrue(target.features.isEmpty())
+        } finally {
+            archive.fill(0)
+        }
+    }
+
     private class MemoryDiaryRepository : DiaryRepository {
         val entries = linkedMapOf<String, DiaryEntry>()
         val features = linkedMapOf<String, FeatureRecord>()
         val settings = mutableMapOf<String, String>()
+        var failFeatureWrites = false
         override suspend fun listEntries() = entries.values.toList()
         override suspend fun saveEntry(entry: DiaryEntry) { entries[entry.id] = entry }
         override suspend fun deleteEntry(id: String) { entries.remove(id) }
@@ -98,7 +130,10 @@ class AndroidSyncArchiveBackupTest {
         override suspend fun writeSetting(key: String, value: String) { settings[key] = value }
         override suspend fun listFeatureRecords(feature: LifelogFeature?) =
             features.values.filter { feature == null || it.feature == feature }
-        override suspend fun saveFeatureRecord(record: FeatureRecord) { features[record.id] = record }
+        override suspend fun saveFeatureRecord(record: FeatureRecord) {
+            check(!failFeatureWrites) { "Simulated feature write failure" }
+            features[record.id] = record
+        }
         override suspend fun deleteFeatureRecord(id: String) { features.remove(id) }
     }
 }
