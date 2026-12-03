@@ -1307,7 +1307,7 @@ private fun SettingsScreen(
         item {
             SettingRow(
                 "Available OCR scripts",
-                "Bundled Android ML Kit scripts: Latin, Devanagari, Chinese, Japanese and Korean. Urdu uses a separate optional Tesseract model downloaded on request. Nastaliq handwriting and low-quality scans may still be inaccurate."
+                if (urduOcrModelControlsEnabled) "Android scripts: Latin, Devanagari, Chinese, Japanese, Korean and optional Urdu (Tesseract). Nastaliq handwriting and low-quality scans may still be inaccurate." else "Desktop document OCR uses Xiaomi-OCR-0 through local Ollama; the Android ML Kit script selector is not used on desktop."
             )
         }
         item {
