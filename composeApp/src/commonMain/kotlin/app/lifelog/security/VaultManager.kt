@@ -107,10 +107,8 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
             wrapped = session.useKey { crypto.encrypt(recoveryKey, it, RECOVERY_AAD) }
             val envelope = RECOVERY_MAGIC + byteArrayOf(VERSION.toByte()) + requireNotNull(wrapped).copyOf()
             return hex(recoveryKey) to envelope
-        } catch (error: Throwable) {
-            recoveryKey.fill(0)
-            throw error
         } finally {
+            recoveryKey.fill(0)
             wrapped?.fill(0)
         }
     }
