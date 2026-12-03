@@ -207,7 +207,12 @@ class MainActivity : FragmentActivity() {
                 backupStatus = backupStatus,
                 onExportBackup = { repository, passphrase -> exportEncryptedBackup(repository, passphrase) },
                 onImportBackup = { repository, passphrase -> startEncryptedBackupRestore(repository, passphrase) },
-                onClearOcr = { ocrText = null; ocrStatus = "" }
+                onClearOcr = { ocrText = null; ocrStatus = "" },
+                biometricAvailable = runCatching { biometricVault.isAvailable() }.getOrDefault(false),
+                biometricEnrolled = runCatching { biometricVault.isEnrolled() }.getOrDefault(false),
+                onBiometricUnlock = { callback -> biometricVault.unlock(callback) },
+                onEnableBiometric = { key, callback -> biometricVault.enroll(key, callback) },
+                onDisableBiometric = { biometricVault.clear() }
             )
         }
     }
