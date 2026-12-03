@@ -54,8 +54,23 @@ object AndroidOcrProcessor {
         require(AndroidUrduOcrModel.isInstalled(context)) {
             "Urdu OCR model is not installed. Download it from Settings -> OCR models first."
         }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(imageUri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+        } ?: error("Could not inspect the selected image.")
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Selected image dimensions are invalid." }
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > 2_800 ||
+            bounds.outHeight / sampleSize > 2_800 ||
+            (bounds.outWidth.toLong() / sampleSize) * (bounds.outHeight.toLong() / sampleSize) > 6_000_000L
+        ) {
+            sampleSize *= 2
+        }
         val bitmap = context.contentResolver.openInputStream(imageUri)?.use { input ->
-            BitmapFactory.decodeStream(input)
+            BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            })
         } ?: error("Could not decode the selected image.")
         val api = TessBaseAPI()
         try {
