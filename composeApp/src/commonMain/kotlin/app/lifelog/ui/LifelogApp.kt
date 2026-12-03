@@ -60,7 +60,7 @@ fun LifelogApp(
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var changePassphraseOpen by remember { mutableStateOf(false) }
+    var changePassphraseOpen by remember { mutableStateOf(false) }\n    var backupDialogMode by remember { mutableStateOf<String?>(null) }
     var syncCenterOpen by remember { mutableStateOf(false) }
     var syncOptionsOpen by remember { mutableStateOf(false) }
     var syncOptions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -278,7 +278,7 @@ fun LifelogApp(
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
-                            onChangeVaultPassphrase = { changePassphraseOpen = true }
+                            onChangeVaultPassphrase = { changePassphraseOpen = true },\n                            backupStatus = backupStatus,\n                            onExportBackup = { backupDialogMode = \"export\" },\n                            onImportBackup = { backupDialogMode = \"import\" }
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
@@ -368,6 +368,25 @@ fun LifelogApp(
                 } finally {
                     vaultBusy = false
                 }
+            }
+        }
+    )
+    if (backupDialogMode != null) BackupPassphraseDialog(
+        mode = backupDialogMode ?: "export",
+        busy = vaultBusy,
+        message = backupStatus.takeIf { it.isNotBlank() },
+        onDismiss = { if (!vaultBusy) backupDialogMode = null },
+        onSubmit = { passphrase ->
+            val repo = repository
+            if (repo == null) {
+                passphrase.fill('\\u0000')
+                vaultMessage = "Local database is not ready."
+            } else if (backupDialogMode == "export") {
+                backupDialogMode = null
+                onExportBackup(repo, passphrase)
+            } else {
+                backupDialogMode = null
+                onImportBackup(repo, passphrase)
             }
         }
     )
@@ -844,7 +863,17 @@ private fun SettingsScreen(
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
         item { SettingRow("Appearance", "Use the Light / Dark control in the header") }
         item { SettingRow("Language", "System language • localization pending") }
-        item { SettingRow("Export & backup", "Encrypted archive workflow pending") }
+        item {
+            Card(shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Encrypted backup", style = MaterialTheme.typography.titleMedium)
+                    Text("Export all diary and workspace records into a passphrase-encrypted archive. Restore adds new records only; conflicting IDs are reported and never overwritten.", style = MaterialTheme.typography.bodySmall)
+                    if (backupStatus.isNotBlank()) Text(backupStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Text("Create encrypted backup") }
+                    OutlinedButton(onClick = onImportBackup, modifier = Modifier.fillMaxWidth()) { Text("Restore encrypted backup") }
+                }
+            }
+        }
         item { SettingRow("Digital legacy", "Trusted recipient workflow pending") }
         item { SettingRow("Analytics", "No analytics SDK or telemetry is included in this build.") }
         item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · OCR is optional and runs locally.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
@@ -976,3 +1005,39 @@ private fun ChangeVaultPassphraseDialog(
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
     )
 }
+\n@Composable
+private fun BackupPassphraseDialog(
+    mode: String,
+    busy: Boolean,
+    message: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (CharArray) -> Unit
+) {
+    var passphrase by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    val exporting = mode == "export"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (exporting) "Create encrypted backup" else "Restore encrypted backup") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (exporting) "Choose a backup passphrase (12+ characters). Keep it safe; it is not stored by LIFELOG." else "Enter the passphrase used when this backup was created.")
+                OutlinedTextField(passphrase, { passphrase = it }, label = { Text("Backup passphrase") }, singleLine = true, enabled = !busy, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                if (exporting) OutlinedTextField(confirmation, { confirmation = it }, label = { Text("Confirm passphrase") }, singleLine = true, enabled = !busy, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && passphrase.length >= 12 && (!exporting || passphrase == confirmation),
+                onClick = {
+                    val chars = passphrase.toCharArray()
+                    passphrase = ""; confirmation = ""
+                    onSubmit(chars)
+                }
+            ) { Text(if (exporting) "Continue" else "Choose backup file") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
+    )
+}
+
