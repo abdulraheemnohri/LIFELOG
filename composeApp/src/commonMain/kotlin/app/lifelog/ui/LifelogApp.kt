@@ -1061,6 +1061,13 @@ private fun FeatureScreen(
     onCheckIn: (FeatureRecord) -> Unit
 ) {
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
+    var workspaceSearch by remember(feature) { mutableStateOf("") }
+    val visibleRecords = currentRecords.filter { record ->
+        workspaceSearch.isBlank() ||
+            record.title.contains(workspaceSearch, true) ||
+            record.body.contains(workspaceSearch, true) ||
+            record.tags.any { it.contains(workspaceSearch, true) }
+    }
     val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     var calendarYear by remember { mutableIntStateOf(moodToday.year) }
     var calendarMonth by remember { mutableStateOf(moodToday.month) }
@@ -1071,6 +1078,22 @@ private fun FeatureScreen(
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
         item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
+        item {
+            OutlinedTextField(
+                value = workspaceSearch,
+                onValueChange = { workspaceSearch = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search ${feature.label.lowercase()}") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (workspaceSearch.isNotEmpty()) {
+                        TextButton(onClick = { workspaceSearch = "" }) { Text("Clear") }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp)
+            )
+        }
         when (feature) {
             LifelogFeature.MOOD -> {
                 val selectedDay = calendar.cells.firstOrNull { it.date?.toString() == selectedMoodDate }
@@ -1188,15 +1211,22 @@ private fun FeatureScreen(
                 }
             }
         }
-        if (currentRecords.isEmpty()) item {
+        if (currentRecords.isEmpty() || visibleRecords.isEmpty()) item {
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Nothing here yet", style = MaterialTheme.typography.titleMedium)
-                    Text("Add your first item to start building this part of your life archive.")
+                    Text(
+                        if (currentRecords.isEmpty()) "Nothing here yet" else "No matching items",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        if (currentRecords.isEmpty()) "Add your first item to start building this part of your life archive."
+                        else "Try a different title, note or tag."
+                    )
+                    if (currentRecords.isEmpty()) OutlinedButton(onClick = onCreate) { Text("Add first item") }
                 }
             }
         }
-        items(currentRecords, key = { it.id }) { record ->
+        items(visibleRecords, key = { it.id }) { record ->
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
