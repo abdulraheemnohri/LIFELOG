@@ -1,6 +1,11 @@
 package app.lifelog.security
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import app.lifelog.data.LifelogRoomDatabaseProvider
 import app.lifelog.data.RoomMediaAttachment
 import java.io.ByteArrayInputStream
@@ -27,7 +32,46 @@ class AndroidAttachmentRepository(
     private val vault: VaultEncryptedDiaryRepository,
     private val store: AndroidEncryptedAttachmentStore = AndroidEncryptedAttachmentStore(context, vault)
 ) {
+    private val appContext = context.applicationContext
     private val dao = LifelogRoomDatabaseProvider.get(context).diaryDao()
+
+    /**
+     * Imports a document-provider URI without persisting the source URI or plaintext file.
+     * Reads are bounded before allocating the final byte array.
+     */
+    suspend fun addFromUri(diaryEntryId: String, uri: Uri): AndroidAttachmentMetadata =
+        withContext(Dispatchers.IO) {
+            val resolver = appContext.contentResolver
+            val displayName = runCatching {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()?.take(240)?.takeIf { it.isNotBlank() } ?: "Attachment"
+            val mimeType = resolver.getType(uri)?.take(160) ?: "application/octet-stream"
+            val input = resolver.openInputStream(uri) ?: error("Could not open the selected attachment.")
+            val bytes = input.use { stream ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(32 * 1024)
+                var total = 0
+                try {
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_ATTACHMENT_BYTES) { "Attachment exceeds the 25 MiB limit." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } finally {
+                    buffer.fill(0)
+                }
+            }
+            try {
+                add(diaryEntryId, displayName, mimeType, bytes)
+            } finally {
+                bytes.fill(0)
+            }
+        }
 
     suspend fun add(
         diaryEntryId: String,
