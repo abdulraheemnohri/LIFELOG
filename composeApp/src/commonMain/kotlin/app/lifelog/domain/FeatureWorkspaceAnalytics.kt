@@ -16,7 +16,8 @@ data class HabitProgress(
     val currentStreak: Int,
     val longestStreak: Int,
     val completedToday: Boolean,
-    val checkInsLastSevenDays: Int
+    val checkInsLastSevenDays: Int,
+    val scheduledDaysLastSevenDays: Int = 7
 )
 
 data class WorkspaceSummary(
@@ -78,7 +79,7 @@ object FeatureWorkspaceAnalytics {
     fun habitScheduleLabel(record: FeatureRecord): String {
         val schedule = record.tags.firstOrNull { it.startsWith("habit-days:") }
             ?.removePrefix("habit-days:")
-            ?.split(',')
+            ?.split('+', ',')
             ?.map { it.trim().uppercase() }
             ?.filter { it in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") }
             ?.distinct()
@@ -95,17 +96,68 @@ object FeatureWorkspaceAnalytics {
             .mapNotNull { it.targetDate?.let { date -> runCatching { LocalDate.parse(date) }.getOrNull() } }
             .toSet()
         val todayDate = runCatching { LocalDate.parse(today) }.getOrNull()
-            ?: return HabitProgress(dates.size, 0, longestStreak(dates), false, 0)
+            ?: return HabitProgress(dates.size, 0, longestStreak(dates), false, 0, 0)
+        val habit = records.firstOrNull { it.id == habitId && it.feature == LifelogFeature.GOALS }
+        val scheduledDays = habit?.let(::scheduledWeekdays).orEmpty()
+        fun isScheduled(date: LocalDate): Boolean =
+            scheduledDays.isEmpty() || date.dayOfWeek.name.take(3) in scheduledDays
         val completedToday = todayDate in dates
         val sevenDayStart = todayDate.plus(kotlinx.datetime.DatePeriod(days = -6))
-        val checkInsLastSevenDays = dates.count { it >= sevenDayStart && it <= todayDate }
-        var cursor = if (completedToday) todayDate else todayDate.plus(kotlinx.datetime.DatePeriod(days = -1))
+        val windowDates = (0..6).map { offset -> todayDate.plus(kotlinx.datetime.DatePeriod(days = -offset)) }
+        val scheduledDaysLastSevenDays = windowDates.count(::isScheduled)
+        val checkInsLastSevenDays = windowDates.count { it in dates && isScheduled(it) }
+        var cursor = todayDate
         var current = 0
-        while (cursor in dates && current < 3660) {
-            current++
+        var examined = 0
+        while (examined < 3660) {
+            if (isScheduled(cursor)) {
+                if (cursor in dates) current++ else break
+            }
             cursor = cursor.plus(kotlinx.datetime.DatePeriod(days = -1))
+            examined++
         }
-        return HabitProgress(dates.size, current, longestStreak(dates), completedToday, checkInsLastSevenDays)
+        val longest = longestScheduledStreak(dates, ::isScheduled)
+        return HabitProgress(dates.size, current, longest, completedToday, checkInsLastSevenDays, scheduledDaysLastSevenDays)
+    }
+
+    private fun scheduledWeekdays(record: FeatureRecord): Set<String> =
+        record.tags.firstOrNull { it.startsWith("habit-days:") }
+            ?.removePrefix("habit-days:")
+            ?.split('+', ',')
+            ?.map { it.trim().uppercase() }
+            ?.filter { it in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") }
+            ?.toSet()
+            .orEmpty()
+
+    private fun longestScheduledStreak(
+        dates: Set<LocalDate>,
+        isScheduled: (LocalDate) -> Boolean
+    ): Int {
+        if (dates.isEmpty()) return 0
+        val ordered = dates.sorted()
+        var longest = 0
+        var run = 0
+        var previous: LocalDate? = null
+        ordered.forEach { date ->
+            val prior = previous
+            if (prior == null) {
+                run = 1
+            } else {
+                var cursor = prior.plus(kotlinx.datetime.DatePeriod(days = 1))
+                var connected = true
+                while (cursor < date) {
+                    if (isScheduled(cursor) && cursor !in dates) {
+                        connected = false
+                        break
+                    }
+                    cursor = cursor.plus(kotlinx.datetime.DatePeriod(days = 1))
+                }
+                run = if (connected) run + 1 else 1
+            }
+            if (run > longest) longest = run
+            previous = date
+        }
+        return longest
     }
 
     private fun longestStreak(dates: Set<LocalDate>): Int {
