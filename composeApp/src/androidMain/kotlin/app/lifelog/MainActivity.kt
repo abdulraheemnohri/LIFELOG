@@ -350,6 +350,7 @@ class MainActivity : FragmentActivity() {
                     lifecycleScope.launch {
                         var bytes: ByteArray? = null
                         var audioPayload: ByteArray? = null
+                        var videoPayload: ByteArray? = null
                         var bitmap: Bitmap? = null
                         try {
                             val repository = AndroidAttachmentRepository(this@MainActivity, vault)
@@ -357,11 +358,12 @@ class MainActivity : FragmentActivity() {
                                 ?: error("Attachment metadata was not found.")
                             if (!metadata.mimeType.startsWith("image/")) {
                                 bytes = withContext(Dispatchers.IO) { repository.read(attachmentId) }
-                                if (metadata.mimeType.startsWith("audio/")) {
-                                    audioPayload = requireNotNull(bytes)
-                                }
+                                if (metadata.mimeType.startsWith("audio/")) audioPayload = requireNotNull(bytes)
+                                if (metadata.mimeType.startsWith("video/")) videoPayload = requireNotNull(bytes)
                                 val isAudio = audioPayload != null
-                                val contentUri = if (!isAudio) {
+                                val isVideo = videoPayload != null
+                                val isMedia = isAudio || isVideo
+                                val contentUri = if (!isMedia) {
                                     app.lifelog.security.AndroidAttachmentContentProvider.register(
                                         this@MainActivity,
                                         requireNotNull(bytes),
@@ -373,25 +375,38 @@ class MainActivity : FragmentActivity() {
                                 bytes = null
                                 android.app.AlertDialog.Builder(this@MainActivity)
                                     .setTitle(metadata.displayName)
-                                    .setItems(if (isAudio) arrayOf("Play in LIFELOG", "Open with…", "Share…") else arrayOf("Open with…", "Share…")) { _, choice ->
-                                        if (isAudio && choice == 0) {
-                                            val payload = audioPayload
-                                            audioPayload = null
-                                            if (payload != null) app.lifelog.media.AndroidAudioPlaybackDialog.show(
-                                                this@MainActivity,
-                                                metadata.displayName,
-                                                payload
-                                            )
+                                    .setItems(if (isMedia) arrayOf("Play in LIFELOG", "Open with…", "Share…") else arrayOf("Open with…", "Share…")) { _, choice ->
+                                        if (isMedia && choice == 0) {
+                                            if (isAudio) {
+                                                val payload = audioPayload
+                                                audioPayload = null
+                                                if (payload != null) app.lifelog.media.AndroidAudioPlaybackDialog.show(
+                                                    this@MainActivity,
+                                                    metadata.displayName,
+                                                    payload
+                                                )
+                                            } else {
+                                                val payload = videoPayload
+                                                videoPayload = null
+                                                if (payload != null) app.lifelog.media.AndroidVideoPlaybackDialog.show(
+                                                    this@MainActivity,
+                                                    metadata.displayName,
+                                                    payload
+                                                )
+                                            }
                                         } else {
+                                            val mediaBytes = audioPayload ?: videoPayload
                                             val uri = contentUri ?: app.lifelog.security.AndroidAttachmentContentProvider.register(
                                                 this@MainActivity,
-                                                requireNotNull(audioPayload),
+                                                requireNotNull(mediaBytes),
                                                 metadata.mimeType,
                                                 metadata.displayName
                                             )
                                             audioPayload?.fill(0)
                                             audioPayload = null
-                                            val openChoice = if (isAudio) choice == 1 else choice == 0
+                                            videoPayload?.fill(0)
+                                            videoPayload = null
+                                            val openChoice = if (isMedia) choice == 1 else choice == 0
                                             val externalIntent = if (openChoice) {
                                                 Intent(Intent.ACTION_VIEW).apply {
                                                     setDataAndType(uri, metadata.mimeType)
@@ -452,6 +467,7 @@ class MainActivity : FragmentActivity() {
                         } finally {
                             bytes?.fill(0)
                             audioPayload?.fill(0)
+                            videoPayload?.fill(0)
                             bitmap?.recycle()
                         }
                     }
