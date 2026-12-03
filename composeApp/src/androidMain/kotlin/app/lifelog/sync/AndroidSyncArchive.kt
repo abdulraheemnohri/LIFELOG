@@ -196,7 +196,9 @@ class AndroidSyncArchiveService {
             } else {
                 "Backup restore failed and rollback was incomplete; " + rollbackFailures.size + " cleanup operation(s) also failed. Review local records before retrying."
             }
-            throw IllegalStateException(message, failure)
+            val restoreFailure = IllegalStateException(message, failure)
+            rollbackFailures.forEach { restoreFailure.addSuppressed(it) }
+            throw restoreFailure
         }
 
         return SyncImportResult(
