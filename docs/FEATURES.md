@@ -144,3 +144,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Non-image content is read from encrypted attachment storage and streamed through a private, non-exported ContentProvider using a one-shot `content://` URI and temporary read grant. No decrypted attachment temp file is created on disk.
 - The provider exposes display name and byte size, accepts read-only access, removes the in-memory payload after the first open, and wipes unused payloads after five minutes or when the app process exits.
 - Open/share hands content to the selected external app. Once another app receives the file, its handling and any copy it creates are outside LIFELOG's control; the user should only share with trusted apps/recipients.
+
+## Android voice notes
+- Added a Journal **Record** action for saved diary entries. Android requests `RECORD_AUDIO` only after the user taps Record; denial leaves the rest of the diary usable.
+- Voice capture uses AAC in an M4A container and writes through a pipe into bounded memory, then immediately stores the bytes using the existing vault-encrypted attachment repository. No plaintext recording file is created.
+- Recording is capped at 10 minutes and 25 MiB. Voice notes appear in the normal attachment list and use the existing encrypted backup, selected sync category, and Open / share handling.
+- The app wipes the recording byte array after encrypted storage succeeds or fails. Audio playback still delegates to an installed Android app through the existing explicit Open / share flow; an in-app playback controller is not yet implemented.
+- Device QA remains required for microphone permission allow/deny, Bluetooth/headset routing, interruption handling, long recordings, and codec compatibility. This feature has not been physically device-tested.
