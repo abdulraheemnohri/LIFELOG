@@ -103,7 +103,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            notificationPermissionGranted = granted || Build.VERSION.SDK_INT < 33
+            notificationPermissionGranted = granted && AndroidDailyReminder.hasNotificationPermission(this)
             if (notificationPermissionGranted) AndroidDailyReminder.restoreAfterBoot(this)
             else AndroidDailyReminder.cancel(this)
         }
