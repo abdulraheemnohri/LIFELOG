@@ -739,7 +739,7 @@ private fun JournalScreen(
                             }
                         }
                         Text(
-                            "On-device OCR · review before saving. Urdu/Arabic script is not yet supported.",
+                            "On-device OCR · review before saving. Urdu needs the optional model from Settings; handwriting accuracy is not guaranteed.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
