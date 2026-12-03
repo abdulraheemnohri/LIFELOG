@@ -364,9 +364,13 @@ private object SyncArchiveCrypto {
 
 internal object SyncArchiveCodec {
     private val magic = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x41, 0x52, 0x43, 0x48) // LIFEARCH
-    private const val VERSION = 1
+    private const val VERSION = 2
+    private const val LEGACY_VERSION = 1
     private const val MAX_ARCHIVE_BYTES = 128 * 1024 * 1024 - 64
     private const val MAX_RECORDS = 100_000
+    private const val MAX_ATTACHMENTS = 5_000
+    private const val MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+    private const val MAX_TOTAL_ATTACHMENT_BYTES = 120 * 1024 * 1024
     private const val MAX_STRING_BYTES = 8 * 1024 * 1024
     private const val MAX_TAGS = 30
 
@@ -399,6 +403,16 @@ internal object SyncArchiveCodec {
                 writeString(out, record.status)
                 writeTags(out, record.tags)
             }
+            out.writeInt(snapshot.attachments.size)
+            snapshot.attachments.forEach { attachment ->
+                writeString(out, attachment.id)
+                writeString(out, attachment.diaryEntryId)
+                writeString(out, attachment.displayName)
+                writeString(out, attachment.mimeType)
+                out.writeLong(attachment.createdAtEpochMillis)
+                out.writeInt(attachment.bytes.size)
+                out.write(attachment.bytes)
+            }
         }
         return buffer.toByteArray().also {
             require(it.size <= MAX_ARCHIVE_BYTES) { "Uncompressed sync archive is too large." }
@@ -411,7 +425,8 @@ internal object SyncArchiveCodec {
             val header = ByteArray(magic.size)
             input.readFully(header)
             require(header.contentEquals(magic)) { "Invalid LIFELOG archive header." }
-            require(input.readInt() == VERSION) { "Unsupported LIFELOG archive version." }
+            val archiveVersion = input.readInt()
+            require(archiveVersion == LEGACY_VERSION || archiveVersion == VERSION) { "Unsupported LIFELOG archive version." }
             val exportedAt = Instant.parse(readString(input))
             val entryCount = input.readInt()
             require(entryCount in 0..MAX_RECORDS) { "Invalid diary record count." }
@@ -440,8 +455,31 @@ internal object SyncArchiveCodec {
                     tags = readTags(input)
                 )
             }
+            val attachments = if (archiveVersion >= 2) {
+                val count = input.readInt()
+                require(count in 0..MAX_ATTACHMENTS) { "Invalid attachment count in LIFELOG archive." }
+                var totalBytes = 0L
+                List(count) {
+                    val id = readString(input)
+                    val diaryEntryId = readString(input)
+                    val displayName = readString(input)
+                    val mimeType = readString(input)
+                    val createdAt = input.readLong()
+                    val size = input.readInt()
+                    require(size in 1..MAX_ATTACHMENT_BYTES && size <= input.available()) {
+                        "Invalid or truncated attachment payload in LIFELOG archive."
+                    }
+                    totalBytes += size.toLong()
+                    require(totalBytes <= MAX_TOTAL_ATTACHMENT_BYTES) {
+                        "Total attachment data exceeds the 120 MiB backup safety limit."
+                    }
+                    val content = ByteArray(size)
+                    input.readFully(content)
+                    AndroidAttachmentBackupItem(id, diaryEntryId, displayName, mimeType, createdAt, content)
+                }
+            } else emptyList()
             require(input.available() == 0) { "Unexpected trailing data in LIFELOG archive." }
-            val snapshot = SyncArchiveSnapshot(exportedAt, entries, features)
+            val snapshot = SyncArchiveSnapshot(exportedAt, entries, features, attachments)
             validateUniqueRecordIds(snapshot)
             return snapshot
         }
@@ -455,6 +493,21 @@ internal object SyncArchiveCodec {
         val featureIds = snapshot.featureRecords.map { it.id }
         require(featureIds.all { it.isNotBlank() }) { "Workspace record IDs must not be blank." }
         require(featureIds.toSet().size == featureIds.size) { "Duplicate workspace record IDs in sync archive." }
+
+        val attachmentIds = snapshot.attachments.map { it.id }
+        require(attachmentIds.all { it.isNotBlank() && it.length <= 200 }) { "Attachment IDs must contain 1–200 characters." }
+        require(attachmentIds.toSet().size == attachmentIds.size) { "Duplicate attachment IDs in LIFELOG archive." }
+        val entryIdSet = entryIds.toSet()
+        var totalBytes = 0L
+        snapshot.attachments.forEach { item ->
+            require(item.diaryEntryId in entryIdSet) { "Backup attachment references a missing diary entry." }
+            require(item.displayName.isNotBlank() && item.displayName.length <= 240) { "Invalid attachment display name." }
+            require(item.mimeType.isNotBlank() && item.mimeType.length <= 160) { "Invalid attachment MIME type." }
+            require(item.bytes.size in 1..MAX_ATTACHMENT_BYTES) { "Attachment payload must be between 1 byte and 25 MiB." }
+            totalBytes += item.bytes.size.toLong()
+            require(totalBytes <= MAX_TOTAL_ATTACHMENT_BYTES) { "Total attachment data exceeds the 120 MiB backup safety limit." }
+        }
+        require(snapshot.attachments.size <= MAX_ATTACHMENTS) { "Too many attachments in LIFELOG archive." }
     }
 
     private fun writeTags(out: DataOutputStream, tags: List<String>) {
