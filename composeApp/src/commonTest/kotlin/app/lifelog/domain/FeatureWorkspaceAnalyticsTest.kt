@@ -156,6 +156,30 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals(listOf("available"), timeline.map { it.id })
     }
 
+    @Test fun classifiesMilestonesAsUpcomingDueTodayOverdueOrCompleted() {
+        val today = "2026-12-02"
+        assertEquals(
+            MilestoneTiming.UPCOMING,
+            FeatureWorkspaceAnalytics.milestoneTiming(GoalMilestone("2026-12-03", "Future", false), today)
+        )
+        assertEquals(
+            MilestoneTiming.DUE_TODAY,
+            FeatureWorkspaceAnalytics.milestoneTiming(GoalMilestone(today, "Today", false), today)
+        )
+        assertEquals(
+            MilestoneTiming.OVERDUE,
+            FeatureWorkspaceAnalytics.milestoneTiming(GoalMilestone("2026-12-01", "Late", false), today)
+        )
+        assertEquals(
+            MilestoneTiming.COMPLETED,
+            FeatureWorkspaceAnalytics.milestoneTiming(GoalMilestone("2026-12-01", "Finished", true), today)
+        )
+        assertEquals(
+            MilestoneTiming.UPCOMING,
+            FeatureWorkspaceAnalytics.milestoneTiming(GoalMilestone("bad-date", "Legacy", false), today)
+        )
+    }
+
     private fun goal(id: String, status: String, targetDate: String?) = FeatureRecord(
         id, LifelogFeature.GOALS, id, createdAt = now, targetDate = targetDate, status = status
     )
