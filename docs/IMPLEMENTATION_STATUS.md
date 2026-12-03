@@ -335,3 +335,14 @@
 - Reminder state/time are mirrored into app-private SharedPreferences so the boot receiver can restore scheduling without opening the diary database or vault.
 - No exact-alarm permission, full-screen intent, wake lock, camera permission, or broad media permission was added.
 - Physical-device verification (permission allow/deny, reboot, timezone changes, battery/doze behavior and notification channel settings) remains required. Inexact alarms can be delayed by Android power management.
+
+
+## Authenticated Wi-Fi attachment sync — 2026-12-03
+- Wired AndroidAttachmentRepository into the authenticated send/receive coordinator.
+- Sender exports only selected MIME categories (image/photo, video, audio/voice, and other files), only for diary entries selected for sync. Category toggles default off.
+- Receiver independently filters the incoming categories using its own settings. Attachments are not imported when their parent diary entry is excluded, conflicting, or absent locally.
+- Media import is additive and ID-preserving: identical content is unchanged; differing content with the same ID is a conflict; no existing attachment is overwritten.
+- Newly imported attachments are rolled back if a subsequent attachment write fails. All decoded/exported attachment byte arrays are cleared in finally blocks.
+- The existing encrypted authenticated session protects the archive in transit; local media remains encrypted by the vault-backed attachment repository.
+- Added MIME-category selection tests covering default-off behavior, each media category, generic files, and parent-entry exclusion.
+- Remaining: receipt protocol still reports the existing record counts (no attachment-specific sender receipt field to preserve peer wire compatibility); physical two-device transfer, large archive and locked-vault behavior need device testing. Automatic background sync, Bluetooth and USB transports remain unimplemented.
