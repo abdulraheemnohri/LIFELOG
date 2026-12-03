@@ -282,3 +282,6 @@
 - Restore verifies/decrypts and decodes the archive before writing. It is additive: new IDs are inserted, identical records are skipped, and same-ID/different-content conflicts are reported without overwriting existing records. The normal vault repository re-encrypts restored diary/workspace payloads under the local vault key.
 - File import is capped at 128 MiB; the backup format does not include photos, audio, video, attachments, or platform database files. Keep the backup passphrase separately; losing it makes the backup unreadable.
 - Android backup UI and service are committed, but CI and device-level SAF/restore testing must pass before treating this feature as release-verified.
+
+- Backup regression coverage now checks that a wrong passphrase and a modified authenticated ciphertext are rejected before any record is imported; repeated restore is idempotent for matching IDs.
+- Backup passphrase character arrays are zeroed by the archive service on both successful and failed encryption/decryption paths. This is best-effort memory hygiene, not a guarantee that all runtime copies are erased.
