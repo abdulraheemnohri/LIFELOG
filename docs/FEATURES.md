@@ -79,3 +79,11 @@ This document distinguishes working local functionality from roadmap items. A na
 ## Privacy defaults
 
 No diary content is sent to an external server. Optional Windows OCR sends only the selected image to the user's local Ollama process at 127.0.0.1 after confirmation; Android OCR stays on-device. No analytics or crash-reporting SDK is enabled. Current database metadata and settings are not all encrypted. Do not store highly sensitive content until encryption, platform key protection and recovery are fully tested.
+
+
+## Android diary attachments — UI integration
+
+- Journal cards now expose an **Add attachment** action for saved entries. Android opens the system Storage Access Framework document picker and imports the selected file through `AndroidAttachmentRepository.addFromUri`.
+- The import is encrypted into the app-private attachment store; the source URI is not persisted. The repository enforces the 25 MiB limit and authenticated metadata size verification.
+- The Android UI reports success or failure through a system toast. Diary deletion first removes all encrypted attachments for that entry; if attachment cleanup fails, the diary entry is not deleted.
+- Attachment listing, preview/open/share, and backup/sync inclusion are not yet wired into the UI.
