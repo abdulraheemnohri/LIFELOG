@@ -48,7 +48,7 @@
 - Wired the mood calendar summary, goal progress, capsule sealed/available counts and cross-workspace timeline into the shared Compose UI.
 - Added common tests for mood grouping, goal status/overdue calculations, capsule date boundaries and mixed-source timeline ordering.
 - These additions do not make the underlying generic workspace forms specialized media, dream, travel or legacy workflows. They also do not implement recurring habit scheduling or encrypted capsule content.
-- Target-date comparisons use the device's current local date. Mood calendar grouping currently uses the date portion of the stored timestamp; timezone-normalized calendar grouping remains a follow-up.
+- Target-date comparisons use the device's current local date. Mood calendar grouping converts each entry timestamp into the device's local time zone before assigning its calendar day; a fixed Asia/Karachi timezone boundary regression test covers UTC-to-local date rollover.
 
 ## Verification status for this milestone
 
