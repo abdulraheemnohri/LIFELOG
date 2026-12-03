@@ -110,6 +110,7 @@ class MainActivity : FragmentActivity() {
                         withContext(Dispatchers.IO) {
                             AndroidAttachmentRepository(this@MainActivity, vault).addFromUri(entryId, uri)
                         }
+                        onImported()
                         Toast.makeText(this@MainActivity, "Attachment encrypted and saved.", Toast.LENGTH_SHORT).show()
                     } catch (error: Exception) {
                         Toast.makeText(this@MainActivity, error.message ?: "Attachment import failed.", Toast.LENGTH_LONG).show()
@@ -194,7 +195,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             LifelogApp(
                 platformContext = this@MainActivity,
-                onPickAttachment = { vault, entryId ->
+                onPickAttachment = { vault, entryId, onImported ->
                     pendingAttachmentVault = vault
                     pendingAttachmentEntryId = entryId
                     attachmentPicker.launch(arrayOf("*/*"))
