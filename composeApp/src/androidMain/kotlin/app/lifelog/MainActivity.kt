@@ -500,21 +500,26 @@ class MainActivity : FragmentActivity() {
         secureSyncStatus = "Waiting for approval on the other device…"
         syncJob = lifecycleScope.launch {
             runCatching {
+                val attachmentRepository = (repository as? VaultEncryptedDiaryRepository)?.let {
+                    AndroidAttachmentRepository(this@MainActivity, it)
+                }
                 if (send) {
                     val receipt = syncCoordinator.sendDiaryArchive(
                         session, repository, trustedStore,
                         "LIFELOG device ${session.peerDeviceId.take(8)}",
-                        userApprovedPeer = true
+                        userApprovedPeer = true,
+                        attachmentRepository = attachmentRepository
                     )
                     "Sync confirmed: receiver imported ${receipt.importedEntries} diary entries and ${receipt.importedFeatureRecords} workspace records; ${receipt.conflictingRecords} conflicts need review."
                 } else {
                     val result = syncCoordinator.receiveAndImportDiaryArchive(
                         session, repository, trustedStore,
                         "LIFELOG device ${session.peerDeviceId.take(8)}",
-                        userApprovedPeer = true
+                        userApprovedPeer = true,
+                        attachmentRepository = attachmentRepository
                     )
                     dataRefreshSignal++
-                    "Sync finished: ${result.importedEntries} diary entries and ${result.importedFeatureRecords} workspace records imported; ${result.conflictingRecordIds.size} conflicts need review."
+                    "Sync finished: ${result.importedEntries} diary entries, ${result.importedFeatureRecords} workspace records and ${result.importedAttachments} attachments imported; ${result.unchangedAttachments} attachments unchanged; ${result.conflictingRecordIds.size + result.conflictingAttachmentIds.size} conflicts need review."
                 }
             }.onSuccess { message ->
                 secureSyncStatus = message
