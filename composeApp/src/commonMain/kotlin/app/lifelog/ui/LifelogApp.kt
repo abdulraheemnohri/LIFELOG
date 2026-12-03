@@ -21,6 +21,13 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
+data class DiaryAttachmentItem(
+    val id: String,
+    val displayName: String,
+    val mimeType: String,
+    val sizeBytes: Long
+)
+
 @Composable
 fun LifelogApp(
     platformContext: Any? = null,
@@ -65,7 +72,9 @@ fun LifelogApp(
     onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
     onDisableBiometric: () -> Unit = {},
     onPickAttachment: (VaultEncryptedDiaryRepository, String) -> Unit = { _, _ -> },
-    onDeleteAttachments: (VaultEncryptedDiaryRepository, String) -> Unit = { _, _ -> }
+    onDeleteAttachments: (VaultEncryptedDiaryRepository, String) -> Unit = { _, _ -> },
+    onLoadAttachments: (VaultEncryptedDiaryRepository, String, (List<DiaryAttachmentItem>) -> Unit) -> Unit = { _, _, done -> done(emptyList()) },
+    onDeleteAttachment: (VaultEncryptedDiaryRepository, String, String, () -> Unit) -> Unit = { _, _, _, done -> done() }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
@@ -80,6 +89,8 @@ fun LifelogApp(
     var editorOpen by remember { mutableStateOf(false) }
     var ocrDraftText by remember { mutableStateOf("") }
     val entries = remember { mutableStateListOf<DiaryEntry>() }
+    val attachmentItems = remember { mutableStateMapOf<String, List<DiaryAttachmentItem>>() }
+    val attachmentExpanded = remember { mutableStateMapOf<String, Boolean>() }
     val featureRecords = remember { mutableStateListOf<FeatureRecord>() }
     var featureEditor by remember { mutableStateOf<FeatureRecord?>(null) }
     var featureEditorOpen by remember { mutableStateOf(false) }
@@ -340,7 +351,7 @@ fun LifelogApp(
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
                         ) else when (selected) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId -> repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId) } })
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId -> repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId) } }, attachmentItems, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> attachmentExpanded[entryId] = !(attachmentExpanded[entryId] ?: false) })
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -524,7 +535,11 @@ private fun JournalScreen(
     ocrAvailable: Boolean, ocrStatus: String, ocrBusy: Boolean,
     ocrScript: String, onOcrScriptChange: (String) -> Unit,
     onStartOcr: (String) -> Unit, onStartOcrCamera: (String) -> Unit,
-    onAddAttachment: (String) -> Unit
+    onAddAttachment: (String) -> Unit,
+    attachments: Map<String, List<DiaryAttachmentItem>>,
+    onLoadAttachments: (String) -> Unit,
+    onDeleteAttachment: (String, String) -> Unit,
+    onToggleAttachments: (String) -> Unit
 ) {
     val filtered = entries.filter { entry ->
         search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) }
@@ -573,6 +588,21 @@ private fun JournalScreen(
                     entry.mood?.let { Text("Mood: ${it.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                     if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     OutlinedButton(onClick = { onAddAttachment(entry.id) }) { Text("＋ Add attachment") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { onToggleAttachments(entry.id); onLoadAttachments(entry.id) }) { Text("Attachments (${attachments[entry.id]?.size ?: 0})") }
+                    }
+                    if (attachments.containsKey(entry.id)) {
+                        attachments[entry.id].orEmpty().forEach { attachment ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(attachment.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                    Text("${attachment.mimeType} · ${(attachment.sizeBytes / 1024).coerceAtLeast(1)} KB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = { onDeleteAttachment(entry.id, attachment.id) }) { Text("Remove") }
+                            }
+                        }
+                        if (attachments[entry.id].isNullOrEmpty()) Text("No attachments yet.", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
