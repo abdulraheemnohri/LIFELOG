@@ -137,6 +137,16 @@ object FeatureWorkspaceAnalytics {
             "${it.date} | ${it.title} | ${if (it.completed) "done" else "todo"}"
         }
 
+    fun updateGoalMilestone(record: FeatureRecord, index: Int, completed: Boolean): FeatureRecord {
+        require(record.feature == LifelogFeature.GOALS) { "Milestones belong to goals." }
+        val milestones = goalMilestones(record).toMutableList()
+        require(index in milestones.indices) { "Milestone does not exist." }
+        milestones[index] = milestones[index].copy(completed = completed)
+        val encoded = encodeGoalMilestones(milestones)
+        val tags = record.tags.filterNot { it.startsWith("goal-milestones:") } + listOfNotNull(encoded)
+        return record.copy(tags = tags)
+    }
+
     fun encodeGoalMilestones(milestones: List<GoalMilestone>): String? {
         if (milestones.isEmpty()) return null
         require(milestones.size <= 50) { "Use no more than 50 milestones." }
