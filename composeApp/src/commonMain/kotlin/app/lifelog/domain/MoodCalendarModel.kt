@@ -1,7 +1,6 @@
 package app.lifelog.domain
 
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
@@ -30,9 +29,9 @@ object MoodCalendarModel {
         val first = LocalDate(year, month, 1)
         val nextMonth = first.plus(DatePeriod(months = 1))
         val daysInMonth = first.daysUntil(nextMonth)
-        val offset = first.dayOfWeek.isoDayNumber - DayOfWeek.MONDAY.isoDayNumber
+        val offset = first.dayOfWeek.ordinal
         val grouped = FeatureWorkspaceAnalytics.moodCalendar(entries)
-            .filter { it.date.startsWith("${year}-${month.number.toString().padStart(2, '0')}-") }
+            .filter { it.date.startsWith("${year}-${(month.ordinal + 1).toString().padStart(2, '0')}-") }
             .associateBy { it.date }
         val cells = buildList {
             repeat(offset) { add(MoodCalendarCell(null)) }
