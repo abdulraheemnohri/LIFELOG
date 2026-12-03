@@ -67,8 +67,9 @@ class AndroidSyncArchiveService {
         backupPassphrase: CharArray,
         attachmentRepository: AndroidAttachmentRepository? = null
     ): ByteArray {
-        val attachments = attachmentRepository?.exportAllForBackup().orEmpty()
+        var attachments: List<AndroidAttachmentBackupItem> = emptyList()
         try {
+            attachments = attachmentRepository?.exportAllForBackup().orEmpty()
             val snapshot = SyncArchiveSnapshot(
                 exportedAt = Clock.System.now(),
                 entries = repository.listEntries(),
