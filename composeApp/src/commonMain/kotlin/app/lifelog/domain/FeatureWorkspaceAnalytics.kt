@@ -8,6 +8,13 @@ data class MoodDay(
     val moodCounts: Map<Mood, Int>
 )
 
+data class HabitProgress(
+    val totalCheckIns: Int,
+    val currentStreak: Int,
+    val longestStreak: Int,
+    val completedToday: Boolean
+)
+
 data class WorkspaceSummary(
     val total: Int,
     val completed: Int,
@@ -47,7 +54,7 @@ object FeatureWorkspaceAnalytics {
             .sortedByDescending { it.date }
 
     fun goalSummary(records: List<FeatureRecord>, today: String): WorkspaceSummary {
-        val goals = records.filter { it.feature == LifelogFeature.GOALS }
+        val goals = records.filter { it.feature == LifelogFeature.GOALS && !isHabitCheckIn(it) }
         val completed = goals.count { isCompleted(it.status) }
         val overdue = goals.count { record ->
             !isCompleted(record.status) && record.targetDate?.let { isBefore(it, today) } == true
@@ -59,6 +66,38 @@ object FeatureWorkspaceAnalytics {
             overdue = overdue
         )
     }
+
+    fun habitProgress(records: List<FeatureRecord>, habitId: String, today: String): HabitProgress {
+        val dates = records.asSequence()
+            .filter { it.feature == LifelogFeature.GOALS && isHabitCheckIn(it) && it.tags.contains("habit-checkin:$habitId") }
+            .mapNotNull { it.targetDate?.let { date -> runCatching { LocalDate.parse(date) }.getOrNull() } }
+            .toSet()
+        val todayDate = runCatching { LocalDate.parse(today) }.getOrNull()
+            ?: return HabitProgress(dates.size, 0, longestStreak(dates), false)
+        val completedToday = todayDate in dates
+        var cursor = if (completedToday) todayDate else todayDate.plus(kotlinx.datetime.DatePeriod(days = -1))
+        var current = 0
+        while (cursor in dates && current < 3660) {
+            current++
+            cursor = cursor.plus(kotlinx.datetime.DatePeriod(days = -1))
+        }
+        return HabitProgress(dates.size, current, longestStreak(dates), completedToday)
+    }
+
+    private fun longestStreak(dates: Set<LocalDate>): Int {
+        var longest = 0
+        var run = 0
+        var previous: LocalDate? = null
+        dates.sorted().forEach { date ->
+            run = if (previous != null && previous!!.plus(kotlinx.datetime.DatePeriod(days = 1)) == date) run + 1 else 1
+            if (run > longest) longest = run
+            previous = date
+        }
+        return longest
+    }
+
+    private fun isHabitCheckIn(record: FeatureRecord): Boolean =
+        record.tags.any { it.startsWith("habit-checkin:") }
 
     fun capsules(records: List<FeatureRecord>, today: String): CapsuleAvailability {
         val capsules = records.filter { it.feature == LifelogFeature.CAPSULES }
