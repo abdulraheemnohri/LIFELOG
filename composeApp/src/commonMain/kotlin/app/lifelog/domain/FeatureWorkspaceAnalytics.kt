@@ -102,11 +102,15 @@ object FeatureWorkspaceAnalytics {
         fun isScheduled(date: LocalDate): Boolean =
             scheduledDays.isEmpty() || date.dayOfWeek.name.take(3) in scheduledDays
         val completedToday = todayDate in dates
-        val sevenDayStart = todayDate.plus(kotlinx.datetime.DatePeriod(days = -6))
         val windowDates = (0..6).map { offset -> todayDate.plus(kotlinx.datetime.DatePeriod(days = -offset)) }
         val scheduledDaysLastSevenDays = windowDates.count(::isScheduled)
         val checkInsLastSevenDays = windowDates.count { it in dates && isScheduled(it) }
-        var cursor = todayDate
+        // For legacy habits without an explicit schedule, an unchecked current day
+        // remains pending until it is completed; yesterday's streak is preserved.
+        // Explicit schedules still evaluate the most recent scheduled opportunity.
+        var cursor = if (scheduledDays.isEmpty() && !completedToday) {
+            todayDate.plus(kotlinx.datetime.DatePeriod(days = -1))
+        } else todayDate
         var current = 0
         var examined = 0
         while (examined < 3660) {
