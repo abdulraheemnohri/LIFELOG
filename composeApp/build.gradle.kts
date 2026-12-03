@@ -42,6 +42,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
+            implementation("androidx.biometric:biometric:1.1.0")
             implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
             implementation("com.google.mlkit:text-recognition:16.0.1")
             implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
