@@ -353,3 +353,11 @@
 - Repository reconciles Room attachment rows with encrypted media files, removes missing-file metadata rows, calculates logical attachment usage, and cleans orphaned opaque media files after a 24-hour grace period.
 - The store cleanup only touches its app-private attachment directory and only deletes stale files; no broad storage permission or external file access is used.
 - Physical-device testing is still required for concurrent sync/import and interrupted-write recovery.
+
+## Android UI and launcher polish
+
+- Refreshed the shared Compose Material 3 color system for coordinated light and dark themes, with a consistent rounded shape scale.
+- Updated the app header, compact bottom navigation and wide-screen navigation rail presentation.
+- Refined the Journal welcome panel, OCR entry points, search/clear affordance, result count, mood chips and diary cards while retaining existing data and callback behavior.
+- Added adaptive launcher icon foreground/background assets and a monochrome layer for Android themed icons; the manifest now references the adaptive icon resources.
+- UI changes are committed but still require a successful CI run for the newest commit and physical Android visual/accessibility checks.
