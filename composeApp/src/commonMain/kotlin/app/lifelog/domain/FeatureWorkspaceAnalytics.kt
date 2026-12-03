@@ -2,6 +2,8 @@ package app.lifelog.domain
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 data class MoodDay(
     val date: String,
@@ -41,8 +43,11 @@ data class TimelineItem(
 
 /** Deterministic workspace calculations. No AI, network access or background service. */
 object FeatureWorkspaceAnalytics {
-    fun moodCalendar(entries: List<DiaryEntry>): List<MoodDay> =
-        entries.filter { it.mood != null }.groupBy { it.createdAt.toString().substringBefore('T') }
+    fun moodCalendar(
+        entries: List<DiaryEntry>,
+        timeZone: TimeZone = TimeZone.currentSystemDefault()
+    ): List<MoodDay> =
+        entries.filter { it.mood != null }.groupBy { it.createdAt.toLocalDateTime(timeZone).date.toString() }
             .map { (date, dayEntries) ->
                 MoodDay(
                     date = date,
