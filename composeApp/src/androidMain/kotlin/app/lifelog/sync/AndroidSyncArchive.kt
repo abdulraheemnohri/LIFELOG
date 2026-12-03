@@ -693,10 +693,6 @@ private fun FeatureRecord.isSelectedForSync(settings: Map<String, String>): Bool
 private fun SyncArchiveSnapshot.filterBySyncSelection(settings: Map<String, String>): SyncArchiveSnapshot {
     val selectedEntries = if (settings.syncEnabled("sync.content.diary", true)) entries else emptyList()
     val selectedIds = selectedEntries.mapTo(hashSetOf()) { it.id }
-    val photos = settings.syncEnabled("sync.content.photos", false)
-    val videos = settings.syncEnabled("sync.content.videos", false)
-    val voice = settings.syncEnabled("sync.content.voice", false)
-    val other = settings.syncEnabled("sync.content.attachments", false)
     return copy(
         entries = selectedEntries,
         featureRecords = featureRecords.filter { it.isSelectedForSync(settings) },
