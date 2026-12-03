@@ -1239,6 +1239,7 @@ private fun FeatureScreen(
                         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(habit.title, style = MaterialTheme.typography.titleMedium)
+                                Text("Schedule: ${FeatureWorkspaceAnalytics.habitScheduleLabel(habit)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Text("${progress.currentStreak} day streak · best ${progress.longestStreak} · ${progress.totalCheckIns} total check-ins", style = MaterialTheme.typography.bodyMedium)
                                 Text("Last 7 days: ${progress.checkInsLastSevenDays}/7 completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 Button(onClick = { onCheckIn(habit) }, enabled = !progress.completedToday) {
@@ -1322,7 +1323,10 @@ private fun FeatureRecordDialog(
     var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
     var targetDate by remember(initial?.id) { mutableStateOf(initial?.targetDate.orEmpty()) }
     var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
-    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
+    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot { it.startsWith("habit-days:") }?.joinToString(", ").orEmpty()) }
+    var habitDays by remember(initial?.id) {
+        mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split(',')?.joinToString(", ").orEmpty())
+    }
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -1332,6 +1336,16 @@ private fun FeatureRecordDialog(
                 OutlinedTextField(body, { body = it }, label = { Text("Details / notes") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                 OutlinedTextField(targetDate, { targetDate = it; error = null }, label = { Text("Target date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(status, { status = it }, label = { Text("Status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (feature == LifelogFeature.GOALS) {
+                    OutlinedTextField(
+                        habitDays,
+                        { habitDays = it.uppercase().filter { ch -> ch.isLetter() || ch == ',' || ch.isWhitespace() } },
+                        label = { Text("Habit schedule (Mon, Wed, Fri; blank = every day)") },
+                        supportingText = { Text("Use weekday abbreviations separated by commas.") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
                 OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1341,7 +1355,13 @@ private fun FeatureRecordDialog(
                             title.isBlank() -> error = "Enter a title."
                             status.isBlank() -> error = "Enter a status."
                             targetDate.isNotBlank() && !targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> error = "Use YYYY-MM-DD for the target date."
-                            else -> onSave(title.trim(), body, targetDate.trim(), status.trim(), tags)
+                            habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
+                                error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
+                            else -> {
+                                val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
+                                    .takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "habit-days:")
+                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag)).joinToString(", "))
+                            }
                         }
                     }) { Text("Save") }
                 }
