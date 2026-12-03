@@ -61,13 +61,18 @@ class AndroidBiometricVaultKeyStore(
                 try {
                     val encrypted = authenticatedCipher.doFinal(masterKey)
                     val nonce = authenticatedCipher.iv
-                    check(nonce.size == NONCE_BYTES) { "Unexpected biometric vault nonce." }
-                    preferences.edit()
-                        .putString(NONCE, Base64.encodeToString(nonce, Base64.NO_WRAP))
-                        .putString(ENCRYPTED_KEY, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-                        .apply()
-                    encrypted.fill(0)
-                    onResult(true, null)
+                    try {
+                        check(nonce.size == NONCE_BYTES) { "Unexpected biometric vault nonce." }
+                        val persisted = preferences.edit()
+                            .putString(NONCE, Base64.encodeToString(nonce, Base64.NO_WRAP))
+                            .putString(ENCRYPTED_KEY, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                            .commit()
+                        check(persisted) { "Could not persist biometric vault protection." }
+                        onResult(true, null)
+                    } finally {
+                        encrypted.fill(0)
+                        nonce.fill(0)
+                    }
                 } catch (failure: Exception) {
                     clear()
                     onResult(false, failure.message ?: "Could not protect the vault key.")
