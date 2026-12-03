@@ -85,7 +85,7 @@ object AndroidDailyReminder {
         )
     }
 
-    private fun scheduleSnooze(context: Context) {
+    internal fun scheduleSnooze(context: Context) {
         val intent = Intent(context, AndroidDailyReminderReceiver::class.java).setAction(SNOOZE_ACTION)
         val pending = PendingIntent.getBroadcast(context, SNOOZE_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val triggerAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
