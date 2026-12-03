@@ -97,7 +97,7 @@ class VaultEncryptedDiaryRepository(
             throw error
         } finally {
             envelope.fill(0)
-            recoveryCredential.fill('\\u0000')
+            recoveryCredential.fill('\u0000')
         }
     }
 
