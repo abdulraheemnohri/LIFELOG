@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val result = withContext(Dispatchers.IO) { backupService.importEncryptedBackup(repo, bytes!!, passphrase) }
                         dataRefreshSignal++
-                        backupStatus = "Restore complete: \${result.importedEntries} diary entries, \${result.importedFeatureRecords} workspace records added, \${result.unchangedRecords} unchanged, \${result.conflictingRecordIds.size} conflicts."
+                        backupStatus = "Restore complete: ${result.importedEntries} diary entries, ${result.importedFeatureRecords} workspace records added, ${result.unchangedRecords} unchanged, ${result.conflictingRecordIds.size} conflicts."
                     } catch (error: Exception) {
                         backupStatus = error.message ?: "Backup restore failed; no successful restore was confirmed."
                     } finally {
