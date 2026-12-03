@@ -407,3 +407,12 @@
 3. Validate optional Urdu OCR on physical devices, including model download interruption, hash mismatch, deletion, low-memory images and Nastaliq text. Extend the same model lifecycle only for additional scripts after their model provenance is verified.
 4. Complete authenticated Bluetooth and USB sync, then implement the matching Windows protocol.
 5. Add instrumented/device tests and signed release packaging; keep the debug APK clearly labelled until then.
+
+
+## Latest vault recovery implementation
+
+- Added an independent random 256-bit recovery credential (64 hexadecimal characters) that wraps the existing vault master key with AES-256-GCM and domain-separated associated data.
+- The raw recovery credential is displayed once and is never persisted. The encrypted recovery envelope is stored in the local settings database.
+- The vault gate supports recovery-key unlock and resumes interrupted record migration. The Privacy & Security settings can generate or replace the credential; replacing it invalidates the previous one.
+- Common tests cover generation, successful recovery unlock, revocation, and continued passphrase access.
+- Scope limitation: the recovery envelope is not included in encrypted backup archives and does not support device-loss recovery. Keep a separate verified encrypted backup. Physical-device testing and the latest CI run remain release gates.
