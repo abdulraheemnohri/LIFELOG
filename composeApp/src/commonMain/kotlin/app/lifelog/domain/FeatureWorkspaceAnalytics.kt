@@ -107,7 +107,7 @@ object FeatureWorkspaceAnalytics {
             if (parts.size != 3 || parts[1] !in setOf("0", "1") || parts[2].isBlank()) return@mapNotNull null
             val date = runCatching { LocalDate.parse(parts[0]).toString() }.getOrNull() ?: return@mapNotNull null
             GoalMilestone(date, parts[2], parts[1] == "1")
-        }.take(50)
+        }.take(50).sortedBy { it.date }
     }
 
     /** Parses editor lines in the form YYYY-MM-DD | milestone title | done (done is optional). */
