@@ -1062,11 +1062,20 @@ private fun FeatureScreen(
 ) {
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
-    val visibleRecords = currentRecords.filter { record ->
+    var workspaceSort by remember(feature) { mutableStateOf("newest") }
+    val matchingRecords = currentRecords.filter { record ->
         workspaceSearch.isBlank() ||
             record.title.contains(workspaceSearch, true) ||
             record.body.contains(workspaceSearch, true) ||
             record.tags.any { it.contains(workspaceSearch, true) }
+    }
+    val visibleRecords = when (workspaceSort) {
+        "oldest" -> matchingRecords.sortedBy { it.createdAt }
+        "due" -> matchingRecords.sortedWith(
+            compareBy<FeatureRecord> { it.targetDate ?: "9999-12-31" }
+                .thenByDescending { it.createdAt }
+        )
+        else -> matchingRecords.sortedByDescending { it.createdAt }
     }
     val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     var calendarYear by remember { mutableIntStateOf(moodToday.year) }
@@ -1092,6 +1101,22 @@ private fun FeatureScreen(
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(selected = workspaceSort == "newest", onClick = { workspaceSort = "newest" }, label = { Text("Newest") })
+                FilterChip(selected = workspaceSort == "oldest", onClick = { workspaceSort = "oldest" }, label = { Text("Oldest") })
+                FilterChip(selected = workspaceSort == "due", onClick = { workspaceSort = "due" }, label = { Text("Due date") })
+            }
+            Text(
+                "Showing ${visibleRecords.size} of ${currentRecords.size} items",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         when (feature) {
