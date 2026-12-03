@@ -78,7 +78,7 @@ class AndroidSyncArchiveCodecTest {
         val encoded = SyncArchiveCodec.encode(snapshot)
         try {
             val decoded = SyncArchiveCodec.decode(encoded)
-            assertEquals(2, decoded.attachments.size.coerceAtMost(1) + 1) // v2 carries attachment section
+            assertEquals(1, decoded.attachments.size)
             assertEquals("attachment-1", decoded.attachments.single().id)
             assertEquals("memory.jpg", decoded.attachments.single().displayName)
             assertContentEquals(payload, decoded.attachments.single().bytes)
