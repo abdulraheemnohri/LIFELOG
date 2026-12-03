@@ -67,8 +67,8 @@ class FeatureWorkspaceAnalyticsTest {
             tags = listOf(
                 FeatureWorkspaceAnalytics.encodeGoalMilestones(
                     listOf(
-                        GoalMilestone("2026-12-05", "Plan the first release", false),
-                        GoalMilestone("2026-12-12", "Publish version one", true)
+                        GoalMilestone("2026-12-12", "Publish version one", true),
+                        GoalMilestone("2026-12-05", "Plan the first release", false)
                     )
                 )!!
             )
