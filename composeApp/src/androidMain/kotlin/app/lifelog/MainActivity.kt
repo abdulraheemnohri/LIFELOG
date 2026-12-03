@@ -194,6 +194,11 @@ class MainActivity : FragmentActivity() {
                     pendingAttachmentEntryId = entryId
                     attachmentPicker.launch(arrayOf("*/*"))
                 },
+                onDeleteAttachments = { vault, entryId ->
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        AndroidAttachmentRepository(this@MainActivity, vault).deleteAllForEntry(entryId)
+                    }.join()
+                },
                 interactionSignal = interactionSignal,
                 backgroundLockSignal = backgroundLockSignal,
                 pairingInvitePayload = pairingInvitePayload,
