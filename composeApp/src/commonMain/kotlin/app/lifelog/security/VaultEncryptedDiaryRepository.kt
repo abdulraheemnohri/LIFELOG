@@ -60,6 +60,23 @@ class VaultEncryptedDiaryRepository(
         }
     }
 
+    /**
+     * Unlocks using a master key released by a platform authenticator (for example,
+     * Android BiometricPrompt + an authentication-bound Android Keystore key).
+     * The supplied array is always cleared; the controller keeps its own session copy.
+     */
+    internal suspend fun unlockWithPlatformMasterKey(masterKey: ByteArray) {
+        try {
+            controller.unlockWithMasterKey(masterKey)
+            migratePlaintextRows()
+        } catch (error: Throwable) {
+            controller.lock()
+            throw error
+        } finally {
+            masterKey.fill(0)
+        }
+    }
+
     /** Changes the passphrase without re-encrypting diary records or replacing the active session. */
     suspend fun changePassphrase(currentPassphrase: CharArray, newPassphrase: CharArray) {
         val envelope = metadata.loadEnvelope()
