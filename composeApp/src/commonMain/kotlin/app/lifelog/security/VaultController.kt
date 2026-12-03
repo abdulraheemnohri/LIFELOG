@@ -61,6 +61,13 @@ class VaultController(
         lastActivityMillis = nowMillis()
     }
 
+    /** Returns a short-lived key copy for an authenticated platform wrapper only. */
+    internal fun copyMasterKeyForPlatform(): ByteArray {
+        val active = requireSession()
+        lastActivityMillis = nowMillis()
+        return active.useKey { it.copyOf() }
+    }
+
     /** Update the timeout used by future expiry checks without changing the last-activity time. */
     fun setIdleTimeoutMillis(timeoutMillis: Long) {
         require(timeoutMillis in MIN_IDLE_TIMEOUT_MILLIS..MAX_IDLE_TIMEOUT_MILLIS) {
