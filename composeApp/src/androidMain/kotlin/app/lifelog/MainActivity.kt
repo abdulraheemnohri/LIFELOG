@@ -33,6 +33,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.lifelog.ocr.AndroidOcrProcessor
 import app.lifelog.security.AndroidBiometricVaultKeyStore
+import app.lifelog.security.AndroidAttachmentRepository
+import app.lifelog.security.VaultEncryptedDiaryRepository
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,6 +80,9 @@ class MainActivity : FragmentActivity() {
     private var pendingExportArchive: ByteArray? = null
     private var pendingImportRepository: DiaryRepository? = null
     private var pendingImportPassphrase: CharArray? = null
+    private lateinit var attachmentPicker: ActivityResultLauncher<Array<String>>
+    private var pendingAttachmentVault: VaultEncryptedDiaryRepository? = null
+    private var pendingAttachmentEntryId: String? = null
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
 
@@ -87,6 +93,24 @@ class MainActivity : FragmentActivity() {
             ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
         ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) processOcrImage(uri, pendingOcrScript)
+        }
+        attachmentPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val vault = pendingAttachmentVault
+            val entryId = pendingAttachmentEntryId
+            pendingAttachmentVault = null
+            pendingAttachmentEntryId = null
+            if (uri != null && vault != null && entryId != null) {
+                lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            AndroidAttachmentRepository(this@MainActivity, vault).addFromUri(entryId, uri)
+                        }
+                        Toast.makeText(this@MainActivity, "Attachment encrypted and saved.", Toast.LENGTH_SHORT).show()
+                    } catch (error: Exception) {
+                        Toast.makeText(this@MainActivity, error.message ?: "Attachment import failed.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
         }
         backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
             backupPickerActive = false
@@ -165,6 +189,11 @@ class MainActivity : FragmentActivity() {
         setContent {
             LifelogApp(
                 platformContext = this@MainActivity,
+                onPickAttachment = { vault, entryId ->
+                    pendingAttachmentVault = vault
+                    pendingAttachmentEntryId = entryId
+                    attachmentPicker.launch(arrayOf("*/*"))
+                },
                 interactionSignal = interactionSignal,
                 backgroundLockSignal = backgroundLockSignal,
                 pairingInvitePayload = pairingInvitePayload,
