@@ -23,7 +23,8 @@ It explains the architecture, Android and Windows app workflows, setup/configura
 
 - Journal CRUD, search, mood, tags and favorites.
 - Local deterministic Life Insights, mood summaries, timeline and goal/workspace summaries.
-- Vault passphrase unlock and encrypted diary/workspace payloads.
+- Optional vault: first launch opens the dashboard; enabling a passphrase later encrypts existing diary/workspace records.
+- Vault passphrase unlock and encrypted diary/workspace payloads when protection is enabled.
 - Android encrypted attachment import/storage, image preview, voice/video capture import, encrypted backup/restore, biometric unlock, reminders and local OCR.
 - Android experimental Wi-Fi/hotspot pairing and encrypted sync workflow; requires real-device QA and is not Windows-compatible yet.
 - Windows desktop journal/workspaces with a separate SQLite database.
