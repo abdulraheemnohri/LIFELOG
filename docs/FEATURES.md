@@ -64,14 +64,14 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ## Not implemented / release gates
 
-- Encrypted settings/metadata and full media attachment workflows (metadata, picker, preview, backup and sync). Android vault-encrypted media primitives and a private encrypted file-store foundation exist, but are not yet exposed in the UI.
+- Full settings encryption and remaining media workflows. Android already has encrypted attachment storage, picker/list/image preview/deletion, and encrypted backup/restore; non-image document open/share and authenticated device-sync transfer remain pending.
 - Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
 - Biometric unlock, proactive background/inactivity locking and recovery key flow.
 - Recurring habits, check-in history, streaks and reminders.
-- Android now has a Room v1→v2 migration for attachment metadata and a repository that stores display name/MIME/size metadata encrypted under the vault key, linked to a diary-entry ID. The repository also supports bounded document-provider URI import (maximum 25 MiB), without retaining the source URI or writing plaintext to disk; reads verify decrypted content length against authenticated metadata. Encrypted file storage and metadata repository are foundations only: picker UI, previews/playback, automatic cleanup on diary deletion, backup inclusion and sync transfer remain pending.
+- Android now has a Room v1→v2 migration for attachment metadata and a repository that stores display name/MIME/size metadata encrypted under the vault key, linked to a diary-entry ID. The repository supports bounded document-provider URI import (maximum 25 MiB), without retaining the source URI or writing plaintext to disk; reads verify decrypted content length against authenticated metadata. The Android picker, listing, image preview, deletion cleanup and encrypted backup/restore are implemented; device sync transfer and Windows support remain pending.
 - Mood calendar heatmap, trends and mood-specific notes.
 - Time capsule encryption and authenticated unlock.
-- Encrypted backup/export/import and restore verification.
+- Physical-device encrypted backup/restore verification and recovery UX.
 - Production-ready cross-platform sync, media sync, Bluetooth pairing, USB automation, conflict resolution, tombstones and Windows sync. Experimental Android Wi-Fi pairing and encrypted archive sync are implemented but require physical-device validation.
 - Digital legacy recipient designation, delayed release and recovery.
 - Accessibility audit, localization, UI/instrumentation coverage and signed release automation.
