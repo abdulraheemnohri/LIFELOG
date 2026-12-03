@@ -1,7 +1,6 @@
 package app.lifelog.security
 
 import android.content.Context
-import androidx.room.withTransaction
 import app.lifelog.data.LifelogRoomDatabaseProvider
 import app.lifelog.data.RoomMediaAttachment
 import java.io.ByteArrayInputStream
@@ -50,11 +49,6 @@ class AndroidAttachmentRepository(
             metadataPlaintext.fill(0)
         }
         store.save(id, bytes)
-        try {
-            LifelogRoomDatabaseProvider.getDatabaseTransaction(context = null)
-        } catch (_: Exception) {
-            // Transaction is performed directly below using the DAO's database owner.
-        }
         try {
             dao.insertAttachment(
                 RoomMediaAttachment(
