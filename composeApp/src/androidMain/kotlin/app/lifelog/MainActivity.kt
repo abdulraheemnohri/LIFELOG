@@ -518,6 +518,7 @@ class MainActivity : FragmentActivity() {
                 },
                 onStartOcrCamera = { script -> startOcrCamera(script) },
                 urduOcrModelInstalled = urduOcrModelInstalled,
+                urduOcrModelControlsEnabled = true,
                 onDownloadOcrModel = {
                     lifecycleScope.launch {
                         ocrBusy = true
