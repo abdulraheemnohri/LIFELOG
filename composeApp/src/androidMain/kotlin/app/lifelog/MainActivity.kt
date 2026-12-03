@@ -3,6 +3,8 @@ package app.lifelog
 import android.os.Bundle
 import android.os.Build
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import app.lifelog.notifications.AndroidDailyReminder
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
@@ -217,6 +219,7 @@ class MainActivity : FragmentActivity() {
                 reminderSupported = true,
                 notificationPermissionGranted = notificationPermissionGranted,
                 onRequestNotificationPermission = { requestNotificationPermission() },
+                onOpenNotificationSettings = { openNotificationSettings() },
                 onConfigureDailyReminder = { enabled, time -> configureDailyReminder(enabled, time) },
                 onPickAttachment = { vault, entryId, onImported ->
                     pendingAttachmentVault = vault
@@ -613,6 +616,16 @@ class MainActivity : FragmentActivity() {
         } else {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private fun openNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        runCatching { startActivity(intent) }
+            .onFailure { Toast.makeText(this, "Open LIFELOG's notification permission from Android App settings.", Toast.LENGTH_LONG).show() }
     }
 
     private fun configureDailyReminder(enabled: Boolean, time: String) {
