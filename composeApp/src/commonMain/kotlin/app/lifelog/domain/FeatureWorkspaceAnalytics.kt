@@ -41,7 +41,7 @@ data class TimelineItem(
 /** Deterministic workspace calculations. No AI, network access or background service. */
 object FeatureWorkspaceAnalytics {
     fun moodCalendar(entries: List<DiaryEntry>): List<MoodDay> =
-        entries.groupBy { it.createdAt.toString().substringBefore('T') }
+        entries.filter { it.mood != null }.groupBy { it.createdAt.toString().substringBefore('T') }
             .map { (date, dayEntries) ->
                 MoodDay(
                     date = date,
@@ -116,8 +116,9 @@ object FeatureWorkspaceAnalytics {
         }
         val workspaceItems = records
             .filterNot { record ->
-                record.feature == LifelogFeature.CAPSULES &&
-                    record.targetDate?.let { isAfter(it, today) } == true
+                isHabitCheckIn(record) ||
+                    (record.feature == LifelogFeature.CAPSULES &&
+                        record.targetDate?.let { isAfter(it, today) } == true)
             }
             .map {
             TimelineItem(it.id, it.title, it.body, it.createdAt.toString(), it.feature.label)
