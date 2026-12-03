@@ -82,7 +82,7 @@ object AndroidDailyReminder {
         )
     }
 
-    private fun parseTime(value: String): Pair<Int, Int>? {
+    internal fun parseTime(value: String): Pair<Int, Int>? {
         if (!value.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$"))) return null
         return value.substring(0, 2).toInt() to value.substring(3, 5).toInt()
     }
