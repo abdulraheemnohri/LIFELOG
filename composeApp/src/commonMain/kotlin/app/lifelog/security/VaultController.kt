@@ -43,6 +43,18 @@ class VaultController(
         lastActivityMillis = nowMillis()
     }
 
+
+    /** Create a one-time-display recovery key and its encrypted wrapper while unlocked. */
+    fun createRecoveryCredential(): Pair<String, ByteArray> =
+        vaultManager.createRecoveryCredential(requireSession()).also { lastActivityMillis = nowMillis() }
+
+    /** Unlock from the user-held recovery key and the locally stored encrypted wrapper. */
+    fun unlockWithRecoveryCredential(recoveryCredential: CharArray, envelope: ByteArray) {
+        lock()
+        session = vaultManager.unlockWithRecoveryCredential(recoveryCredential, envelope)
+        lastActivityMillis = nowMillis()
+    }
+
     fun lock() {
         session?.destroy()
         session = null
