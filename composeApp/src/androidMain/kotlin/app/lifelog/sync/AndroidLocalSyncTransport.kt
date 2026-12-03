@@ -99,8 +99,13 @@ class AndroidLocalSyncTransport(context: Context) {
             val output = appContext.contentResolver.openOutputStream(documentUri, "wt")
                 ?: error("Could not open the selected USB transfer document for writing.")
             output.use { stream ->
-                stream.write(SyncFrameCodec.encode(encryptedFrame))
-                stream.flush()
+                val framed = SyncFrameCodec.encode(encryptedFrame)
+                try {
+                    stream.write(framed)
+                    stream.flush()
+                } finally {
+                    framed.fill(0)
+                }
             }
         }
 
@@ -135,22 +140,40 @@ class AndroidLocalSyncTransport(context: Context) {
     }
 
     private fun writeFrame(stream: OutputStream, frame: ByteArray) {
-        stream.write(SyncFrameCodec.encode(frame))
-        stream.flush()
+        val framed = SyncFrameCodec.encode(frame)
+        try {
+            stream.write(framed)
+            stream.flush()
+        } finally {
+            framed.fill(0)
+        }
     }
 
     private fun readFrame(stream: InputStream): ByteArray {
         val input = DataInputStream(stream)
         val header = ByteArray(SyncFrameCodec.HEADER_SIZE)
         try {
-            input.readFully(header)
-        } catch (_: EOFException) {
-            throw IllegalStateException("The other device closed the sync connection.")
+            try {
+                input.readFully(header)
+            } catch (_: EOFException) {
+                throw IllegalStateException("The other device closed the sync connection.")
+            }
+            val size = SyncFrameCodec.payloadLength(header)
+            val payload = ByteArray(size)
+            try {
+                input.readFully(payload)
+                val framed = header + payload
+                try {
+                    return SyncFrameCodec.decode(framed)
+                } finally {
+                    framed.fill(0)
+                }
+            } finally {
+                payload.fill(0)
+            }
+        } finally {
+            header.fill(0)
         }
-        val size = SyncFrameCodec.payloadLength(header)
-        val payload = ByteArray(size)
-        input.readFully(payload)
-        return SyncFrameCodec.decode(header + payload).also { payload.fill(0) }
     }
 
     private companion object {
