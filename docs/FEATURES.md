@@ -163,3 +163,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Mood workspace includes a navigable Monday-first month calendar with day selection, mood tint, entry counts and month totals. It uses only journal entries with a recorded mood and aggregates multiple moods per day deterministically.
 - Goals & habits supports a daily **Mark today done** check-in per saved goal/habit, current streak, best streak and total check-ins. Check-ins are stored as ordinary vault-protected workspace records with stable habit/date IDs, so repeat taps do not duplicate a day. Check-ins are excluded from goal completion totals and the main timeline.
 - Analytics are local and rule-based. Streak logic counts through today when checked in, otherwise through yesterday; duplicate dates count once. No cloud service or AI is required.
+
+## Android settings and OCR UX refinement
+- Reminder time picker now exposes every half-hour slot across the full local day (00:00 through 23:30), rather than a short hard-coded evening-only list. The persisted format remains validated 24-hour `HH:mm`.
+- OCR settings now explicitly enumerate the bundled Android scripts (Latin, Devanagari, Chinese, Japanese and Korean) and clearly warn that Urdu/Arabic-script recognition is not supported by the current Android ML Kit processor. Latin recognition must not be presented as an Urdu fallback.
+- Android OCR model files are bundled with the application; the separate model-management action is for desktop OCR. No Android model download or Urdu engine is claimed by this UI change.
+- These are settings/UI improvements. Device-level visual QA and OCR accuracy tests on representative languages remain outstanding.
