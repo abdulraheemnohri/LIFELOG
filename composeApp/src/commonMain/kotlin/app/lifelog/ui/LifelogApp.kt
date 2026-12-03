@@ -1272,7 +1272,19 @@ private fun SettingsScreen(
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
         item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
         item { OutlinedButton(onClick = onDownloadOcrModel, enabled = ocrAvailable, modifier = Modifier.fillMaxWidth()) { Text("Download / manage OCR model") } }
-        item { Text("Android models are bundled with the app and do not need a separate download. Windows downloads Xiaomi-OCR-0 to the local Ollama model store; allow about 1.8 GB of disk space.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            SettingRow(
+                "Available OCR scripts",
+                "Android offline engines: Latin, Devanagari, Chinese, Japanese and Korean. Urdu and other Arabic-script languages are not supported by the current Android ML Kit engine. Do not select Latin for Urdu documents; results will be unreliable."
+            )
+        }
+        item {
+            Text(
+                "Android OCR engines are bundled with the app and work on-device without a model download. The model-management action applies to desktop OCR, which uses Xiaomi-OCR-0 through the local Ollama model store (about 1.8 GB).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item {
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1366,13 +1378,17 @@ private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (String) -> Unit) {
-    val options = listOf("07:00", "08:00", "12:00", "18:00", "19:00", "20:00", "20:30", "21:00", "21:30", "22:00")
+    val options = (0..47).map { halfHour ->
+        val hour = halfHour / 2
+        val minute = if (halfHour % 2 == 0) "00" else "30"
+        "${hour.toString().padStart(2, '0')}:$minute"
+    }
     var expanded by remember { mutableStateOf(false) }
     Card(shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text("Device local time", style = MaterialTheme.typography.bodySmall)
+                Text("Device local time · 30-minute increments", style = MaterialTheme.typography.bodySmall)
             }
             Box {
                 TextButton(onClick = { expanded = true }) { Text(selectedTime) }
