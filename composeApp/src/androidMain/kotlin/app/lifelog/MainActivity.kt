@@ -243,15 +243,16 @@ class MainActivity : FragmentActivity() {
                                 Toast.makeText(this@MainActivity, "Preview currently supports image attachments. Document viewing is not yet available.", Toast.LENGTH_LONG).show()
                             } else {
                                 bytes = withContext(Dispatchers.IO) { repository.read(attachmentId) }
+                                val imageBytes = requireNotNull(bytes)
                                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                BitmapFactory.decodeByteArray(bytes, 0, bytes!!.size, bounds)
+                                BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
                                 val options = BitmapFactory.Options()
                                 var sample = 1
                                 while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
                                 options.inSampleSize = sample
-                                bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes!!.size, options)
+                                bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
                                     ?: error("Could not decode this image.")
-                                bytes!!.fill(0)
+                                imageBytes.fill(0)
                                 bytes = null
                                 val previewBitmap = requireNotNull(bitmap)
                                 val image = ImageView(this@MainActivity).apply {
