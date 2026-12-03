@@ -86,13 +86,23 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Journal cards now expose an **Add attachment** action for saved entries. Android opens the system Storage Access Framework document picker and imports the selected file through `AndroidAttachmentRepository.addFromUri`.
 - The import is encrypted into the app-private attachment store; the source URI is not persisted. The repository enforces the 25 MiB limit and authenticated metadata size verification.
 - The Android UI reports success or failure through a system toast. Diary deletion first removes all encrypted attachments for that entry; if attachment cleanup fails, the diary entry is not deleted.
-- Attachment listing, preview/open/share, and backup/sync inclusion are not yet wired into the UI.
+- Attachment listing and image preview are wired into the Journal; non-image document open/share and device sync transfer remain pending.
 
 
 ## Android attachment browsing and image preview
 
 - Saved Journal entries can expand an attachment list showing the authenticated display name, MIME type and size. Each item supports individual encrypted deletion.
 - Image attachments can be previewed using a downsampled in-memory bitmap. The app decrypts bytes only for the preview session, zeroes the temporary byte array, and recycles the bitmap when the dialog closes; it does not create a plaintext preview/cache file.
-- Non-image document preview/open/share is not yet supported. Attachments are not yet included in encrypted backup/restore or secure device sync.
+- Non-image document preview/open/share and secure device sync transfer are not yet supported. Encrypted backup/restore now includes attachment metadata and bytes inside the authenticated backup envelope.
 
 - The Journal attachment list refreshes automatically after a successful import, so the newly encrypted file appears without leaving the entry.
+
+
+## Encrypted attachment backup and restore
+
+- LIFEARCH archive format v2 carries attachment IDs, parent diary-entry IDs, display names, MIME types, creation timestamps and bounded file bytes. The existing authenticated backup encryption envelope protects the entire payload; the vault master key is never exported.
+- Archive decoder remains backward-compatible with v1 backups, which contain diary/workspace records but no attachment section.
+- Export decrypts attachment bytes only in memory and clears temporary byte arrays after archive encryption. No plaintext attachment temp files are created.
+- Restore requires the unlocked Android vault, validates attachment-to-entry references, enforces a 25 MiB per-file and 120 MiB total media limit, and preserves attachment IDs.
+- Restore is additive: identical attachment IDs/content are counted as unchanged; different content under an existing ID is reported as a conflict; conflicting diary-entry records do not receive their archived attachments. New attachment writes are cleaned up if a later attachment write fails.
+- Attachment sync over the authenticated Wi-Fi session, Windows attachment interoperability and physical-device restore validation remain pending.
