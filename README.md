@@ -1,76 +1,77 @@
 # LIFELOG
 
-**Your private digital diary — Android first, Windows next.**
+**Your private digital diary — Android first, Windows desktop companion.**
 
-LIFELOG is an offline-first personal journal and memory vault. The product direction is local-first, private, no-AI and donation-supported.
+LIFELOG is an offline-first personal journal and memory workspace. It is designed to work locally without a LIFELOG account, required cloud backend, AI provider key, Firebase project, or paid hosting.
+
+## Complete guide
+
+**Start here:** [Complete Project, Android and Windows Guide](docs/USER_AND_PLATFORM_GUIDE.md)
+
+It explains the architecture, Android and Windows app workflows, setup/configuration, permissions, build commands, local OCR, backup, troubleshooting, and the current Android↔Windows sync limitation.
 
 ## Product principles
 
-- Offline-first: journaling works without an account or internet connection.
-- Privacy by design: diary and workspace record payloads use a passphrase-unlocked AES-256-GCM vault. Production hardening and platform key protection remain required.
-- Android-first delivery: finish and verify the Android experience before further Windows feature work. Keep the data and sync formats portable for Windows later.
-- No AI: Life Insights are deterministic local statistics.
-- Portable: encrypted backup, restore and user-controlled digital legacy are planned.
-- Donation-supported: no forced subscription for core features.
+- Local-first: journal and local workspace use device storage.
+- Privacy by design: vault-backed encryption protects diary/workspace record payloads; database IDs, timestamps and some settings remain visible.
+- Android-first: Android receives platform feature work first; Windows has a separate desktop database and platform integrations.
+- No required AI: core insights are deterministic local statistics.
+- Portable formats: encrypted backup and sync foundations are being developed; cross-platform sync is not yet a supported feature.
+- Donation-supported: voluntary donations; no mandatory subscription or advertising SDK is planned.
 
-## Product modules
+## Current app capabilities
 
-- Daily journal, editor, tags, search, mood and favorites
-- Photo, video and voice memories
-- Mood history and deterministic Life Insights
-- Life timeline and milestones
-- Goals, habits and progress tracking
-- Time capsules
-- Dream journal and travel diary
-- Encrypted archive and digital legacy
-- Local encrypted sync foundation: Wi-Fi hotspot, Bluetooth Classic and USB/MTP archive hand-off
+- Journal CRUD, search, mood, tags and favorites.
+- Local deterministic Life Insights, mood summaries, timeline and goal/workspace summaries.
+- Vault passphrase unlock and encrypted diary/workspace payloads.
+- Android encrypted attachment import/storage, image preview, voice/video capture import, encrypted backup/restore, biometric unlock, reminders and local OCR.
+- Android experimental Wi-Fi/hotspot pairing and encrypted sync workflow; requires real-device QA and is not Windows-compatible yet.
+- Windows desktop journal/workspaces with a separate SQLite database.
+- Optional Windows Xiaomi-OCR-0 via a user-installed local Ollama service at `127.0.0.1:11434`.
+- Android Urdu OCR is optional: download the verified Urdu Tesseract trained data in OCR settings; after installation, recognition is local/offline. Other bundled scripts include Latin, Devanagari, Chinese, Japanese and Korean.
 
-## Technology direction
+Feature-by-feature detail: [Features](docs/FEATURES.md). Engineering state: [Implementation Status](docs/IMPLEMENTATION_STATUS.md).
+
+## Technology
 
 - Kotlin Multiplatform + Compose Multiplatform
-- Android: Room / SQLite local persistence\n- Windows: SQLite JDBC through SQLDelight
-- AES-256-GCM and Argon2id using maintained cryptographic libraries
-- Android Keystore protection for device identity and trusted-device metadata; Windows DPAPI/CNG vault key protection remains pending
-- Argon2id + AES-256-GCM encrypted file archives; authenticated AES-GCM Wi-Fi sessions are experimental on Android; Windows sync is pending
+- Android: Room / SQLite
+- Windows: SQLite JDBC / SQLDelight
+- Vault: Argon2id key derivation and AES-256-GCM authenticated encryption
+- Android optional biometric wrapper: Android Keystore
+- Android OCR: ML Kit and optional Tesseract Urdu model
+- Windows OCR: optional local Ollama + Xiaomi-OCR-0
 
-Do not implement cryptographic primitives manually.
+Do not implement cryptographic primitives manually. Review [Security Design](docs/SECURITY.md) before working on vault or sync code.
 
-## Current implementation status
+## Build locally
 
-The current application includes adaptive shared UI, diary CRUD/search, mood/tags/favorites, deterministic statistics, separate Room (Android) and SQLite/JDBC (Windows) persistence, and a passphrase-unlocked vault that encrypts diary and workspace record payloads before storage. Record IDs, timestamps and ordinary app settings remain visible in the local database. Android migrates legacy SQLDelight records into Room transactionally while preserving the old database file.
+Requirements: JDK 17, Gradle 8.14.3, and Android SDK Platform 36 / Build Tools 36.0.0 for Android builds.
 
-Android local sync now has an experimental Wi-Fi/hotspot workflow: QR invite, authenticated Ed25519/X25519 pairing, visible fingerprint, bilateral send/receive approval, AES-GCM session records, acknowledged chunked archive transfer, receiver import receipt and additive conflict-safe import. This is not yet a production-ready sync product: physical-device testing, conflict-resolution UI, media transfer, interrupted-transfer recovery, background scheduling, Bluetooth pairing, USB automation and Windows interoperability remain. Recent integration commits still need fresh CI runs.
+Android debug APK:
 
-This is still a development build, not a finished security product. Android Keystore integration, background lock lifecycle, encrypted media and settings, robust backup/restore, and full sync workflow remain outstanding. Do not store highly sensitive material until the security checklist is complete. See [Engineering Review](docs/ENGINEERING_REVIEW.md), [Android-first roadmap](docs/ANDROID_FIRST_ROADMAP.md), [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Features](docs/FEATURES.md), [Security](docs/SECURITY.md) and [Local Sync Protocol](docs/LOCAL_SYNC_PROTOCOL.md).
-
-## Build
-
-A system-installed Gradle is currently used in CI. Android debug build:
-
-```bash
+```powershell
+gradle :composeApp:testDebugUnitTest
 gradle :composeApp:assembleDebug
 ```
 
-Run desktop repository tests:
-
-```bash
-gradle :composeApp:desktopTest
-```
-
-Create a portable Windows app image on Windows:
+Windows desktop tests and portable app:
 
 ```powershell
+gradle :composeApp:desktopTest
 gradle :composeApp:createDistributable
 ```
 
+The complete commands, output paths, ADB install command and CI artifact workflow are in the [Complete Guide](docs/USER_AND_PLATFORM_GUIDE.md#7-developer-setup-and-build).
+
+## Important development limitations
+
+LIFELOG is not a production security release. Android and Windows data stores are separate; raw database copying between platforms is unsupported. Android local sync is experimental and requires physical-device validation. Android↔Windows sync, complete Windows media workflows, background auto-sync, full conflict/deletion propagation, release signing and full accessibility/device QA remain unfinished. See [Android-first roadmap](docs/ANDROID_FIRST_ROADMAP.md), [Local Sync Protocol](docs/LOCAL_SYNC_PROTOCOL.md), and [Engineering Review](docs/ENGINEERING_REVIEW.md).
+
 ## Monetization
 
-LIFELOG is free to use. Donations are voluntary. No advertising SDKs or mandatory subscriptions are planned.
+Core LIFELOG use is free. Donations are voluntary. No mandatory subscription or advertising SDK is planned.
 
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
-
-
-## OCR
-Android supports offline image-to-text recognition from a selected image or a photo captured with the system camera, for Latin, Devanagari, Chinese, Japanese and Korean scripts. Bundling all five script engines increases APK size; Google estimates about 4 MB per script architecture. Urdu/Arabic-script OCR is not supported yet. Windows desktop can optionally use Xiaomi-OCR-0 through a user-installed local Ollama service at 127.0.0.1; confirmed image and bounded multi-page PDF OCR never targets a LAN/cloud endpoint. Review extracted text and save through the encrypted diary editor. Setup and limitations: [docs/XIAOMI_OCR_0.md](docs/XIAOMI_OCR_0.md).
