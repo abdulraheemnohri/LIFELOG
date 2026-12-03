@@ -273,3 +273,12 @@
 - Added desktop crypto tests for master-key continuity and rejection of the previous passphrase, plus a common repository test that verifies encrypted diary records remain readable after rotation and reopening with the new passphrase.
 - Passphrase rotation is currently an API/test milestone; a user-facing Settings dialog is not wired yet. Android Keystore biometric unlock and Windows DPAPI/CNG protection remain separate work.
 - Latest code commit workflow was queued when checked; no successful build/test result is confirmed yet.
+
+## Android encrypted backup and restore
+
+- Added a complete Android encrypted backup service that exports every diary entry and workspace record, independent of the selective sync toggles.
+- Backup files use the versioned LIFESYNC archive envelope with Argon2id key derivation (64 MiB, 3 iterations, parallelism 1) and AES-256-GCM authentication. The backup passphrase is entered by the user and is not saved by LIFELOG.
+- Added Settings controls and Android Storage Access Framework file pickers for creating and restoring `.lifelog-backup` files.
+- Restore verifies/decrypts and decodes the archive before writing. It is additive: new IDs are inserted, identical records are skipped, and same-ID/different-content conflicts are reported without overwriting existing records. The normal vault repository re-encrypts restored diary/workspace payloads under the local vault key.
+- File import is capped at 128 MiB; the backup format does not include photos, audio, video, attachments, or platform database files. Keep the backup passphrase separately; losing it makes the backup unreadable.
+- Android backup UI and service are committed, but CI and device-level SAF/restore testing must pass before treating this feature as release-verified.
