@@ -86,7 +86,7 @@ For existing installations, allow the database migration to complete. Keep the o
 - **Voice/video:** Android can record voice notes and use the system camera for video, then import the result into encrypted attachment storage. The OS camera/microphone UI handles capture.
 - **OCR:** Android OCR is local. The bundled ML Kit scripts include Latin, Devanagari, Chinese, Japanese and Korean. Urdu uses the optional Tesseract model: open Settings → OCR, download the Urdu model while online, then use Urdu script recognition offline after installation. OCR output is shown for review; it is not automatically saved. Nastaliq quality depends on the image and model and needs real-device validation.
 - **Backup/restore:** use the encrypted archive workflow from Settings. Choose and securely store a backup passphrase that is separate from the vault passphrase. A backup is only useful if you have tested importing it.
-- **Reminders:** enable the daily reminder and grant notification permission when Android asks. The reminder uses an inexact local schedule; it is not a guaranteed exact alarm.
+- **Reminders:** enable the daily reminder and grant notification permission when Android asks. The reminder uses an inexact local schedule; it is not a guaranteed exact alarm. The notification includes a **Snooze 10 min** action that schedules a separate one-time reminder without changing the next daily reminder.
 
 ### Android permissions
 
