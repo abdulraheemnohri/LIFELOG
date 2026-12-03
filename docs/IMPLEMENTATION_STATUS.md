@@ -381,3 +381,10 @@
 - Capture output temporarily exists as plaintext in app-private `cache/video_capture`. The repository's bounded URI importer enforces the 25 MiB attachment limit, stores the media using the encrypted attachment repository, and the source cache file is deleted after success, failure or cancellation. Files left by process death are cleaned after 24 hours on a subsequent app launch.
 - Added in-app video playback for encrypted video attachments with play/pause/resume, seek, time display and replay. `MediaPlayer` reads from a custom in-memory `MediaDataSource`; no decrypted video temp file is created for playback. External Open / share remains available.
 - CI and real-device testing are required for the latest revision; system camera behavior and MediaPlayer codec support vary by device.
+
+## Mood calendar and habit streak milestone — 2026-12-03
+- Added `MoodCalendarModel` with Monday-first month cells, previous/next month navigation, mood aggregation and year-boundary shifting. The Mood workspace now renders an interactive calendar with selected-day details, color coding and monthly counts.
+- Mood calendar data now excludes entries without a mood, so its mood-day and mood-entry totals represent actual mood logging.
+- Added daily habit check-in records in the Goals workspace. Each habit gets one stable check-in record per local date; check-ins persist in the existing workspace repository and are not counted as separate goals or timeline events.
+- Added deterministic current/best streak and total check-in calculations, including a grace rule that a streak remains current through yesterday if today's check-in is not yet completed.
+- Added common tests for month grid/year rollover and habit streak behavior. Latest commit still requires CI completion and visual/device QA.
