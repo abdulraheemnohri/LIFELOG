@@ -95,9 +95,9 @@ class AndroidAttachmentRepository(
         val rows = dao.listAttachments(diaryEntryId)
         rows.forEach { row ->
             check(store.delete(row.id)) { "Could not delete encrypted attachment file ${row.id}." }
+            dao.deleteAttachment(row.id)
+            row.metadataCiphertext.fill(0)
         }
-        dao.deleteAttachmentsForEntry(diaryEntryId)
-        rows.forEach { it.metadataCiphertext.fill(0) }
     }
 
     private suspend fun requireKnown(id: String): RoomMediaAttachment {
