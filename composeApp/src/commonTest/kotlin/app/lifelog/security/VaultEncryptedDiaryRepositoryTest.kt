@@ -26,7 +26,7 @@ class VaultEncryptedDiaryRepositoryTest {
             title = "Local mode title",
             body = "Saved without setting a passphrase",
             createdAt = Instant.parse("2026-12-03T12:00:00Z"),
-            mood = Mood.CALM,
+            mood = Mood.GOOD,
             tags = listOf("local")
         )
         val feature = FeatureRecord(
