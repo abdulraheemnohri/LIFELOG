@@ -796,7 +796,9 @@ private fun JournalScreen(
                                     Text(attachment.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                                     Text("${attachment.mimeType} · ${(attachment.sizeBytes / 1024).coerceAtLeast(1)} KB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                TextButton(onClick = { onPreviewAttachment(entry.id, attachment.id) }) { Text("Preview") }
+                                TextButton(onClick = { onPreviewAttachment(entry.id, attachment.id) }) {
+                                    Text(if (attachment.mimeType.startsWith("image/")) "Preview" else "Open / share")
+                                }
                                 TextButton(onClick = { onDeleteAttachment(entry.id, attachment.id) }) { Text("Remove") }
                             }
                         }
