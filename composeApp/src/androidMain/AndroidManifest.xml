@@ -18,6 +18,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/lifelog_file_paths" />
         </provider>
+        <provider
+            android:name="app.lifelog.security.AndroidAttachmentContentProvider"
+            android:authorities="${applicationId}.attachments"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode" />
         <receiver android:name="app.lifelog.notifications.AndroidDailyReminderReceiver" android:exported="false" />
         <receiver android:name="app.lifelog.notifications.AndroidDailyReminderBootReceiver" android:enabled="true" android:exported="true" android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
