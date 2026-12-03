@@ -19,7 +19,7 @@ import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
  * Bundled ML Kit Text Recognition v2 engines.
  *
  * The selected image is processed on-device. No network request or analytics event is made.
- * Arabic-script OCR (including Urdu) is not supported by the ML Kit v2 recognizers exposed here.
+ * Urdu is handled by a separate optional Tesseract model; other Arabic-script languages are not exposed here.
  */
 object AndroidOcrProcessor {
     const val LATIN = "LATIN"
