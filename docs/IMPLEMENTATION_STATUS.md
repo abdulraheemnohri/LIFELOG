@@ -367,3 +367,11 @@
 - Added a private, non-exported `AndroidAttachmentContentProvider` that streams a one-shot in-memory payload over a pipe with URI read grants; no plaintext temp file is written. Payload bytes are wiped after consumption or after a five-minute unused-payload expiry.
 - Image attachments continue to use the in-app bitmap preview path. External apps receive the selected document only after the user explicitly chooses Open or Share; their subsequent handling is outside LIFELOG's security boundary.
 - Still requires CI verification and real-device testing with multiple document MIME types and target apps.
+
+## Android voice recording milestone — 2026-12-03
+- Added a Journal Record action and a permission-on-demand microphone flow. `RECORD_AUDIO` is requested only after an explicit user tap; no camera or broad media permission was added.
+- `AndroidVoiceRecorderSession` configures AAC/MPEG-4 capture and streams recorder output through a pipe to bounded memory; it does not create a plaintext audio file in cache or app storage.
+- Recording is limited to 10 minutes and 25 MiB. On save, the in-memory bytes are immediately passed to `AndroidAttachmentRepository.add()` and zeroed in a `finally` block. Audio uses the existing encrypted attachment metadata/file store, backup/restore, sync category filtering, and explicit Open / share action.
+- Pipe reader continues draining after the size limit is reached to avoid back-pressure deadlock; stop/cancel cleanup closes descriptors and clears buffered bytes.
+- This milestone adds recording, not an in-app playback UI. Playback is currently delegated to a compatible external player through the explicit attachment Open / share action.
+- CI and physical-device tests are required. No microphone/codec hardware result is claimed; verify permission denial, interruptions, headset routing, stop/cancel, and device-specific MediaRecorder behavior.
