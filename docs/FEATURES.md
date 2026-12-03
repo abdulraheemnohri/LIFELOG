@@ -94,3 +94,5 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Saved Journal entries can expand an attachment list showing the authenticated display name, MIME type and size. Each item supports individual encrypted deletion.
 - Image attachments can be previewed using a downsampled in-memory bitmap. The app decrypts bytes only for the preview session, zeroes the temporary byte array, and recycles the bitmap when the dialog closes; it does not create a plaintext preview/cache file.
 - Non-image document preview/open/share is not yet supported. Attachments are not yet included in encrypted backup/restore or secure device sync.
+
+- The Journal attachment list refreshes automatically after a successful import, so the newly encrypted file appears without leaving the entry.
