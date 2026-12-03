@@ -224,22 +224,26 @@ class AndroidAttachmentRepository(
         require(item.bytes.isNotEmpty() && item.bytes.size <= MAX_ATTACHMENT_BYTES)
         val existing = dao.findAttachment(item.id)
         if (existing != null) {
-            val metadataPlaintext = vault.decryptAttachment(metadataId(item.id), existing.metadataCiphertext)
+            val metadataPlaintext = try {
+                vault.decryptAttachment(metadataId(item.id), existing.metadataCiphertext)
+            } finally {
+                existing.metadataCiphertext.fill(0)
+            }
             val existingMetadata = try {
                 decodeMetadata(existing.id, existing.diaryEntryId, metadataPlaintext)
             } finally {
                 metadataPlaintext.fill(0)
             }
-            val existingBytes = store.read(item.id)
+            val existingBytes = read(item.id)
             val identical = try {
                 existingMetadata.diaryEntryId == item.diaryEntryId &&
                     existingMetadata.displayName == item.displayName &&
                     existingMetadata.mimeType == item.mimeType &&
                     existingMetadata.createdAtEpochMillis == item.createdAtEpochMillis &&
+                    existingMetadata.sizeBytes == item.bytes.size.toLong() &&
                     existingBytes.contentEquals(item.bytes)
             } finally {
                 existingBytes.fill(0)
-                existing.metadataCiphertext.fill(0)
             }
             if (identical) return false
             throw AttachmentBackupConflictException("Attachment ID already exists with different content.")
