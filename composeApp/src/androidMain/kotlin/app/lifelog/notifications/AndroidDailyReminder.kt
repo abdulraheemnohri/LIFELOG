@@ -22,9 +22,12 @@ object AndroidDailyReminder {
     private const val ALARM_ACTION = "app.lifelog.action.DAILY_REMINDER"
     private const val NOTIFICATION_ID = 7301
 
-    fun hasNotificationPermission(context: Context): Boolean =
+    fun hasRuntimeNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun hasNotificationPermission(context: Context): Boolean =
+        hasRuntimeNotificationPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     fun configure(context: Context, enabled: Boolean, time: String) {
         require(parseTime(time) != null) { "Reminder time must use HH:mm format." }
