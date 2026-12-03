@@ -55,8 +55,8 @@ class VaultController(
      * This is internal so only trusted platform authentication adapters can invoke it.
      */
     internal fun unlockWithMasterKey(masterKey: ByteArray) {
-        require(masterKey.size == 32) { "Vault master key must be 256 bits." }
         lock()
+        require(masterKey.size == 32) { "Vault master key must be 256 bits." }
         session = VaultSession(masterKey.copyOf())
         lastActivityMillis = nowMillis()
     }
