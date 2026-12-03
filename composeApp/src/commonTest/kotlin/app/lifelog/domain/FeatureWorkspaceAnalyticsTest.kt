@@ -81,7 +81,7 @@ class FeatureWorkspaceAnalyticsTest {
             FeatureWorkspaceAnalytics.goalMilestones(record)
         )
         assertEquals(
-            "2026-12-05 | Plan the first release | todo\\n2026-12-12 | Publish version one | done",
+            "2026-12-05 | Plan the first release | todo\n2026-12-12 | Publish version one | done",
             FeatureWorkspaceAnalytics.goalMilestoneEditorText(record)
         )
     }
