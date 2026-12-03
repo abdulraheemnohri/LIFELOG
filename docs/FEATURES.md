@@ -87,3 +87,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The import is encrypted into the app-private attachment store; the source URI is not persisted. The repository enforces the 25 MiB limit and authenticated metadata size verification.
 - The Android UI reports success or failure through a system toast. Diary deletion first removes all encrypted attachments for that entry; if attachment cleanup fails, the diary entry is not deleted.
 - Attachment listing, preview/open/share, and backup/sync inclusion are not yet wired into the UI.
+
+
+## Android attachment browsing and image preview
+
+- Saved Journal entries can expand an attachment list showing the authenticated display name, MIME type and size. Each item supports individual encrypted deletion.
+- Image attachments can be previewed using a downsampled in-memory bitmap. The app decrypts bytes only for the preview session, zeroes the temporary byte array, and recycles the bitmap when the dialog closes; it does not create a plaintext preview/cache file.
+- Non-image document preview/open/share is not yet supported. Attachments are not yet included in encrypted backup/restore or secure device sync.
