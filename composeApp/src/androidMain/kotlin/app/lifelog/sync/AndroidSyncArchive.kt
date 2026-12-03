@@ -119,9 +119,7 @@ class AndroidSyncArchiveService {
                         try {
                             val restored = attachmentRepository.restoreFromBackup(item)
                             if (restored) importedIds += item.id else unchanged++
-                        } catch (_: IllegalArgumentException) {
-                            conflicts += item.id
-                        } catch (_: IllegalStateException) {
+                        } catch (_: app.lifelog.security.AttachmentBackupConflictException) {
                             conflicts += item.id
                         }
                     }
