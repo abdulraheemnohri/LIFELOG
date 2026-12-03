@@ -56,6 +56,9 @@ object AndroidDailyReminder {
     fun cancel(context: Context) {
         val manager = context.getSystemService(AlarmManager::class.java)
         manager.cancel(alarmPendingIntent(context))
+        val snoozeIntent = Intent(context, AndroidDailyReminderReceiver::class.java).setAction(SNOOZE_FIRE_ACTION)
+        val snoozePending = PendingIntent.getBroadcast(context, SNOOZE_REQUEST_CODE, snoozeIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        manager.cancel(snoozePending)
     }
 
     internal fun scheduleNext(context: Context, time: String) {
