@@ -41,6 +41,8 @@ data class GoalMilestone(
     val completed: Boolean
 )
 
+enum class MilestoneTiming { UPCOMING, DUE_TODAY, OVERDUE, COMPLETED }
+
 data class TimelineItem(
     val id: String,
     val title: String,
@@ -129,6 +131,19 @@ object FeatureWorkspaceAnalytics {
                 }
             } ?: false
             GoalMilestone(date, parts[1].replace('^', ' ').replace('~', ' ').replace(',', ' '), completed)
+        }
+    }
+
+    fun milestoneTiming(milestone: GoalMilestone, today: String): MilestoneTiming {
+        if (milestone.completed) return MilestoneTiming.COMPLETED
+        val dueDate = runCatching { LocalDate.parse(milestone.date) }.getOrNull()
+            ?: return MilestoneTiming.UPCOMING
+        val currentDate = runCatching { LocalDate.parse(today) }.getOrNull()
+            ?: return MilestoneTiming.UPCOMING
+        return when {
+            dueDate < currentDate -> MilestoneTiming.OVERDUE
+            dueDate == currentDate -> MilestoneTiming.DUE_TODAY
+            else -> MilestoneTiming.UPCOMING
         }
     }
 
