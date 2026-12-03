@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var ocrCameraCapture: ActivityResultLauncher<Uri>
     private var pendingOcrCameraFile: File? = null
     private var backupStatus by mutableStateOf("")
+    private var backupPickerActive = false
     private val backupService by lazy { AndroidSyncArchiveService() }
     private var pendingExportArchive: ByteArray? = null
     private var pendingImportRepository: DiaryRepository? = null
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
             if (uri != null) processOcrImage(uri, pendingOcrScript)
         }
         backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            backupPickerActive = false
             val archive = pendingExportArchive
             pendingExportArchive = null
             if (uri == null || archive == null) {
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            backupPickerActive = false
             val repo = pendingImportRepository
             val passphrase = pendingImportPassphrase
             pendingImportRepository = null
@@ -218,6 +221,7 @@ class MainActivity : ComponentActivity() {
                 }
                 pendingExportArchive?.fill(0)
                 pendingExportArchive = archive
+                backupPickerActive = true
                 backupCreateLauncher.launch("LIFELOG-backup.lifebackup")
             } catch (error: Exception) {
                 passphrase.fill('\u0000')
@@ -231,6 +235,7 @@ class MainActivity : ComponentActivity() {
         pendingImportRepository = repository
         pendingImportPassphrase = passphrase
         backupStatus = "Select an encrypted LIFELOG backup file."
+        backupPickerActive = true
         backupOpenLauncher.launch(arrayOf("application/octet-stream", "application/*"))
     }
 
@@ -456,7 +461,7 @@ class MainActivity : ComponentActivity() {
         pendingSyncSession = null
         pendingPeerFingerprint = null
         syncBusy = false
-        backgroundLockSignal++
+        if (!backupPickerActive) backgroundLockSignal++
         super.onStop()
     }
 }
