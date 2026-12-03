@@ -327,7 +327,9 @@ internal object SyncArchiveCodec {
                 )
             }
             require(input.available() == 0) { "Unexpected trailing data in LIFELOG archive." }
-            return SyncArchiveSnapshot(exportedAt, entries, features)
+            val snapshot = SyncArchiveSnapshot(exportedAt, entries, features)
+            validateUniqueRecordIds(snapshot)
+            return snapshot
         }
     }
 
