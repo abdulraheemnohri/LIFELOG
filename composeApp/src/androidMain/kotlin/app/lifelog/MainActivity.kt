@@ -40,6 +40,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.lifelog.ocr.AndroidOcrProcessor
+import app.lifelog.ocr.AndroidUrduOcrModel
 import app.lifelog.security.AndroidBiometricVaultKeyStore
 import app.lifelog.DiaryAttachmentItem
 import app.lifelog.security.AndroidAttachmentRepository
@@ -82,6 +83,7 @@ class MainActivity : FragmentActivity() {
     private var ocrStatus by mutableStateOf("")
     private var ocrBusy by mutableStateOf(false)
     private var ocrScript by mutableStateOf(AndroidOcrProcessor.LATIN)
+    private var urduOcrModelInstalled by mutableStateOf(false)
     private var pendingOcrScript = AndroidOcrProcessor.LATIN
     private lateinit var ocrImagePicker: ActivityResultLauncher<String>
     private lateinit var ocrCameraCapture: ActivityResultLauncher<Uri>
@@ -115,6 +117,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cleanupStaleVideoCaptures()
+        urduOcrModelInstalled = AndroidUrduOcrModel.isInstalled(this)
         notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationPermissionGranted = granted && AndroidDailyReminder.hasNotificationPermission(this)
@@ -514,7 +517,28 @@ class MainActivity : FragmentActivity() {
                     ocrImagePicker.launch("image/*")
                 },
                 onStartOcrCamera = { script -> startOcrCamera(script) },
-                onDownloadOcrModel = { ocrStatus = "Android OCR models are bundled with LIFELOG and work offline. No separate model download is required." },
+                urduOcrModelInstalled = urduOcrModelInstalled,
+                onDownloadOcrModel = {
+                    lifecycleScope.launch {
+                        ocrStatus = "Downloading and verifying the Urdu OCR model..."
+                        try {
+                            withContext(Dispatchers.IO) {
+                                AndroidUrduOcrModel.download(this@MainActivity) { percent ->
+                                    runOnUiThread { ocrStatus = "Downloading Urdu OCR model: $percent%" }
+                                }
+                            }
+                            urduOcrModelInstalled = AndroidUrduOcrModel.isInstalled(this@MainActivity)
+                            ocrStatus = if (urduOcrModelInstalled) "Urdu OCR model installed and integrity verified. Urdu text recognition is now available offline." else "Urdu OCR model installation could not be verified."
+                        } catch (error: Exception) {
+                            ocrStatus = error.message ?: "Urdu OCR model download failed."
+                        }
+                    }
+                },
+                onDeleteOcrModel = {
+                    AndroidUrduOcrModel.delete(this)
+                    urduOcrModelInstalled = false
+                    ocrStatus = "Urdu OCR model removed. Other bundled OCR scripts are unchanged."
+                },
                 backupStatus = backupStatus,
                 onExportBackup = { repository, passphrase -> exportEncryptedBackup(repository, passphrase) },
                 onImportBackup = { repository, passphrase -> startEncryptedBackupRestore(repository, passphrase) },
