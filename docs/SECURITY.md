@@ -56,18 +56,19 @@ The application now wraps both platform repositories with a common encrypted-rep
 - Existing plaintext rows are migrated incrementally after vault creation or unlock. Each encrypted row is recognizable and a later unlock can resume a partially completed migration.
 - New record reads and writes are blocked while the vault is locked.
 - The passphrase-wrapped vault envelope remains in the local settings table. It is not the plaintext master key.
+- Vault creation/unlock clears caller-supplied passphrase arrays and temporary passphrase, wrapping-key, salt, wrapped-key and decoded-envelope buffers on completion/failure where those arrays are owned by the implementation. JVM-managed intermediate strings cannot be reliably erased.
 
 ## Current limitations and migration precautions
 
-- This version does not yet use Android Keystore or Windows DPAPI/CNG to protect key material.
+- The vault master key is not yet wrapped by Android Keystore or Windows DPAPI/CNG. Android Keystore is currently used for the separate device-identity key protection; it does not yet provide biometric vault unlock.
 - The vault passphrase is the recovery mechanism. Losing it means the vault cannot be unlocked; there is no password reset bypass.
 - Settings and the database schema metadata remain plaintext. Record IDs and timestamps remain visible.
 - Decrypted records are present in application memory while the vault is open. Android now refreshes the inactivity deadline on Activity user interaction, checks expiry every 15 seconds, and locks/clears visible UI state on Activity `onStop`. This does not guarantee secure memory erasure; values may remain in runtime-managed memory until reclaimed.
 - The legacy migration is idempotent per row but is not one cross-platform database transaction. Keep a verified backup before first enabling the vault on important existing data.
-- No biometric unlock, encrypted media attachments, or verified encrypted backup/restore is implied by this local record encryption milestone. Experimental Android Wi-Fi sync uses authenticated X25519-derived AES-GCM sessions, but has not passed physical-device or independent security review.
+- No biometric unlock or encrypted media attachments are implemented. Android has a passphrase-encrypted full record backup/restore flow: it uses a separate backup passphrase, verifies authenticated ciphertext before import, adds records without overwriting conflicts, and has CI regression coverage for wrong passphrase, tampering, and repeat restore. Media files are not included. Physical-device testing and independent security review remain outstanding. Experimental Android Wi-Fi sync uses authenticated X25519-derived AES-GCM sessions, but has not passed physical-device or independent security review.
 - The security implementation requires Android and Windows build/test verification and an independent review before production use.
 
 
 ## Android foreground and idle locking
 
-The Android Activity forwards user interaction and `onStop` events to the shared vault UI. Interaction refreshes the controller's five-minute idle deadline. A 15-second UI poll checks the deadline and returns to the vault gate when it expires. `onStop` locks immediately, covering app switching and screen lock. This policy is currently fixed at five minutes; a configurable timeout and biometric/Keystore-backed unlock are not yet implemented.
+The Android Activity forwards user interaction and `onStop` events to the shared vault UI. Interaction refreshes the controller's five-minute idle deadline. A 15-second UI poll checks the deadline and returns to the vault gate when it expires. `onStop` locks immediately, covering app switching and screen lock. The idle timeout is configurable from 1 to 60 minutes in Settings and persisted locally. Biometric/Keystore-backed vault unlock is not yet implemented.
