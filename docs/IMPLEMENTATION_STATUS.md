@@ -388,3 +388,21 @@
 - Added daily habit check-in records in the Goals workspace. Each habit gets one stable check-in record per local date; check-ins persist in the existing workspace repository and are not counted as separate goals or timeline events.
 - Added deterministic current/best streak and total check-in calculations, including a grace rule that a streak remains current through yesterday if today's check-in is not yet completed.
 - Added common tests for month grid/year rollover and habit streak behavior. Latest commit still requires CI completion and visual/device QA.
+
+## Verified Android-first status — 2026-12-03
+
+- GitHub Actions run [47098262139](https://github.com/abdulraheemnohri/LIFELOG/actions/runs/47098262139) completed successfully for commit `06984e4097d28a5ec656a9b8c287bacdd8e2a973f7ce51629bf9c2ba2b26ca4c`: both Android and desktop jobs passed.
+- That run published the `lifelog-android-debug` APK artifact and `lifelog-windows-portable` artifact. These are CI artifacts, not signed production releases.
+- Fixed a local sync transport memory-hygiene issue in the next commit: temporary framed USB/Wi-Fi/Bluetooth byte arrays and partially read payload/header buffers are now cleared in `finally` blocks, including exceptional reads and writes. Verification for this newer commit is pending.
+- Android OCR currently bundles ML Kit v2 engines for Latin, Devanagari, Chinese, Japanese and Korean. Urdu/Arabic-script OCR is not supported by the current processor; the UI must not imply otherwise. A separate compatible offline Urdu OCR engine, model lifecycle/download management and device accuracy validation remain required.
+- Same-Wi-Fi authenticated manual sync, QR/manual invite pairing, fingerprint approval, encrypted archive transfer, trusted-device persistence and attachment category selection have implementation foundations. Background automatic sync is still a saved preference only; Bluetooth and USB currently provide transport/file-handoff primitives rather than the same end-to-end authenticated session workflow.
+- Device-level acceptance remains open: two physical Android devices, permission denial/grant paths, Wi-Fi/hotspot loss, interrupted transfers, large attachments, vault lock during sync, backup restore rollback, camera/audio/video lifecycle, and Android OS reboot/timezone/doze reminder behavior.
+- Windows remains a separate local-data application. Android-to-Windows encrypted sync requires a Windows implementation of the authenticated pairing/session and archive wire protocol; it is not yet an available cross-platform feature.
+
+### Next implementation gates
+
+1. Verify the local-sync buffer cleanup commit in Android and desktop CI.
+2. Implement a real persistent automatic-sync worker only after trusted-device session credentials, user consent, network/charging constraints, and cancellation/retry semantics are safely integrated. Do not schedule background transfers from the current preference flags alone.
+3. Add a separately installable/offline Urdu OCR engine with explicit model download, integrity verification, enable/disable, storage reporting and model deletion controls.
+4. Complete authenticated Bluetooth and USB sync, then implement the matching Windows protocol.
+5. Add instrumented/device tests and signed release packaging; keep the debug APK clearly labelled until then.
