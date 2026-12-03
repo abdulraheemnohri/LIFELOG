@@ -15,7 +15,8 @@ data class HabitProgress(
     val totalCheckIns: Int,
     val currentStreak: Int,
     val longestStreak: Int,
-    val completedToday: Boolean
+    val completedToday: Boolean,
+    val checkInsLastSevenDays: Int
 )
 
 data class WorkspaceSummary(
@@ -79,15 +80,17 @@ object FeatureWorkspaceAnalytics {
             .mapNotNull { it.targetDate?.let { date -> runCatching { LocalDate.parse(date) }.getOrNull() } }
             .toSet()
         val todayDate = runCatching { LocalDate.parse(today) }.getOrNull()
-            ?: return HabitProgress(dates.size, 0, longestStreak(dates), false)
+            ?: return HabitProgress(dates.size, 0, longestStreak(dates), false, 0)
         val completedToday = todayDate in dates
+        val sevenDayStart = todayDate.plus(kotlinx.datetime.DatePeriod(days = -6))
+        val checkInsLastSevenDays = dates.count { it >= sevenDayStart && it <= todayDate }
         var cursor = if (completedToday) todayDate else todayDate.plus(kotlinx.datetime.DatePeriod(days = -1))
         var current = 0
         while (cursor in dates && current < 3660) {
             current++
             cursor = cursor.plus(kotlinx.datetime.DatePeriod(days = -1))
         }
-        return HabitProgress(dates.size, current, longestStreak(dates), completedToday)
+        return HabitProgress(dates.size, current, longestStreak(dates), completedToday, checkInsLastSevenDays)
     }
 
     private fun longestStreak(dates: Set<LocalDate>): Int {
