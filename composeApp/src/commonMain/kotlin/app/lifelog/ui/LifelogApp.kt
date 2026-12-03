@@ -1393,7 +1393,7 @@ private fun FeatureRecordDialog(
                     )
                     OutlinedTextField(
                         value = milestoneText,
-                        onValueChange = { milestoneText = it },
+                        onValueChange = { milestoneText = it; error = null },
                         label = { Text("Goal milestones (optional)") },
                         supportingText = { Text("One per line: YYYY-MM-DD | title | done or todo. Maximum 50.") },
                         modifier = Modifier.fillMaxWidth(),
