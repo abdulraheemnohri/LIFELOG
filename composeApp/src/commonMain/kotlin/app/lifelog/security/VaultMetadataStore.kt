@@ -13,6 +13,9 @@ interface VaultMetadataStore {
     suspend fun loadEnvelope(): ByteArray?
     suspend fun saveEnvelope(envelope: ByteArray)
     suspend fun clearEnvelope()
+    suspend fun loadRecoveryEnvelope(): ByteArray?
+    suspend fun saveRecoveryEnvelope(envelope: ByteArray)
+    suspend fun clearRecoveryEnvelope()
 }
 
 class SettingsVaultMetadataStore(
@@ -34,6 +37,24 @@ class SettingsVaultMetadataStore(
     override suspend fun clearEnvelope() {
         // The repository contract intentionally exposes no arbitrary setting deletion.
         repository.writeSetting(SETTING_KEY, "")
+    }
+
+
+    override suspend fun loadRecoveryEnvelope(): ByteArray? {
+        val encoded = repository.readSettings()[RECOVERY_SETTING_KEY]
+            ?.takeIf { it.isNotEmpty() } ?: return null
+        return decodeHex(encoded)
+    }
+
+    override suspend fun saveRecoveryEnvelope(envelope: ByteArray) {
+        require(envelope.isNotEmpty() && envelope.size <= MAX_ENVELOPE_BYTES) {
+            "Recovery envelope size is invalid."
+        }
+        repository.writeSetting(RECOVERY_SETTING_KEY, encodeHex(envelope))
+    }
+
+    override suspend fun clearRecoveryEnvelope() {
+        repository.writeSetting(RECOVERY_SETTING_KEY, "")
     }
 
     private fun encodeHex(bytes: ByteArray): String {
@@ -62,6 +83,7 @@ class SettingsVaultMetadataStore(
 
     private companion object {
         const val SETTING_KEY = "security.vault.envelope.v1"
+        const val RECOVERY_SETTING_KEY = "security.vault.recovery.envelope.v1"
         const val MAX_ENVELOPE_BYTES = 4096
     }
 }
