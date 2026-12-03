@@ -15,6 +15,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.lifelog.domain.DiaryEntry
 import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.LifelogFeature
@@ -52,6 +54,14 @@ data class RoomAppSetting(
     @ColumnInfo(name = "setting_value") val value: String
 )
 
+@Entity(tableName = "media_attachment", indices = [androidx.room.Index("diary_entry_id")])
+data class RoomMediaAttachment(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "diary_entry_id") val diaryEntryId: String,
+    @ColumnInfo(name = "metadata_ciphertext") val metadataCiphertext: ByteArray,
+    @ColumnInfo(name = "created_at") val createdAt: String
+)
+
 @Dao
 interface RoomDiaryDao {
     @Query("SELECT * FROM diary_entry ORDER BY created_at DESC")
@@ -75,6 +85,21 @@ interface RoomDiaryDao {
     @Query("DELETE FROM feature_record WHERE id = :id")
     suspend fun deleteFeatureRecord(id: String)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAttachment(attachment: RoomMediaAttachment)
+
+    @Query("SELECT * FROM media_attachment WHERE diary_entry_id = :entryId ORDER BY created_at DESC")
+    suspend fun listAttachments(entryId: String): List<RoomMediaAttachment>
+
+    @Query("SELECT * FROM media_attachment WHERE id = :id LIMIT 1")
+    suspend fun findAttachment(id: String): RoomMediaAttachment?
+
+    @Query("DELETE FROM media_attachment WHERE id = :id")
+    suspend fun deleteAttachment(id: String)
+
+    @Query("DELETE FROM media_attachment WHERE diary_entry_id = :entryId")
+    suspend fun deleteAttachmentsForEntry(entryId: String)
+
     @Query("SELECT * FROM app_setting")
     suspend fun listSettings(): List<RoomAppSetting>
 
@@ -83,8 +108,8 @@ interface RoomDiaryDao {
 }
 
 @Database(
-    entities = [RoomDiaryEntry::class, RoomFeatureRecord::class, RoomAppSetting::class],
-    version = 1,
+    entities = [RoomDiaryEntry::class, RoomFeatureRecord::class, RoomAppSetting::class, RoomMediaAttachment::class],
+    version = 2,
     exportSchema = true
 )
 abstract class LifelogRoomDatabase : RoomDatabase() {
@@ -256,13 +281,33 @@ private class AndroidRoomDiaryRepository(
     }
 }
 
+private val ROOM_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("CREATE TABLE IF NOT EXISTS media_attachment (id TEXT NOT NULL, diary_entry_id TEXT NOT NULL, metadata_ciphertext BLOB NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(id))")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_media_attachment_diary_entry_id ON media_attachment(diary_entry_id)")
+    }
+}
+
+object LifelogRoomDatabaseProvider {
+    @Volatile private var instance: LifelogRoomDatabase? = null
+
+    fun get(context: Context): LifelogRoomDatabase {
+        return instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(
+                context.applicationContext,
+                LifelogRoomDatabase::class.java,
+                "lifelog-room.db"
+            ).addMigrations(ROOM_MIGRATION_1_2)
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                .build()
+                .also { instance = it }
+        }
+    }
+}
+
 actual fun createDiaryRepository(context: Any?): ManagedDiaryRepository {
     val appContext = (context as? Context)?.applicationContext
         ?: error("Android Context is required to open the Room database.")
-    val database = Room.databaseBuilder(
-        appContext,
-        LifelogRoomDatabase::class.java,
-        "lifelog-room.db"
-    ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING).build()
+    val database = LifelogRoomDatabaseProvider.get(appContext)
     return AndroidRoomDiaryRepository(database, appContext)
 }
