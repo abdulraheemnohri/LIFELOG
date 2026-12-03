@@ -21,6 +21,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Mark a goal complete directly from its workspace card; the update is persisted to the platform database.
 - Store status, target date, notes, tags and an optional 0–100% progress value.
 - Goal cards show an optional progress bar; malformed or out-of-range progress metadata is ignored.
+- Goals support up to 50 dated milestones, with per-milestone todo/done state, persisted in the encrypted workspace record. Cards show completion totals and the first three milestones, with quick Done/Reopen actions. The editor accepts one milestone per line in the form YYYY-MM-DD | title | done/todo; titles are normalized to avoid tag-delimiter collisions.
 - Calculate total, completed, active, overdue and completion percentage from saved records.
 - Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses.
 - Habit records support a configurable weekly schedule (Mon–Sun), unique daily check-ins, current and longest streaks, and seven-day consistency against scheduled days. Rest days do not break a streak; a missed scheduled day does. Legacy daily habits preserve yesterday's streak while the current day is still unchecked.
