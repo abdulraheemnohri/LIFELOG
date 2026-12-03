@@ -1,0 +1,66 @@
+package app.lifelog.sync
+
+import app.lifelog.data.DiaryRepository
+import app.lifelog.domain.DiaryEntry
+import app.lifelog.domain.FeatureRecord
+import app.lifelog.domain.LifelogFeature
+import kotlinx.datetime.Clock
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class AndroidSyncArchiveBackupTest {
+    @Test
+    fun encryptedBackupContainsAllRecordsAndRestoreIgnoresSyncSelection() = kotlinx.coroutines.runBlocking {
+        val now = Clock.System.now()
+        val source = MemoryDiaryRepository().apply {
+            entries["entry-1"] = DiaryEntry(
+                id = "entry-1", title = "Private backup title", body = "Private backup body", createdAt = now
+            )
+            features["goal-1"] = FeatureRecord(
+                id = "goal-1", feature = LifelogFeature.GOALS, title = "Private goal",
+                body = "Goal details", createdAt = now, tags = listOf("personal")
+            )
+            settings["sync.content.diary"] = "false"
+            settings["sync.content.goals"] = "false"
+        }
+        val service = AndroidSyncArchiveService()
+        val archive = service.exportEncryptedBackup(source, "backup-passphrase-12".toCharArray())
+        try {
+            assertFalse(archive.decodeToString().contains("Private backup title"))
+            assertFalse(archive.decodeToString().contains("Private goal"))
+
+            val target = MemoryDiaryRepository().apply {
+                settings["sync.content.diary"] = "false"
+                settings["sync.content.goals"] = "false"
+            }
+            val result = service.importEncryptedBackup(target, archive, "backup-passphrase-12".toCharArray())
+            assertEquals(1, result.importedEntries)
+            assertEquals(1, result.importedFeatureRecords)
+            assertEquals("Private backup title", target.entries["entry-1"]?.title)
+            assertEquals("Private goal", target.features["goal-1"]?.title)
+
+            val second = service.importEncryptedBackup(target, archive, "backup-passphrase-12".toCharArray())
+            assertEquals(2, second.unchangedRecords)
+            assertTrue(second.conflictingRecordIds.isEmpty())
+        } finally {
+            archive.fill(0)
+        }
+    }
+
+    private class MemoryDiaryRepository : DiaryRepository {
+        val entries = linkedMapOf<String, DiaryEntry>()
+        val features = linkedMapOf<String, FeatureRecord>()
+        val settings = mutableMapOf<String, String>()
+        override suspend fun listEntries() = entries.values.toList()
+        override suspend fun saveEntry(entry: DiaryEntry) { entries[entry.id] = entry }
+        override suspend fun deleteEntry(id: String) { entries.remove(id) }
+        override suspend fun readSettings() = settings.toMap()
+        override suspend fun writeSetting(key: String, value: String) { settings[key] = value }
+        override suspend fun listFeatureRecords(feature: LifelogFeature?) =
+            features.values.filter { feature == null || it.feature == feature }
+        override suspend fun saveFeatureRecord(record: FeatureRecord) { features[record.id] = record }
+        override suspend fun deleteFeatureRecord(id: String) { features.remove(id) }
+    }
+}
