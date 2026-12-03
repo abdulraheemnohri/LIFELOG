@@ -68,6 +68,10 @@ fun LifelogApp(
     onImportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
     biometricAvailable: Boolean = false,
     biometricEnrolled: Boolean = false,
+    reminderSupported: Boolean = false,
+    notificationPermissionGranted: Boolean = false,
+    onRequestNotificationPermission: () -> Unit = {},
+    onConfigureDailyReminder: (Boolean, String) -> Unit = { _, _ -> },
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
     onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
     onDisableBiometric: () -> Unit = {},
@@ -201,6 +205,8 @@ fun LifelogApp(
     var compact by remember { mutableStateOf(false) }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var ocrEnabled by remember { mutableStateOf(true) }
+    var dailyReminderEnabled by remember { mutableStateOf(false) }
+    var dailyReminderTime by remember { mutableStateOf("20:30") }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repository) {
@@ -211,6 +217,9 @@ fun LifelogApp(
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
+            dailyReminderEnabled = saved["reminder.daily.enabled"]?.toBooleanStrictOrNull() ?: false
+            dailyReminderTime = saved["reminder.daily.time"]?.takeIf { it.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) } ?: "20:30"
+            onConfigureDailyReminder(dailyReminderEnabled, dailyReminderTime)
             repo.setAutoLockTimeoutMinutes(autoLockMinutes)
             syncOptions = saved.filterKeys { it.startsWith("sync.") }
         } catch (error: Exception) {
@@ -335,6 +344,21 @@ fun LifelogApp(
                             onImportBackup = { backupDialogMode = "import" },
                             biometricAvailable = biometricAvailable,
                             biometricEnrolled = biometricEnabled,
+                            reminderSupported = reminderSupported,
+                            notificationPermissionGranted = notificationPermissionGranted,
+                            onRequestNotificationPermission = onRequestNotificationPermission,
+                            dailyReminderEnabled = dailyReminderEnabled,
+                            onDailyReminderEnabledChange = { enabled ->
+                                dailyReminderEnabled = enabled
+                                persistSetting("reminder.daily.enabled", enabled)
+                                onConfigureDailyReminder(enabled, dailyReminderTime)
+                            },
+                            dailyReminderTime = dailyReminderTime,
+                            onDailyReminderTimeChange = { time ->
+                                dailyReminderTime = time
+                                persistTextSetting("reminder.daily.time", time)
+                                onConfigureDailyReminder(dailyReminderEnabled, time)
+                            },
                             onEnableBiometric = {
                                 try {
                                     val key = (repository ?: error("Vault is unavailable")).copyMasterKeyForBiometricEnrollment()
@@ -939,6 +963,13 @@ private fun SettingsScreen(
     onImportBackup: () -> Unit,
     biometricAvailable: Boolean,
     biometricEnrolled: Boolean,
+    reminderSupported: Boolean,
+    notificationPermissionGranted: Boolean,
+    onRequestNotificationPermission: () -> Unit,
+    dailyReminderEnabled: Boolean,
+    onDailyReminderEnabledChange: (Boolean) -> Unit,
+    dailyReminderTime: String,
+    onDailyReminderTimeChange: (String) -> Unit,
     onEnableBiometric: () -> Unit,
     onDisableBiometric: () -> Unit
 ) {
@@ -982,7 +1013,16 @@ private fun SettingsScreen(
         item { SettingRow("Wi-Fi hotspot", "Experimental Android-to-Android Wi-Fi sync now includes authenticated pairing, two-device approval and encrypted additive archive import. Real-device testing is still required.") }
         item { SettingRow("Bluetooth & USB", "Bluetooth Classic pairing and automatic USB/MTP sync are not integrated yet; current USB support is manual encrypted-archive hand-off only.") }
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
-        item { SettingRow("Daily reminder", "Not active: notification permission and reminder scheduling are not implemented.") }
+        item { SettingToggle("Daily diary reminder", if (!reminderSupported) "Available on Android. The desktop app does not schedule system notifications." else "Receive one private reminder each day at the selected local time. No diary content is included in the notification.", dailyReminderEnabled, onDailyReminderEnabledChange) }
+        if (reminderSupported && dailyReminderEnabled) {
+            item { SettingTimeChoice("Reminder time", dailyReminderTime, onDailyReminderTimeChange) }
+            if (!notificationPermissionGranted) {
+                item { SettingRow("Notification permission", "Android requires your approval before LIFELOG can show reminders. You can change this later in Android Settings.") }
+                item { OutlinedButton(onClick = onRequestNotificationPermission, modifier = Modifier.fillMaxWidth()) { Text("Allow notifications") } }
+            } else {
+                item { SettingRow("Notification permission", "Allowed. LIFELOG schedules an inexact daily reminder and restores it after device restart.") }
+            }
+        }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
         item { SettingRow("Appearance", "Use the Light / Dark control in the header") }
         item { SettingRow("Language", "System language • localization pending") }
@@ -1038,6 +1078,31 @@ private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit) {
                             onChange(code)
                         }
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (String) -> Unit) {
+    val options = listOf("07:00", "08:00", "12:00", "18:00", "19:00", "20:00", "20:30", "21:00", "21:30", "22:00")
+    var expanded by remember { mutableStateOf(false) }
+    Card(shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text("Device local time", style = MaterialTheme.typography.bodySmall)
+            }
+            Box {
+                TextButton(onClick = { expanded = true }) { Text(selectedTime) }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    options.forEach { time ->
+                        DropdownMenuItem(text = { Text(time) }, onClick = {
+                            expanded = false
+                            onChange(time)
+                        })
+                    }
                 }
             }
         }
