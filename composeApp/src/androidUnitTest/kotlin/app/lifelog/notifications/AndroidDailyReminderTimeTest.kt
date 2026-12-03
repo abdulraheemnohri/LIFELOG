@@ -14,6 +14,13 @@ class AndroidDailyReminderTimeTest {
     }
 
     @Test
+    fun acceptsQuarterHourReminderTimes() {
+        assertEquals(0 to 15, AndroidDailyReminder.parseTime("00:15"))
+        assertEquals(6 to 45, AndroidDailyReminder.parseTime("06:45"))
+        assertEquals(12 to 15, AndroidDailyReminder.parseTime("12:15"))
+        assertEquals(23 to 45, AndroidDailyReminder.parseTime("23:45"))
+    }
+    @Test
     fun rejectsMalformedAndOutOfRangeTimes() {
         listOf("", "8:05", "24:00", "12:60", "-1:00", "12:5", "12:00am", " 20:30").forEach {
             assertNull(AndroidDailyReminder.parseTime(it), "Expected invalid time: $it")
