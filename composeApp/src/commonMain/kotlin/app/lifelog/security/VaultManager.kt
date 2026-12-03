@@ -139,7 +139,7 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
             masterKey = null
             return VaultSession(sessionKey)
         } finally {
-            recoveryCredential.fill('\\u0000')
+            recoveryCredential.fill('\u0000')
             recoveryKey?.fill(0)
             masterKey?.fill(0)
         }
