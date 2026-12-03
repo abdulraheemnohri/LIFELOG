@@ -49,6 +49,44 @@ class AndroidSyncArchiveBackupTest {
         }
     }
 
+
+    @Test
+    fun wrongPassphraseAndModifiedCiphertextAreRejectedWithoutImport() = kotlinx.coroutines.runBlocking {
+        val source = MemoryDiaryRepository().apply {
+            entries["protected-entry"] = DiaryEntry(
+                id = "protected-entry", title = "Integrity check", body = "Do not import on failure",
+                createdAt = Clock.System.now()
+            )
+        }
+        val service = AndroidSyncArchiveService()
+        val archive = service.exportEncryptedBackup(source, "correct-backup-pass".toCharArray())
+        val target = MemoryDiaryRepository()
+        try {
+            var wrongPassphraseRejected = false
+            try {
+                service.importEncryptedBackup(target, archive, "incorrect-backup-pass".toCharArray())
+            } catch (_: Exception) {
+                wrongPassphraseRejected = true
+            }
+            assertTrue(wrongPassphraseRejected)
+            assertTrue(target.entries.isEmpty())
+
+            val tampered = archive.copyOf()
+            tampered[tampered.lastIndex] = (tampered.last().toInt() xor 0x01).toByte()
+            var tamperingRejected = false
+            try {
+                service.importEncryptedBackup(target, tampered, "correct-backup-pass".toCharArray())
+            } catch (_: Exception) {
+                tamperingRejected = true
+            }
+            assertTrue(tamperingRejected)
+            assertTrue(target.entries.isEmpty())
+            tampered.fill(0)
+        } finally {
+            archive.fill(0)
+        }
+    }
+
     private class MemoryDiaryRepository : DiaryRepository {
         val entries = linkedMapOf<String, DiaryEntry>()
         val features = linkedMapOf<String, FeatureRecord>()
