@@ -9,13 +9,13 @@ class AndroidOcrProcessorTest {
     @Test
     fun exposesOnlyBundledTextRecognitionV2Scripts() {
         assertEquals(
-            setOf("LATIN", "DEVANAGARI", "CHINESE", "JAPANESE", "KOREAN"),
+            setOf("LATIN", "DEVANAGARI", "CHINESE", "JAPANESE", "KOREAN", "URDU"),
             AndroidOcrProcessor.supportedScripts
         )
         AndroidOcrProcessor.supportedScripts.forEach { script ->
             assertTrue(script.isNotBlank())
         }
-        assertFalse("URDU" in AndroidOcrProcessor.supportedScripts)
+        assertTrue("URDU" in AndroidOcrProcessor.supportedScripts)
         assertFalse("ARABIC" in AndroidOcrProcessor.supportedScripts)
     }
 }
