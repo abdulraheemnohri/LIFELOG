@@ -53,6 +53,47 @@ class VaultEncryptedDiaryRepositoryTest {
     }
 
     @Test
+    fun interruptedPlaintextMigrationResumesAfterUnlockWithoutLosingRows() = runTest {
+        val storage = MemoryRepository()
+        val firstEntry = DiaryEntry(
+            id = "migration-first",
+            title = "First private row",
+            body = "Must remain readable",
+            createdAt = Instant.parse("2026-12-03T09:00:00Z"),
+            mood = Mood.GOOD
+        )
+        val secondEntry = DiaryEntry(
+            id = "migration-second",
+            title = "Second private row",
+            body = "Must also remain readable",
+            createdAt = Instant.parse("2026-12-03T09:30:00Z"),
+            mood = Mood.NEUTRAL
+        )
+        storage.saveEntry(firstEntry)
+        storage.saveEntry(secondEntry)
+        storage.failOnEntrySaveNumber = 2
+
+        val interrupted = VaultEncryptedDiaryRepository(storage) { 1000L }
+        interrupted.initialize()
+        var migrationFailed = false
+        try {
+            interrupted.createVault("migration resume test passphrase".toCharArray())
+        } catch (_: Exception) {
+            migrationFailed = true
+        }
+        assertTrue(migrationFailed)
+        assertTrue(storage.listEntries().any { it.title.startsWith("LIFEENC1:") })
+        assertTrue(storage.listEntries().any { it.title == "Second private row" })
+
+        storage.failOnEntrySaveNumber = null
+        val resumed = VaultEncryptedDiaryRepository(storage) { 2000L }
+        resumed.initialize()
+        resumed.unlockVault("migration resume test passphrase".toCharArray())
+        assertEquals(setOf(firstEntry, secondEntry), resumed.listEntries().toSet())
+        assertTrue(storage.listEntries().all { it.title.startsWith("LIFEENC1:") })
+    }
+
+    @Test
     fun encryptsExistingRowsAndRestoresThemAfterUnlock() = runTest {
         val storage = MemoryRepository()
         val original = DiaryEntry(
@@ -278,11 +319,17 @@ class VaultEncryptedDiaryRepositoryTest {
         private val entries = linkedMapOf<String, DiaryEntry>()
         private val features = linkedMapOf<String, FeatureRecord>()
         private val settings = linkedMapOf<String, String>()
+        var failOnEntrySaveNumber: Int? = null
+        private var entrySaveCount = 0
         override val storageEngine: String = "test-memory"
 
         override suspend fun initialize() = Unit
         override suspend fun listEntries(): List<DiaryEntry> = entries.values.toList()
-        override suspend fun saveEntry(entry: DiaryEntry) { entries[entry.id] = entry }
+        override suspend fun saveEntry(entry: DiaryEntry) {
+            entrySaveCount++
+            if (entrySaveCount == failOnEntrySaveNumber) throw IllegalStateException("Simulated interrupted migration write")
+            entries[entry.id] = entry
+        }
         override suspend fun deleteEntry(id: String) { entries.remove(id) }
         override suspend fun readSettings(): Map<String, String> = settings.toMap()
         override suspend fun writeSetting(key: String, value: String) { settings[key] = value }
