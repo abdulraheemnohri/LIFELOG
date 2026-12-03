@@ -1,6 +1,9 @@
 package app.lifelog
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import app.lifelog.notifications.AndroidDailyReminder
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -91,9 +94,17 @@ class MainActivity : FragmentActivity() {
     private var pendingAttachmentImported: (() -> Unit)? = null
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
+    private var notificationPermissionGranted by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
+        notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            notificationPermissionGranted = granted || Build.VERSION.SDK_INT < 33
+            if (notificationPermissionGranted) AndroidDailyReminder.restoreAfterBoot(this)
+            else AndroidDailyReminder.cancel(this)
+        }
         trustedDevices = runCatching { trustedStore.list() }.getOrDefault(emptyList())
         ocrScript = getSharedPreferences("lifelog_ocr", MODE_PRIVATE).getString("script", AndroidOcrProcessor.LATIN)
             ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
@@ -203,6 +214,10 @@ class MainActivity : FragmentActivity() {
         setContent {
             LifelogApp(
                 platformContext = this@MainActivity,
+                reminderSupported = true,
+                notificationPermissionGranted = notificationPermissionGranted,
+                onRequestNotificationPermission = { requestNotificationPermission() },
+                onConfigureDailyReminder = { enabled, time -> configureDailyReminder(enabled, time) },
                 onPickAttachment = { vault, entryId, onImported ->
                     pendingAttachmentVault = vault
                     pendingAttachmentEntryId = entryId
@@ -586,6 +601,37 @@ class MainActivity : FragmentActivity() {
     }
 
     /** Refresh vault inactivity deadline for foreground user input. */
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) {
+            notificationPermissionGranted = true
+            AndroidDailyReminder.restoreAfterBoot(this)
+            return
+        }
+        if (AndroidDailyReminder.hasNotificationPermission(this)) {
+            notificationPermissionGranted = true
+            AndroidDailyReminder.restoreAfterBoot(this)
+        } else {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun configureDailyReminder(enabled: Boolean, time: String) {
+        runCatching {
+            AndroidDailyReminder.configure(this, enabled, time)
+            notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
+            if (enabled && !notificationPermissionGranted) requestNotificationPermission()
+        }.onFailure { error ->
+            Toast.makeText(this, error.message ?: "Could not configure daily reminder.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val granted = AndroidDailyReminder.hasNotificationPermission(this)
+        notificationPermissionGranted = granted
+        if (granted) AndroidDailyReminder.restoreAfterBoot(this)
+    }
+
     override fun onUserInteraction() {
         super.onUserInteraction()
         interactionSignal++
