@@ -72,6 +72,66 @@ class VaultEncryptedDiaryRepositoryTest {
     }
 
     @Test
+    fun mediaAttachmentCiphertextIsVaultProtectedAndBoundToItsId() = runTest {
+        val storage = MemoryRepository()
+        val vault = VaultEncryptedDiaryRepository(storage) { 1000L }
+        vault.initialize()
+        vault.createVault("media attachment test passphrase".toCharArray())
+
+        val original = "private image bytes".encodeToByteArray()
+        val encrypted = vault.encryptAttachment("photo-1", original)
+        assertFalse(encrypted.contentEquals(original))
+        assertFalse(encrypted.decodeToString().contains("private image"))
+
+        val restored = vault.decryptAttachment("photo-1", encrypted)
+        assertTrue(restored.contentEquals(original))
+        restored.fill(0)
+
+        var wrongIdRejected = false
+        try {
+            vault.decryptAttachment("photo-2", encrypted)
+        } catch (_: Exception) {
+            wrongIdRejected = true
+        }
+        assertTrue(wrongIdRejected)
+
+        vault.lockVault()
+        var lockedRejected = false
+        try {
+            vault.decryptAttachment("photo-1", encrypted)
+        } catch (_: IllegalStateException) {
+            lockedRejected = true
+        }
+        assertTrue(lockedRejected)
+        original.fill(0)
+        encrypted.fill(0)
+    }
+
+    @Test
+    fun mediaAttachmentRejectsEmptyOrOversizedPayloads() = runTest {
+        val storage = MemoryRepository()
+        val vault = VaultEncryptedDiaryRepository(storage) { 1000L }
+        vault.initialize()
+        vault.createVault("media validation test passphrase".toCharArray())
+
+        var emptyRejected = false
+        try {
+            vault.encryptAttachment("empty", byteArrayOf())
+        } catch (_: IllegalArgumentException) {
+            emptyRejected = true
+        }
+        assertTrue(emptyRejected)
+
+        var oversizedRejected = false
+        try {
+            vault.encryptAttachment("too-large", ByteArray(25 * 1024 * 1024 + 1))
+        } catch (_: IllegalArgumentException) {
+            oversizedRejected = true
+        }
+        assertTrue(oversizedRejected)
+    }
+
+    @Test
     fun repositoryPassphraseChangeKeepsDiaryReadable() = runTest {
         val storage = MemoryRepository()
         val original = DiaryEntry(
