@@ -49,6 +49,18 @@ class VaultController(
         lastActivityMillis = 0L
     }
 
+    /**
+     * Starts a session from a platform-authenticated copy of the existing 256-bit vault key.
+     * The caller retains ownership of [masterKey] and must clear it after this call.
+     * This is internal so only trusted platform authentication adapters can invoke it.
+     */
+    internal fun unlockWithMasterKey(masterKey: ByteArray) {
+        require(masterKey.size == 32) { "Vault master key must be 256 bits." }
+        lock()
+        session = VaultSession(masterKey.copyOf())
+        lastActivityMillis = nowMillis()
+    }
+
     /** Update the timeout used by future expiry checks without changing the last-activity time. */
     fun setIdleTimeoutMillis(timeoutMillis: Long) {
         require(timeoutMillis in MIN_IDLE_TIMEOUT_MILLIS..MAX_IDLE_TIMEOUT_MILLIS) {
