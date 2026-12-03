@@ -1592,9 +1592,10 @@ private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit, allo
 
 @Composable
 private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (String) -> Unit) {
-    val options = (0..47).map { halfHour ->
-        val hour = halfHour / 2
-        val minute = if (halfHour % 2 == 0) "00" else "30"
+    // Offer the full day in 15-minute increments; Android accepts any valid HH:mm time.
+    val options = (0 until 96).map { quarterHour ->
+        val hour = quarterHour / 4
+        val minute = ((quarterHour % 4) * 15).toString().padStart(2, '0')
         "${hour.toString().padStart(2, '0')}:$minute"
     }
     var expanded by remember { mutableStateOf(false) }
@@ -1602,7 +1603,7 @@ private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (St
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text("Device local time · 30-minute increments", style = MaterialTheme.typography.bodySmall)
+                Text("Device local time · 15-minute increments", style = MaterialTheme.typography.bodySmall)
             }
             Box {
                 TextButton(onClick = { expanded = true }) { Text(selectedTime) }
