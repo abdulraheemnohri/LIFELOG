@@ -221,6 +221,24 @@ class MainActivity : FragmentActivity() {
                 onRequestNotificationPermission = { requestNotificationPermission() },
                 onOpenNotificationSettings = { openNotificationSettings() },
                 onConfigureDailyReminder = { enabled, time -> configureDailyReminder(enabled, time) },
+                onManageAttachmentStorage = { vault, onComplete ->
+                    lifecycleScope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                AndroidAttachmentRepository(this@MainActivity, vault).repairStorageAndGetReport()
+                            }
+                        }.onSuccess { report ->
+                            val size = android.text.format.Formatter.formatShortFileSize(this@MainActivity, report.totalPlaintextBytes)
+                            onComplete(
+                                "Storage: ${report.attachmentCount} attachment(s), ${size}. " +
+                                    "Repaired ${report.removedMissingFileRows} missing metadata row(s) and removed " +
+                                    "${report.removedOrphanedFiles} stale encrypted file(s). Orphan cleanup uses a 24-hour safety window."
+                            )
+                        }.onFailure { error ->
+                            onComplete(error.message ?: "Could not inspect attachment storage.")
+                        }
+                    }
+                },
                 onPickAttachment = { vault, entryId, onImported ->
                     pendingAttachmentVault = vault
                     pendingAttachmentEntryId = entryId
