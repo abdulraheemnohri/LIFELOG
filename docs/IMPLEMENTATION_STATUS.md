@@ -361,3 +361,9 @@
 - Refined the Journal welcome panel, OCR entry points, search/clear affordance, result count, mood chips and diary cards while retaining existing data and callback behavior.
 - Added adaptive launcher icon foreground/background assets and a monochrome layer for Android themed icons; the manifest now references the adaptive icon resources.
 - UI changes are committed but still require a successful CI run for the newest commit and physical Android visual/accessibility checks.
+
+## Android encrypted attachment open/share
+- Implemented non-image attachment Open with… and Share… actions from the Journal.
+- Added a private, non-exported `AndroidAttachmentContentProvider` that streams a one-shot in-memory payload over a pipe with URI read grants; no plaintext temp file is written. Payload bytes are wiped after consumption or after a five-minute unused-payload expiry.
+- Image attachments continue to use the in-app bitmap preview path. External apps receive the selected document only after the user explicitly chooses Open or Share; their subsequent handling is outside LIFELOG's security boundary.
+- Still requires CI verification and real-device testing with multiple document MIME types and target apps.
