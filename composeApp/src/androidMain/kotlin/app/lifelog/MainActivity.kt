@@ -520,6 +520,7 @@ class MainActivity : FragmentActivity() {
                 urduOcrModelInstalled = urduOcrModelInstalled,
                 onDownloadOcrModel = {
                     lifecycleScope.launch {
+                        ocrBusy = true
                         ocrStatus = "Downloading and verifying the Urdu OCR model..."
                         try {
                             withContext(Dispatchers.IO) {
@@ -531,6 +532,8 @@ class MainActivity : FragmentActivity() {
                             ocrStatus = if (urduOcrModelInstalled) "Urdu OCR model installed and integrity verified. Urdu text recognition is now available offline." else "Urdu OCR model installation could not be verified."
                         } catch (error: Exception) {
                             ocrStatus = error.message ?: "Urdu OCR model download failed."
+                        } finally {
+                            ocrBusy = false
                         }
                     }
                 },
