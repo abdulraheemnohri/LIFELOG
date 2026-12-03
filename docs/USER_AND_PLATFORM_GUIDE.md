@@ -43,7 +43,7 @@ The app uses Kotlin Multiplatform and Compose Multiplatform. Common code is shar
 
 1. The platform entry point launches Compose.
 2. LIFELOG opens that platform's local database and settings store.
-3. The vault metadata is loaded. If the vault is configured, the user must unlock it before protected diary/workspace content is read or written.
+3. Vault metadata is loaded. If a vault is configured, the user must unlock it before protected diary/workspace content is read or written. If no vault exists, LIFELOG opens the local dashboard in unencrypted local mode; enabling the vault later migrates existing records.
 4. The shared UI loads records through the repository interface, rather than accessing Room or SQLite directly.
 5. Changes are saved to the local repository. No cloud service is required for ordinary editing.
 
@@ -74,7 +74,7 @@ See [Security Design](SECURITY.md) for the precise threat model and current limi
 
 ### Install and first launch
 
-Use the Android debug APK produced by CI or build it locally (instructions in section 7). Install the APK on the Android phone, launch **LIFELOG**, and create a vault with a strong passphrase. Confirm the passphrase carefully; there is no server-side password reset.
+Use the Android debug APK produced by CI or build it locally (instructions in section 7). Install the APK and launch **LIFELOG**. A new install opens the dashboard without requiring a passphrase. Diary and workspace records remain local but are not vault-encrypted until you enable the vault in **Settings → Privacy & Security → Enable encrypted vault**. Vault setup is optional; once enabled, choose a strong passphrase and confirm it carefully. There is no server-side password reset.
 
 For existing installations, allow the database migration to complete. Keep the old app data and a verified backup until you have confirmed that your entries appear correctly.
 
@@ -107,7 +107,7 @@ Do not grant permissions simply because the app lists them. Grant them when you 
 ### Android settings
 
 - **Appearance:** light/dark theme and compact layout; values are stored locally.
-- **Vault:** passphrase management, auto-lock duration, optional biometric unlock, and recovery-key controls when available in the build.
+- **Vault:** optional passphrase encryption. If enabled, settings provide passphrase management, auto-lock duration, optional biometric unlock, and recovery-key controls when available in the build. Without a vault, local diary/workspace data is stored without vault encryption; encrypted attachments, voice notes and video imports require enabling the vault.
 - **OCR:** enable/disable OCR, select script, download/remove optional Urdu trained data, check model status.
 - **Notifications:** daily reminder enable/time and notification permission/settings.
 - **Attachments/storage:** inspect encrypted attachment storage and run supported cleanup/repair actions.
