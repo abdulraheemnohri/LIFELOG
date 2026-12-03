@@ -116,6 +116,7 @@ fun LifelogApp(
     var vaultMessage by remember { mutableStateOf<String?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
     var attachmentStorageStatus by remember { mutableStateOf<String?>(null) }
+    var recoveryCredentialDisplay by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(biometricEnrolled) { biometricEnabled = biometricEnrolled }
@@ -410,6 +411,24 @@ fun LifelogApp(
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
                             onChangeVaultPassphrase = { changePassphraseOpen = true },
+                            hasRecoveryCredential = repository?.hasRecoveryCredential == true,
+                            recoveryCredentialDisplay = recoveryCredentialDisplay,
+                            onCreateRecoveryCredential = {
+                                val activeVault = repository
+                                if (activeVault == null || !vaultUnlocked) {
+                                    settingsMessage = "Unlock the vault before creating a recovery key."
+                                } else {
+                                    scope.launch {
+                                        try {
+                                            recoveryCredentialDisplay = activeVault.createRecoveryCredential()
+                                            settingsMessage = null
+                                        } catch (error: Exception) {
+                                            settingsMessage = "Recovery key could not be created: ${error.message ?: "storage error"}"
+                                        }
+                                    }
+                                }
+                            },
+                            onDismissRecoveryCredential = { recoveryCredentialDisplay = null },
                             backupStatus = backupStatus,
                             attachmentStorageStatus = attachmentStorageStatus,
                             attachmentStorageAvailable = vaultUnlocked,
@@ -1263,6 +1282,29 @@ private fun SettingsScreen(
     onEnableBiometric: () -> Unit,
     onDisableBiometric: () -> Unit
 ) {
+
+    if (recoveryCredentialDisplay != null) {
+        AlertDialog(
+            onDismissRequest = onDismissRecoveryCredential,
+            title = { Text("Save your LIFELOG recovery key") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("This key is shown only now. Copy it exactly and store it offline, away from this device. Anyone with this key and the recovery envelope can unlock your vault.")
+                    SelectionContainer {
+                        Text(
+                            recoveryCredentialDisplay,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                        )
+                    }
+                    Text("Generating another key later will invalidate this one. Losing both your passphrase and recovery key means the vault cannot be recovered.")
+                }
+            },
+            confirmButton = {
+                Button(onClick = onDismissRecoveryCredential) { Text("I saved it") }
+            }
+        )
+    }
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
@@ -1285,7 +1327,10 @@ private fun SettingsScreen(
         item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
         item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
         item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
-        item { SettingRow("Recovery key", "Recovery workflow is not yet implemented") }
+        item {
+            SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured. Keep your recovery key offline and separate from this phone. Generating a replacement invalidates the previous key." else "Not configured. Create a separate 256-bit recovery key in case you lose your vault passphrase.")
+        }
+        item { OutlinedButton(onClick = onCreateRecoveryCredential, modifier = Modifier.fillMaxWidth()) { Text(if (hasRecoveryCredential) "Generate replacement recovery key" else "Generate recovery key") } }
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
         item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
