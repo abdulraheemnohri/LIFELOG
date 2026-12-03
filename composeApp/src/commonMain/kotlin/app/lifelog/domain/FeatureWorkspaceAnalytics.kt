@@ -74,6 +74,21 @@ object FeatureWorkspaceAnalytics {
         )
     }
 
+    /** Returns a readable weekly schedule stored as a habit-days:MON,TUE,... tag. */
+    fun habitScheduleLabel(record: FeatureRecord): String {
+        val schedule = record.tags.firstOrNull { it.startsWith("habit-days:") }
+            ?.removePrefix("habit-days:")
+            ?.split(',')
+            ?.map { it.trim().uppercase() }
+            ?.filter { it in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") }
+            ?.distinct()
+            .orEmpty()
+        if (schedule.isEmpty()) return "Every day"
+        val order = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+        val names = mapOf("MON" to "Mon", "TUE" to "Tue", "WED" to "Wed", "THU" to "Thu", "FRI" to "Fri", "SAT" to "Sat", "SUN" to "Sun")
+        return order.filter { it in schedule }.joinToString(", ") { names.getValue(it) }
+    }
+
     fun habitProgress(records: List<FeatureRecord>, habitId: String, today: String): HabitProgress {
         val dates = records.asSequence()
             .filter { it.feature == LifelogFeature.GOALS && isHabitCheckIn(it) && it.tags.contains("habit-checkin:$habitId") }
