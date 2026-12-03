@@ -169,3 +169,8 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - OCR settings now explicitly enumerate the bundled Android scripts (Latin, Devanagari, Chinese, Japanese and Korean) and clearly warn that Urdu/Arabic-script recognition is not supported by the current Android ML Kit processor. Latin recognition must not be presented as an Urdu fallback.
 - Android OCR model files are bundled with the application; the separate model-management action is for desktop OCR. No Android model download or Urdu engine is claimed by this UI change.
 - These are settings/UI improvements. Device-level visual QA and OCR accuracy tests on representative languages remain outstanding.
+
+## Android screen privacy protection
+- Privacy & security settings include an opt-in screen-protection toggle. When enabled, Android `FLAG_SECURE` blocks screenshots and screen recording and obscures the app in the recent-apps overview.
+- The preference is persisted in the encrypted app settings store and restored when settings are loaded. Disabling it removes the Android secure-window flag.
+- Android capture, casting and some accessibility workflows can be affected while protection is enabled. Real-device verification remains required.
