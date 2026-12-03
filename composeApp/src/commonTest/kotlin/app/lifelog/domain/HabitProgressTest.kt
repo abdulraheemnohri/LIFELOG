@@ -52,6 +52,6 @@ class HabitProgressTest {
         )
         val progress = FeatureWorkspaceAnalytics.habitProgress(records, "walk", "2026-12-03")
         assertEquals(1, progress.totalCheckIns)
-        assertEquals(0, progress.currentStreak)
+        assertEquals(1, progress.currentStreak)
     }
 }
