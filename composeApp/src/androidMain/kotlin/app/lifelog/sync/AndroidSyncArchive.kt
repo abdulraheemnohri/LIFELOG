@@ -5,6 +5,8 @@ import app.lifelog.domain.DiaryEntry
 import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.LifelogFeature
 import app.lifelog.domain.Mood
+import app.lifelog.security.AndroidAttachmentBackupItem
+import app.lifelog.security.AndroidAttachmentRepository
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
@@ -21,14 +23,18 @@ import javax.crypto.spec.SecretKeySpec
 data class SyncArchiveSnapshot(
     val exportedAt: Instant,
     val entries: List<DiaryEntry>,
-    val featureRecords: List<FeatureRecord>
+    val featureRecords: List<FeatureRecord>,
+    val attachments: List<AndroidAttachmentBackupItem> = emptyList()
 )
 
 data class SyncImportResult(
     val importedEntries: Int,
     val importedFeatureRecords: Int,
     val unchangedRecords: Int,
-    val conflictingRecordIds: List<String>
+    val conflictingRecordIds: List<String>,
+    val importedAttachments: Int = 0,
+    val unchangedAttachments: Int = 0,
+    val conflictingAttachmentIds: List<String> = emptyList()
 )
 
 /**
@@ -55,30 +61,38 @@ class AndroidSyncArchiveService {
         }
     }
 
-    /** Export a complete local backup encrypted with a user-supplied backup passphrase. */
+    /** Export records and encrypted-at-rest attachments inside one authenticated backup envelope. */
     suspend fun exportEncryptedBackup(
         repository: DiaryRepository,
-        backupPassphrase: CharArray
+        backupPassphrase: CharArray,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ): ByteArray {
-        val snapshot = SyncArchiveSnapshot(
-            exportedAt = Clock.System.now(),
-            entries = repository.listEntries(),
-            featureRecords = repository.listFeatureRecords()
-        )
-        val plain = SyncArchiveCodec.encode(snapshot)
-        return try {
-            SyncArchiveCrypto.encrypt(plain, backupPassphrase)
+        val attachments = attachmentRepository?.exportAllForBackup().orEmpty()
+        try {
+            val snapshot = SyncArchiveSnapshot(
+                exportedAt = Clock.System.now(),
+                entries = repository.listEntries(),
+                featureRecords = repository.listFeatureRecords(),
+                attachments = attachments
+            )
+            val plain = SyncArchiveCodec.encode(snapshot)
+            return try {
+                SyncArchiveCrypto.encrypt(plain, backupPassphrase)
+            } finally {
+                plain.fill(0)
+            }
         } finally {
-            plain.fill(0)
+            attachments.forEach { it.bytes.fill(0) }
             backupPassphrase.fill('\u0000')
         }
     }
 
-    /** Restore a complete encrypted backup additively; no existing record is overwritten. */
+    /** Restore additively; existing records/files are never overwritten. */
     suspend fun importEncryptedBackup(
         repository: DiaryRepository,
         encryptedBackup: ByteArray,
-        backupPassphrase: CharArray
+        backupPassphrase: CharArray,
+        attachmentRepository: AndroidAttachmentRepository? = null
     ): SyncImportResult {
         val snapshot = try {
             val plain = SyncArchiveCrypto.decrypt(encryptedBackup, backupPassphrase)
@@ -90,7 +104,48 @@ class AndroidSyncArchiveService {
         } finally {
             backupPassphrase.fill('\u0000')
         }
-        return importSnapshot(repository, snapshot, applySyncSelection = false)
+        try {
+            val records = importSnapshot(repository, snapshot, applySyncSelection = false)
+            if (snapshot.attachments.isEmpty() || attachmentRepository == null) return records
+            val conflictingParents = records.conflictingRecordIds.toSet()
+            val importedIds = mutableListOf<String>()
+            val conflicts = mutableListOf<String>()
+            var unchanged = 0
+            try {
+                snapshot.attachments.forEach { item ->
+                    if (item.diaryEntryId in conflictingParents) {
+                        conflicts += item.id
+                    } else {
+                        try {
+                            val restored = attachmentRepository.restoreFromBackup(item)
+                            if (restored) importedIds += item.id else unchanged++
+                        } catch (_: IllegalArgumentException) {
+                            conflicts += item.id
+                        } catch (_: IllegalStateException) {
+                            conflicts += item.id
+                        }
+                    }
+                }
+            } catch (failure: Throwable) {
+                val rollbackFailures = mutableListOf<Throwable>()
+                importedIds.asReversed().forEach { id ->
+                    runCatching { attachmentRepository.delete(id) }.onFailure { rollbackFailures += it }
+                }
+                rollbackFailures.forEach(failure::addSuppressed)
+                throw IllegalStateException(
+                    if (rollbackFailures.isEmpty()) "Attachment restore failed. Newly restored attachments were rolled back."
+                    else "Attachment restore failed and rollback was incomplete; review local attachments before retrying.",
+                    failure
+                )
+            }
+            return records.copy(
+                importedAttachments = importedIds.size,
+                unchangedAttachments = unchanged,
+                conflictingAttachmentIds = conflicts
+            )
+        } finally {
+            snapshot.attachments.forEach { it.bytes.fill(0) }
+        }
     }
 
     /**
