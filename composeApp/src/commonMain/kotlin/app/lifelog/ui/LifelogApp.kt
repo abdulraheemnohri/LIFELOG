@@ -362,8 +362,8 @@ fun LifelogApp(
                     vaultMessage = "Vault passphrase changed successfully."
                     changePassphraseOpen = false
                 } catch (error: Exception) {
-                    current.fill('\\u0000')
-                    replacement.fill('\\u0000')
+                    current.fill('\u0000')
+                    replacement.fill('\u0000')
                     vaultMessage = error.message ?: "Passphrase change failed."
                 } finally {
                     vaultBusy = false
