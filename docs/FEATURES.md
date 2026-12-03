@@ -181,3 +181,12 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The download is bounded by a 10 MiB limit, written to a temporary file, checked against the pinned upstream Git blob SHA-1, and only then installed. Interrupted, incomplete or mismatched downloads are rejected.
 - Users can remove the optional Urdu model from Settings. Recognition runs locally after installation; no image is uploaded.
 - This is printed-text OCR, not a guarantee for Urdu Nastaliq handwriting, low-resolution pages or complex layouts. Accuracy and memory use still require physical-device tests.
+
+
+### Vault recovery key
+- Generate a separate random 256-bit recovery credential, displayed as 64 hexadecimal characters only once.
+- The credential wraps the existing vault master key with AES-256-GCM and domain-separated associated data. Only the encrypted recovery envelope is stored locally.
+- Unlock the existing vault with the recovery credential and resume interrupted record migration without re-encrypting records.
+- Generating a replacement invalidates the previous recovery credential. The passphrase remains valid.
+- The recovery envelope currently stays in this device's local settings and is not included in encrypted backup archives. This is a same-device passphrase recovery path, not a device-loss recovery feature.
+- Store the displayed credential offline. Anyone who obtains both the credential and its envelope can unlock the vault.
