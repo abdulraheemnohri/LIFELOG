@@ -132,3 +132,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Reports attachment count and logical plaintext size without exposing file paths or decrypting data to external apps.
 - Removes metadata rows whose encrypted files are missing and deletes orphaned encrypted media files only after a 24-hour grace period. The grace period avoids racing recent/in-progress writes.
 - Temporary `.tmp` files are eligible for cleanup only after the same grace period. No broad storage permission is requested; all operations remain inside app-private storage.
+
+### Android visual design
+- Shared Compose Material 3 visual refresh: coordinated light/dark forest-and-sage palettes, consistent rounded component shapes, improved app header, adaptive navigation rail on wide layouts, and a labeled five-destination bottom navigation bar on compact layouts.
+- Journal screen now has a privacy-first welcome panel, clearer offline/encryption messaging, image-capture OCR controls, searchable memories with a clear action and result count, and cleaner entry cards with visible mood, tags, save, edit, delete and attachment actions.
+- Android launcher now uses adaptive icon assets with a separate foreground/background and Android 13 monochrome artwork for themed icons.
+- This is a UI implementation update; accessibility review, screenshots across device sizes, and physical-device visual QA remain required.
