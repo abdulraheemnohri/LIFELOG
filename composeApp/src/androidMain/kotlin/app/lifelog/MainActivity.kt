@@ -10,6 +10,8 @@ import app.lifelog.sync.AndroidTrustedDeviceStore
 import app.lifelog.sync.AndroidDeviceIdentityStore
 import app.lifelog.sync.AndroidAuthenticatedPairingChannel
 import app.lifelog.sync.AndroidAuthenticatedSyncSession
+import app.lifelog.sync.AndroidSyncArchiveService
+import app.lifelog.data.DiaryRepository
 import app.lifelog.sync.AndroidAuthenticatedSyncCoordinator
 import app.lifelog.sync.TrustedSyncDevice
 import java.util.UUID
@@ -67,6 +69,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var ocrImagePicker: ActivityResultLauncher<String>
     private lateinit var ocrCameraCapture: ActivityResultLauncher<Uri>
     private var pendingOcrCameraFile: File? = null
+    private var backupStatus by mutableStateOf("")
+    private val backupService by lazy { AndroidSyncArchiveService() }
+    private var pendingExportArchive: ByteArray? = null
+    private var pendingImportRepository: DiaryRepository? = null
+    private var pendingImportPassphrase: CharArray? = null
+    private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
+    private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +84,68 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it in AndroidOcrProcessor.supportedScripts } ?: AndroidOcrProcessor.LATIN
         ocrImagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) processOcrImage(uri, pendingOcrScript)
+        }
+        backupCreateLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            val archive = pendingExportArchive
+            pendingExportArchive = null
+            if (uri == null || archive == null) {
+                archive?.fill(0)
+                backupStatus = "Backup export was cancelled."
+            } else {
+                lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            contentResolver.openOutputStream(uri, "w")?.use { output -> output.write(archive) }
+                                ?: error("Could not open the selected backup destination.")
+                        }
+                        backupStatus = "Encrypted backup saved successfully."
+                    } catch (error: Exception) {
+                        backupStatus = error.message ?: "Could not save the backup file."
+                    } finally {
+                        archive.fill(0)
+                    }
+                }
+            }
+        }
+        backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val repo = pendingImportRepository
+            val passphrase = pendingImportPassphrase
+            pendingImportRepository = null
+            pendingImportPassphrase = null
+            if (uri == null || repo == null || passphrase == null) {
+                passphrase?.fill('\u0000')
+                backupStatus = "Backup restore was cancelled."
+            } else {
+                lifecycleScope.launch {
+                    var bytes: ByteArray? = null
+                    try {
+                        bytes = withContext(Dispatchers.IO) {
+                            contentResolver.openInputStream(uri)?.use { input ->
+                                val out = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(64 * 1024)
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= 128 * 1024 * 1024) { "Backup exceeds the 128 MiB safety limit." }
+                                    out.write(buffer, 0, count)
+                                }
+                                buffer.fill(0)
+                                out.toByteArray()
+                            } ?: error("Could not read the selected backup file.")
+                        }
+                        val result = withContext(Dispatchers.IO) { backupService.importEncryptedBackup(repo, bytes!!, passphrase) }
+                        dataRefreshSignal++
+                        backupStatus = "Restore complete: \${result.importedEntries} diary entries, \${result.importedFeatureRecords} workspace records added, \${result.unchangedRecords} unchanged, \${result.conflictingRecordIds.size} conflicts."
+                    } catch (error: Exception) {
+                        backupStatus = error.message ?: "Backup restore failed; no successful restore was confirmed."
+                    } finally {
+                        bytes?.fill(0)
+                        passphrase.fill('\u0000')
+                    }
+                }
+            }
         }
         ocrCameraCapture = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
             val file = pendingOcrCameraFile
@@ -128,12 +199,40 @@ class MainActivity : ComponentActivity() {
                 },
                 onStartOcrCamera = { script -> startOcrCamera(script) },
                 onDownloadOcrModel = { ocrStatus = "Android OCR models are bundled with LIFELOG and work offline. No separate model download is required." },
+                backupStatus = backupStatus,
+                onExportBackup = { repository, passphrase -> exportEncryptedBackup(repository, passphrase) },
+                onImportBackup = { repository, passphrase -> startEncryptedBackupRestore(repository, passphrase) },
                 onClearOcr = { ocrText = null; ocrStatus = "" }
             )
         }
     }
 
 
+
+    private fun exportEncryptedBackup(repository: DiaryRepository, passphrase: CharArray) {
+        lifecycleScope.launch {
+            backupStatus = "Encrypting complete backup on this device…"
+            try {
+                val archive = withContext(Dispatchers.IO) {
+                    backupService.exportEncryptedBackup(repository, passphrase)
+                }
+                pendingExportArchive?.fill(0)
+                pendingExportArchive = archive
+                backupCreateLauncher.launch("LIFELOG-backup.lifebackup")
+            } catch (error: Exception) {
+                passphrase.fill('\u0000')
+                backupStatus = error.message ?: "Backup export failed."
+            }
+        }
+    }
+
+    private fun startEncryptedBackupRestore(repository: DiaryRepository, passphrase: CharArray) {
+        pendingImportPassphrase?.fill('\u0000')
+        pendingImportRepository = repository
+        pendingImportPassphrase = passphrase
+        backupStatus = "Select an encrypted LIFELOG backup file."
+        backupOpenLauncher.launch(arrayOf("application/octet-stream", "application/*"))
+    }
 
     private fun startOcrCamera(script: String) {
         if (ocrBusy) return
