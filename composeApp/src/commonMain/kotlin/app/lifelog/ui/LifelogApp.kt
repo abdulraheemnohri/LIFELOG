@@ -630,10 +630,10 @@ private fun JournalScreen(
                     if (entry.body.isNotBlank()) Text(entry.body, maxLines = 8, style = MaterialTheme.typography.bodyLarge)
                     entry.mood?.let { Text("Mood: ${it.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                     if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { onAddAttachment(entry.id) }) { Text("＋ Add attachment") }
-                        OutlinedButton(onClick = { onCaptureMedia(entry.id, "audio") }) { Text("Record voice") }
-                        OutlinedButton(onClick = { onCaptureMedia(entry.id, "video") }) { Text("Capture video") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { onAddAttachment(entry.id) }, modifier = Modifier.weight(1f)) { Text("Attach") }
+                        OutlinedButton(onClick = { onCaptureMedia(entry.id, "audio") }, modifier = Modifier.weight(1f)) { Text("Voice") }
+                        OutlinedButton(onClick = { onCaptureMedia(entry.id, "video") }, modifier = Modifier.weight(1f)) { Text("Video") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { onToggleAttachments(entry.id) }) { Text("Attachments (${attachments[entry.id]?.size ?: 0})") }
