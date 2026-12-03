@@ -114,6 +114,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cleanupStaleVideoCaptures()
         notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationPermissionGranted = granted && AndroidDailyReminder.hasNotificationPermission(this)
@@ -148,7 +149,7 @@ class MainActivity : FragmentActivity() {
                         withContext(Dispatchers.IO) {
                             AndroidAttachmentRepository(this@MainActivity, vault).addFromUri(
                                 entryId,
-                                Uri.fromFile(file)
+                                FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
                             )
                         }
                         saved()
@@ -508,6 +509,14 @@ class MainActivity : FragmentActivity() {
     }
 
 
+
+    private fun cleanupStaleVideoCaptures() {
+        val directory = File(cacheDir, "video_capture")
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        directory.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < cutoff) file.delete()
+        }
+    }
 
     private fun startVideoCapture(vault: VaultEncryptedDiaryRepository, entryId: String, onSaved: () -> Unit) {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
