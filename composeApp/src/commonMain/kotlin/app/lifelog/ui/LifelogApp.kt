@@ -1084,7 +1084,7 @@ private fun FeatureScreen(
                 onValueChange = { workspaceSearch = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Search ${feature.label.lowercase()}") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Text("⌕", style = MaterialTheme.typography.headlineSmall) },
                 trailingIcon = {
                     if (workspaceSearch.isNotEmpty()) {
                         TextButton(onClick = { workspaceSearch = "" }) { Text("Clear") }
