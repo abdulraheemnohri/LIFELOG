@@ -84,8 +84,10 @@ object AndroidUrduOcrModel {
 
     fun delete(context: Context) {
         val directory = File(dataDirectory(context), "tessdata")
-        File(directory, "urd.traineddata").delete()
-        File(directory, "urd.traineddata.download").delete()
+        val model = File(directory, "urd.traineddata")
+        val partial = File(directory, "urd.traineddata.download")
+        if (model.exists()) check(model.delete()) { "Could not remove the Urdu OCR model." }
+        if (partial.exists()) check(partial.delete()) { "Could not remove the partial Urdu OCR download." }
         directory.listFiles()?.takeIf { it.isEmpty() }?.let { directory.delete() }
     }
 
