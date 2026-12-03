@@ -174,3 +174,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Privacy & security settings include an opt-in screen-protection toggle. When enabled, Android `FLAG_SECURE` blocks screenshots and screen recording and obscures the app in the recent-apps overview.
 - The preference is persisted in the encrypted app settings store and restored when settings are loaded. Disabling it removes the Android secure-window flag.
 - Android capture, casting and some accessibility workflows can be affected while protection is enabled. Real-device verification remains required.
+
+## Optional offline Urdu OCR on Android
+- Added Tesseract 5 through the maintained Tesseract4Android 4.9.0 Android library. Existing bundled ML Kit engines remain unchanged.
+- Urdu is an optional script choice. Its `urd.traineddata` file is downloaded only after the user explicitly requests it; the language data is about 1.4 MB and stored in app-private storage.
+- The download is bounded by a 10 MiB limit, written to a temporary file, checked against the pinned upstream Git blob SHA-1, and only then installed. Interrupted, incomplete or mismatched downloads are rejected.
+- Users can remove the optional Urdu model from Settings. Recognition runs locally after installation; no image is uploaded.
+- This is printed-text OCR, not a guarantee for Urdu Nastaliq handwriting, low-resolution pages or complex layouts. Accuracy and memory use still require physical-device tests.
