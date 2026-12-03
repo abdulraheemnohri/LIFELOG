@@ -17,20 +17,25 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
         var passphraseBytes: ByteArray? = null
         var wrappingKey: ByteArray? = null
         var masterKey: ByteArray? = null
+        var salt: ByteArray? = null
+        var wrapped: ByteArray? = null
         try {
             passphraseBytes = passphrase.concatToString().encodeToByteArray()
             require(passphraseBytes.size >= 12) { "Passphrase must contain at least 12 UTF-8 bytes." }
-            val salt = crypto.randomBytes(SALT_BYTES)
+            salt = crypto.randomBytes(SALT_BYTES)
             masterKey = crypto.randomBytes(KEY_BYTES)
             wrappingKey = crypto.deriveWrappingKey(passphraseBytes, salt)
-            val wrapped = crypto.encrypt(wrappingKey, masterKey, WRAP_AAD)
-            return VaultCreation(encodeEnvelope(salt, wrapped), VaultSession(masterKey))
-        } catch (error: Throwable) {
-            masterKey?.fill(0)
-            throw error
+            wrapped = crypto.encrypt(wrappingKey, masterKey, WRAP_AAD)
+            val envelope = encodeEnvelope(salt, wrapped)
+            val sessionKey = masterKey
+            masterKey = null // Ownership transfers to the live session.
+            return VaultCreation(envelope, VaultSession(sessionKey))
         } finally {
             passphraseBytes?.fill(0)
             wrappingKey?.fill(0)
+            masterKey?.fill(0)
+            salt?.fill(0)
+            wrapped?.fill(0)
             passphrase.fill('\u0000')
         }
     }
@@ -38,17 +43,24 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
     fun unlock(passphrase: CharArray, envelope: ByteArray): VaultSession {
         var passphraseBytes: ByteArray? = null
         var wrappingKey: ByteArray? = null
+        var decoded: Pair<ByteArray, ByteArray>? = null
+        var masterKey: ByteArray? = null
         try {
-            val decoded = decodeEnvelope(envelope)
+            decoded = decodeEnvelope(envelope)
             passphraseBytes = passphrase.concatToString().encodeToByteArray()
             require(passphraseBytes.size >= 12) { "Passphrase must contain at least 12 UTF-8 bytes." }
             wrappingKey = crypto.deriveWrappingKey(passphraseBytes, decoded.first)
-            val masterKey = crypto.decrypt(wrappingKey, decoded.second, WRAP_AAD)
+            masterKey = crypto.decrypt(wrappingKey, decoded.second, WRAP_AAD)
             require(masterKey.size == KEY_BYTES) { "Invalid vault master key." }
-            return VaultSession(masterKey)
+            val sessionKey = masterKey
+            masterKey = null // Ownership transfers to the live session.
+            return VaultSession(sessionKey)
         } finally {
             passphraseBytes?.fill(0)
             wrappingKey?.fill(0)
+            decoded?.first?.fill(0)
+            decoded?.second?.fill(0)
+            masterKey?.fill(0)
             passphrase.fill('\u0000')
         }
     }
@@ -91,8 +103,11 @@ class VaultManager(private val crypto: VaultCrypto = createVaultCrypto()) {
         require(envelope.size == MAGIC.size + 1 + SALT_BYTES + 12 + KEY_BYTES + 16) {
             "Invalid vault envelope length."
         }
-        require(envelope.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) {
-            "Not a LIFELOG vault envelope."
+        val header = envelope.copyOfRange(0, MAGIC.size)
+        try {
+            require(header.contentEquals(MAGIC)) { "Not a LIFELOG vault envelope." }
+        } finally {
+            header.fill(0)
         }
         require(envelope[MAGIC.size].toInt() == VERSION) { "Unsupported vault version." }
         val saltStart = MAGIC.size + 1
