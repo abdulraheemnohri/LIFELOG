@@ -20,7 +20,10 @@ object AndroidDailyReminder {
     const val DEFAULT_TIME = "20:30"
     const val CHANNEL_ID = "lifelog_daily_reminder"
     private const val ALARM_ACTION = "app.lifelog.action.DAILY_REMINDER"
+    private const val SNOOZE_ACTION = "app.lifelog.action.SNOOZE_DAILY_REMINDER"
     private const val NOTIFICATION_ID = 7301
+    private const val SNOOZE_REQUEST_CODE = 7302
+    private const val SNOOZE_MINUTES = 10L
 
     fun hasRuntimeNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
@@ -82,6 +85,13 @@ object AndroidDailyReminder {
         )
     }
 
+    private fun scheduleSnooze(context: Context) {
+        val intent = Intent(context, AndroidDailyReminderReceiver::class.java).setAction(SNOOZE_ACTION)
+        val pending = PendingIntent.getBroadcast(context, SNOOZE_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val triggerAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
+        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+    }
+
     internal fun parseTime(value: String): Pair<Int, Int>? {
         if (!value.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$"))) return null
         return value.substring(0, 2).toInt() to value.substring(3, 5).toInt()
@@ -103,11 +113,14 @@ object AndroidDailyReminder {
             Intent(context, app.lifelog.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val snoozeIntent = Intent(context, AndroidDailyReminderReceiver::class.java).setAction(SNOOZE_ACTION)
+        val snooze = PendingIntent.getBroadcast(context, SNOOZE_REQUEST_CODE, snoozeIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setContentTitle("A moment for your LIFELOG")
             .setContentText("Take a minute to capture what matters today.")
             .setContentIntent(openApp)
+            .addAction(android.R.drawable.ic_lock_idle_alarm, "Snooze 10 min", snooze)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
@@ -117,6 +130,12 @@ object AndroidDailyReminder {
 
 class AndroidDailyReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == "app.lifelog.action.SNOOZE_DAILY_REMINDER") {
+            if (!AndroidDailyReminder.hasNotificationPermission(context)) return
+            AndroidDailyReminder.scheduleSnooze(context)
+            NotificationManagerCompat.from(context).cancel(7301)
+            return
+        }
         val preferences = context.getSharedPreferences(AndroidDailyReminder.PREFS, Context.MODE_PRIVATE)
         if (!preferences.getBoolean(AndroidDailyReminder.KEY_ENABLED, false)) return
         if (!AndroidDailyReminder.hasNotificationPermission(context)) return
