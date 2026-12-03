@@ -88,6 +88,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var attachmentPicker: ActivityResultLauncher<Array<String>>
     private var pendingAttachmentVault: VaultEncryptedDiaryRepository? = null
     private var pendingAttachmentEntryId: String? = null
+    private var pendingAttachmentImported: (() -> Unit)? = null
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
 
@@ -102,15 +103,17 @@ class MainActivity : FragmentActivity() {
         attachmentPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val vault = pendingAttachmentVault
             val entryId = pendingAttachmentEntryId
+            val onImported = pendingAttachmentImported
             pendingAttachmentVault = null
             pendingAttachmentEntryId = null
+            pendingAttachmentImported = null
             if (uri != null && vault != null && entryId != null) {
                 lifecycleScope.launch {
                     try {
                         withContext(Dispatchers.IO) {
                             AndroidAttachmentRepository(this@MainActivity, vault).addFromUri(entryId, uri)
                         }
-                        onImported()
+                        onImported?.invoke()
                         Toast.makeText(this@MainActivity, "Attachment encrypted and saved.", Toast.LENGTH_SHORT).show()
                     } catch (error: Exception) {
                         Toast.makeText(this@MainActivity, error.message ?: "Attachment import failed.", Toast.LENGTH_LONG).show()
@@ -198,12 +201,20 @@ class MainActivity : FragmentActivity() {
                 onPickAttachment = { vault, entryId, onImported ->
                     pendingAttachmentVault = vault
                     pendingAttachmentEntryId = entryId
+                    pendingAttachmentImported = onImported
                     attachmentPicker.launch(arrayOf("*/*"))
                 },
-                onDeleteAttachments = { vault, entryId ->
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        AndroidAttachmentRepository(this@MainActivity, vault).deleteAllForEntry(entryId)
-                    }.join()
+                onDeleteAttachments = { vault, entryId, onDeleted ->
+                    lifecycleScope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                AndroidAttachmentRepository(this@MainActivity, vault).deleteAllForEntry(entryId)
+                            }
+                            onDeleted()
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, error.message ?: "Could not remove attachments.", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 },
                 onLoadAttachments = { vault, entryId, onLoaded ->
                     lifecycleScope.launch {
