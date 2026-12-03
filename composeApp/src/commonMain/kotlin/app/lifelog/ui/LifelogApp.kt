@@ -1296,8 +1296,15 @@ private fun FeatureScreen(
                     if (capsuleSealed) {
                         Text("Sealed until ${record.targetDate}. Content is hidden until the unlock date.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     } else if (record.body.isNotBlank()) Text(record.body, style = MaterialTheme.typography.bodyMedium)
+                    if (feature == LifelogFeature.GOALS) {
+                        FeatureWorkspaceAnalytics.goalProgressPercent(record)?.let { percent ->
+                            Text("Progress · $percent%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
                     record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
-                    if (record.tags.isNotEmpty()) Text(record.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
+                    val visibleTags = record.tags.filterNot { it.startsWith("habit-days:") || it.startsWith("goal-progress:") }
+                    if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                         if (feature == LifelogFeature.GOALS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")) {
                             TextButton(onClick = { onUpdate(record.copy(status = "DONE")) }) { Text("Mark complete") }
@@ -1323,7 +1330,10 @@ private fun FeatureRecordDialog(
     var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
     var targetDate by remember(initial?.id) { mutableStateOf(initial?.targetDate.orEmpty()) }
     var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
-    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot { it.startsWith("habit-days:") }?.joinToString(", ").orEmpty()) }
+    var goalProgress by remember(initial?.id) {
+        mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("goal-progress:") }?.removePrefix("goal-progress:").orEmpty())
+    }
+    var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot { it.startsWith("habit-days:") || it.startsWith("goal-progress:") }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
     }
@@ -1337,6 +1347,14 @@ private fun FeatureRecordDialog(
                 OutlinedTextField(targetDate, { targetDate = it; error = null }, label = { Text("Target date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(status, { status = it }, label = { Text("Status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (feature == LifelogFeature.GOALS) {
+                    OutlinedTextField(
+                        value = goalProgress,
+                        onValueChange = { value -> goalProgress = value.filter(Char::isDigit).take(3) },
+                        label = { Text("Goal progress (0–100%, optional)") },
+                        supportingText = { Text("Track a goal's completion percentage. Leave blank if not applicable.") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
                     OutlinedTextField(
                         habitDays,
                         { habitDays = it.uppercase().filter { ch -> ch.isLetter() || ch == ',' || ch.isWhitespace() } },
@@ -1354,13 +1372,15 @@ private fun FeatureRecordDialog(
                         when {
                             title.isBlank() -> error = "Enter a title."
                             status.isBlank() -> error = "Enter a status."
+                            goalProgress.isNotBlank() && (goalProgress.toIntOrNull() == null || goalProgress.toInt() !in 0..100) -> error = "Goal progress must be between 0 and 100."
                             targetDate.isNotBlank() && !targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> error = "Use YYYY-MM-DD for the target date."
                             habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
                             else -> {
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
                                     .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
-                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag)).joinToString(", "))
+                                val progressTag = goalProgress.toIntOrNull()?.let { "goal-progress:$it" }
+                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, progressTag)).joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
