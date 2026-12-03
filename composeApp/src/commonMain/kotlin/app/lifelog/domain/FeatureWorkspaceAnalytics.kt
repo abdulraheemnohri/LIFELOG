@@ -133,7 +133,7 @@ object FeatureWorkspaceAnalytics {
     }
 
     fun goalMilestoneEditorText(record: FeatureRecord): String =
-        goalMilestones(record).joinToString("\\n") {
+        goalMilestones(record).joinToString("\n") {
             "${it.date} | ${it.title} | ${if (it.completed) "done" else "todo"}"
         }
 
