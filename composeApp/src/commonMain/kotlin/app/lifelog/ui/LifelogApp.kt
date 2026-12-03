@@ -60,7 +60,8 @@ fun LifelogApp(
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var changePassphraseOpen by remember { mutableStateOf(false) }\n    var backupDialogMode by remember { mutableStateOf<String?>(null) }
+    var changePassphraseOpen by remember { mutableStateOf(false) }
+    var backupDialogMode by remember { mutableStateOf<String?>(null) }
     var syncCenterOpen by remember { mutableStateOf(false) }
     var syncOptionsOpen by remember { mutableStateOf(false) }
     var syncOptions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -278,7 +279,10 @@ fun LifelogApp(
                             settingsMessage,
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
-                            onChangeVaultPassphrase = { changePassphraseOpen = true },\n                            backupStatus = backupStatus,\n                            onExportBackup = { backupDialogMode = \"export\" },\n                            onImportBackup = { backupDialogMode = \"import\" }
+                            onChangeVaultPassphrase = { changePassphraseOpen = true },
+                            backupStatus = backupStatus,
+                            onExportBackup = { backupDialogMode = \"export\" },
+                            onImportBackup = { backupDialogMode = \"import\" }
                         ) else when (selected) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); repo.deleteEntry(id); entries.removeAll { it.id == id }; storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera)
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
@@ -1005,7 +1009,8 @@ private fun ChangeVaultPassphraseDialog(
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
     )
 }
-\n@Composable
+
+@Composable
 private fun BackupPassphraseDialog(
     mode: String,
     busy: Boolean,
