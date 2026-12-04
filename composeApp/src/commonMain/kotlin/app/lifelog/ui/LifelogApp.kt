@@ -996,14 +996,14 @@ private fun JournalScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Text("A little space for your life", style = MaterialTheme.typography.headlineSmall)
+                    Text("Your journal, your story", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "Keep the moments that matter. Your diary stays encrypted on this device.",
+                        "Capture the moments that matter. Your private journal stays on this device.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
-                        Text("＋  Write a new memory")
+                        Text("＋  Write today's entry")
                     }
                     if (ocrAvailable) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
@@ -1105,7 +1105,7 @@ private fun JournalScreen(
         }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("YOUR JOURNAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("YOUR ENTRIES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.weight(1f))
                 Text("${filtered.size} of ${entries.size} memories", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
