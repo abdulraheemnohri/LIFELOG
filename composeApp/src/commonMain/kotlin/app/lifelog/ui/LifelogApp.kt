@@ -2020,7 +2020,7 @@ private fun FeatureRecordDialog(
                         value = taskReminderTime,
                         onValueChange = { taskReminderTime = it.take(5); error = null },
                         label = { Text("Reminder time (HH:mm, optional)") },
-                        supportingText = { Text("Stores your preferred local reminder time. Notification scheduling requires platform permission and is being integrated separately.") },
+                        supportingText = { Text("Schedules a private one-time Android notification for the due date and time. Allow notifications when LIFELOG asks.") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
                 }
