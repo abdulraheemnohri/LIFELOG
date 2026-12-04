@@ -1207,6 +1207,13 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
                 Text(if (initial == null) "New memory" else "Edit memory", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(body, { body = it; error = null }, label = { Text("Your memory") }, modifier = Modifier.fillMaxWidth().heightIn(min = 130.dp), minLines = 4)
+                val wordCount = body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+                Text(
+                    "$wordCount words · ${body.length} characters",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.End)
+                )
                 OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Text("How did it feel?", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
