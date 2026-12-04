@@ -1864,7 +1864,8 @@ private fun FeatureScreen(
                             it.startsWith("money-amount-minor:") || it.startsWith("money-currency:") || it.startsWith("money-direction:") || it.startsWith("money-category:") ||
                             it.startsWith("task-progress:") || it.startsWith("task-priority:") || it.startsWith("task-reminder-time:") ||
             it.startsWith("money-amount-minor:") || it.startsWith("money-currency:") || it.startsWith("money-direction:") || it.startsWith("money-category:") ||
-            it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
+            it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:") ||
+            it.startsWith("memory-person:") || it.startsWith("memory-place:") || it.startsWith("memory-date:") || it.startsWith("memory-collection:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     if (feature == LifelogFeature.DREAMS) {
@@ -1954,6 +1955,13 @@ private fun FeatureRecordDialog(
     var dreamLucidity by remember(initial?.id) {
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::dreamLucidity)?.toString().orEmpty())
     }
+    val existingMemoryMetadata = remember(initial?.id) {
+        initial?.let(MemoryMetadataCodec::read) ?: MemoryMetadata()
+    }
+    var memoryPerson by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.person.orEmpty()) }
+    var memoryPlace by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.place.orEmpty()) }
+    var memoryDate by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.rememberedOn.orEmpty()) }
+    var memoryCollection by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.collection.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     val captureTemplate = when (feature) {
         LifelogFeature.DREAMS -> "Dream narrative:\n\nEmotions:\n\nPeople and places:\n\nMemorable details:\n"
@@ -1989,6 +1997,13 @@ private fun FeatureRecordDialog(
                         supportingText = { Text("Your own recollection: 1 = not lucid, 5 = highly lucid.") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
+                }
+                if (feature == LifelogFeature.MEMORIES) {
+                    Text("MEMORY DETAILS · OPTIONAL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(memoryPerson, { memoryPerson = it; error = null }, label = { Text("People involved") }, supportingText = { Text("A person, family member or friend") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(memoryPlace, { memoryPlace = it; error = null }, label = { Text("Place") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(memoryDate, { memoryDate = it; error = null }, label = { Text("Date remembered (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(memoryCollection, { memoryCollection = it; error = null }, label = { Text("Collection") }, supportingText = { Text("For example: Family, Childhood, Travel") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
                 OutlinedTextField(
                     value = body,
@@ -2106,6 +2121,10 @@ private fun FeatureRecordDialog(
                             habitReminderTime.isNotBlank() && !habitReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour time such as 07:30."
                             feature == LifelogFeature.DREAMS && dreamSleepQuality.isNotBlank() && dreamSleepQuality !in listOf("1", "2", "3", "4", "5") -> error = "Sleep quality must be from 1 to 5."
                             feature == LifelogFeature.DREAMS && dreamLucidity.isNotBlank() && dreamLucidity !in listOf("1", "2", "3", "4", "5") -> error = "Lucidity must be from 1 to 5."
+                            feature == LifelogFeature.MEMORIES && memoryDate.isNotBlank() && runCatching { kotlinx.datetime.LocalDate.parse(memoryDate.trim()) }.isFailure -> error = "Remembered date must be a valid YYYY-MM-DD date."
+                            feature == LifelogFeature.MEMORIES && memoryPerson.length > 100 -> error = "Person must be 100 characters or fewer."
+                            feature == LifelogFeature.MEMORIES && memoryPlace.length > 120 -> error = "Place must be 120 characters or fewer."
+                            feature == LifelogFeature.MEMORIES && memoryCollection.length > 60 -> error = "Collection must be 60 characters or fewer."
                             else -> {
                                 val taskProgressTag = if (feature == LifelogFeature.TASKS && taskProgress.toIntOrNull() in 1..99) "task-progress:${taskProgress.toInt()}" else null
                                 val taskPriorityTag = if (feature == LifelogFeature.TASKS) "task-priority:$taskPriority" else null
@@ -2119,6 +2138,14 @@ private fun FeatureRecordDialog(
                                 val progressTag = goalProgress.toIntOrNull()?.let { "goal-progress:$it" }
                                 val dreamSleepTag = dreamSleepQuality.toIntOrNull()?.let { "dream-sleep-quality:$it" }
                                 val dreamLucidityTag = dreamLucidity.toIntOrNull()?.let { "dream-lucidity:$it" }
+                                val memoryMetadataTags = if (feature == LifelogFeature.MEMORIES) {
+                                    listOfNotNull(
+                                        memoryPerson.trim().takeIf { it.isNotEmpty() }?.let { "memory-person:$it" },
+                                        memoryPlace.trim().takeIf { it.isNotEmpty() }?.let { "memory-place:$it" },
+                                        memoryDate.trim().takeIf { it.isNotEmpty() }?.let { "memory-date:$it" },
+                                        memoryCollection.trim().takeIf { it.isNotEmpty() }?.let { "memory-collection:$it" }
+                                    )
+                                } else emptyList()
                                 val milestoneTag = runCatching {
                                     FeatureWorkspaceAnalytics.encodeGoalMilestones(
                                         FeatureWorkspaceAnalytics.parseGoalMilestoneEditor(milestoneText)
@@ -2126,7 +2153,7 @@ private fun FeatureRecordDialog(
                                 }.getOrElse { error = it.message ?: "Check milestone format."; null }
                                 if (milestoneText.isNotBlank() && milestoneTag == null) return@Button
                                 val reservedTags = listOfNotNull(taskProgressTag, taskPriorityTag, taskReminderTag) + moneyTags +
-                                    listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag)
+                                    listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag) + memoryMetadataTags
                                 val userTags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                                 // Keep validated feature metadata ahead of free-form tags so the 30-tag limit cannot silently drop settings.
                                 val savedTags = (reservedTags + userTags).distinct().take(30)
