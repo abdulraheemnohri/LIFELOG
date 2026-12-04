@@ -250,6 +250,7 @@ fun LifelogApp(
     }
     var motionEnabled by remember { mutableStateOf(true) }
     var compact by remember { mutableStateOf(false) }
+    var accentTheme by remember { mutableStateOf("FOREST") }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var ocrEnabled by remember { mutableStateOf(true) }
     var dailyReminderEnabled by remember { mutableStateOf(false) }
@@ -264,6 +265,7 @@ fun LifelogApp(
             dark = saved["appearance.dark"]?.toBooleanStrictOrNull() ?: dark
             motionEnabled = saved["appearance.motion"]?.toBooleanStrictOrNull() ?: motionEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
+            accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET") } ?: accentTheme
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
             dailyReminderEnabled = saved["reminder.daily.enabled"]?.toBooleanStrictOrNull() ?: false
@@ -308,9 +310,27 @@ fun LifelogApp(
             }
         }
     }
+    val accentPrimary = when (accentTheme) {
+        "OCEAN" -> androidx.compose.ui.graphics.Color(0xFF397D9B)
+        "VIOLET" -> androidx.compose.ui.graphics.Color(0xFF7656A6)
+        "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFB45D43)
+        else -> androidx.compose.ui.graphics.Color(0xFF426B58)
+    }
+    val accentPrimaryDark = when (accentTheme) {
+        "OCEAN" -> androidx.compose.ui.graphics.Color(0xFF9AD8F0)
+        "VIOLET" -> androidx.compose.ui.graphics.Color(0xFFD0B7FF)
+        "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFFFB59F)
+        else -> androidx.compose.ui.graphics.Color(0xFFB7D9C8)
+    }
+    val accentContainer = when (accentTheme) {
+        "OCEAN" -> androidx.compose.ui.graphics.Color(0xFFD9EDF5)
+        "VIOLET" -> androidx.compose.ui.graphics.Color(0xFFE9DDF8)
+        "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFF8E1D9)
+        else -> androidx.compose.ui.graphics.Color(0xFFDCEDE2)
+    }
     val scheme = if (dark) {
         darkColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFFB7D9C8),
+            primary = accentPrimaryDark,
             onPrimary = androidx.compose.ui.graphics.Color(0xFF17382B),
             secondary = androidx.compose.ui.graphics.Color(0xFFD2C4A7),
             tertiary = androidx.compose.ui.graphics.Color(0xFFB9C9E8),
@@ -322,9 +342,9 @@ fun LifelogApp(
         )
     } else {
         lightColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF426B58),
+            primary = accentPrimary,
             onPrimary = androidx.compose.ui.graphics.Color.White,
-            primaryContainer = androidx.compose.ui.graphics.Color(0xFFDCEDE2),
+            primaryContainer = accentContainer,
             onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF153B29),
             secondary = androidx.compose.ui.graphics.Color(0xFF826B45),
             tertiary = androidx.compose.ui.graphics.Color(0xFF526A91),
@@ -477,6 +497,7 @@ fun LifelogApp(
                             SettingsScreen(
                             motionEnabled, { enabled -> motionEnabled = enabled; persistSetting("appearance.motion", enabled) },
                             compact, { compact = it; persistSetting("appearance.compact", it) },
+                            accentTheme, { choice -> accentTheme = choice; persistTextSetting("appearance.accent", choice) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
                             ocrAvailable, urduOcrModelControlsEnabled, urduOcrModelInstalled, onDownloadOcrModel, onDeleteOcrModel,
@@ -1701,6 +1722,7 @@ private fun VaultGate(
 private fun SettingsScreen(
     motionEnabled: Boolean, setMotionEnabled: (Boolean) -> Unit,
     compact: Boolean, setCompact: (Boolean) -> Unit,
+    accentTheme: String, setAccentTheme: (String) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     ocrEnabled: Boolean, setOcrEnabled: (Boolean) -> Unit,
     ocrAvailable: Boolean, urduOcrModelControlsEnabled: Boolean,
@@ -1894,7 +1916,9 @@ private fun SettingsScreen(
         }
         item { SettingToggle("Motion & transitions", "Spring animations and animated layout changes", motionEnabled, setMotionEnabled) }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
-        item { SettingRow("Appearance", "Use the Light / Dark control in the header") }
+        item { Text("Accent colour", style = MaterialTheme.typography.titleMedium) }
+        item { AccentThemeChoice(accentTheme, setAccentTheme) }
+        item { SettingRow("Appearance", "Use the Light / Dark control in the header. Accent colour applies across the app.") }
         item { SettingRow("Language", "System language • localization pending") }
         item {
             Card(shape = RoundedCornerShape(16.dp)) {
@@ -1910,6 +1934,21 @@ private fun SettingsScreen(
         item { SettingRow("Digital legacy", "Trusted recipient workflow pending") }
         item { SettingRow("Analytics", "No analytics SDK or telemetry is included in this build.") }
         item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · OCR is optional and runs locally.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
+    }
+}
+
+@Composable
+private fun AccentThemeChoice(selected: String, onChange: (String) -> Unit) {
+    val choices = listOf("FOREST" to "Forest", "OCEAN" to "Ocean", "VIOLET" to "Violet", "SUNSET" to "Sunset")
+    Card(shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Choose your colour identity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                choices.forEach { (key, label) ->
+                    FilterChip(selected = selected == key, onClick = { onChange(key) }, label = { Text(label) })
+                }
+            }
+        }
     }
 }
 
