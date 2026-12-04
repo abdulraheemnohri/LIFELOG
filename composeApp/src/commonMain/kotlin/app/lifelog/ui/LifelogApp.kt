@@ -99,6 +99,7 @@ fun LifelogApp(
     onRequestNotificationPermission: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
     onConfigureDailyReminder: (Boolean, String) -> Unit = { _, _ -> },
+    onSyncHabitReminder: (FeatureRecord?, String?) -> Unit = { _, _ -> },
     onTestDailyReminder: () -> Unit = {},
     onSetScreenProtection: (Boolean) -> Unit = {},
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
@@ -665,6 +666,7 @@ fun LifelogApp(
                                 { id -> scope.launch {
                                     try {
                                         (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
+                                        onSyncHabitReminder(null, id)
                                         featureRecords.removeAll { it.id == id }
                                         storageMessage = null
                                     } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" }
@@ -672,6 +674,7 @@ fun LifelogApp(
                                 { updated -> scope.launch {
                                     try {
                                         (repository ?: error("Local database is not ready")).saveFeatureRecord(updated)
+                                        onSyncHabitReminder(updated, null)
                                         val index = featureRecords.indexOfFirst { it.id == updated.id }
                                         if (index >= 0) featureRecords[index] = updated
                                         storageMessage = null
@@ -805,6 +808,7 @@ fun LifelogApp(
                         tags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(30)
                     )
                     repo.saveFeatureRecord(record)
+                    onSyncHabitReminder(record, null)
                     val index = featureRecords.indexOfFirst { it.id == record.id }
                     if (index >= 0) featureRecords[index] = record else featureRecords.add(0, record)
                     featureEditorOpen = false
