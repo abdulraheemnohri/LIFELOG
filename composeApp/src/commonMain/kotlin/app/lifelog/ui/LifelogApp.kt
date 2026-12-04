@@ -253,6 +253,7 @@ fun LifelogApp(
     var accentTheme by remember { mutableStateOf("FOREST") }
     var journalSavedOnly by remember { mutableStateOf(false) }
     var journalSortOrder by remember { mutableStateOf("newest") }
+    var workspaceSorts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var ocrEnabled by remember { mutableStateOf(true) }
     var dailyReminderEnabled by remember { mutableStateOf(false) }
@@ -270,6 +271,8 @@ fun LifelogApp(
             accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET") } ?: accentTheme
             journalSavedOnly = saved["journal.savedOnly"]?.toBooleanStrictOrNull() ?: journalSavedOnly
             journalSortOrder = saved["journal.sortOrder"]?.takeIf { it in setOf("newest", "oldest", "saved") } ?: journalSortOrder
+            workspaceSorts = saved.filterKeys { it.startsWith("workspace.sort.") }
+                .mapValues { (_, value) -> value.takeIf { it in setOf("newest", "oldest", "due") } ?: "newest" }
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
             dailyReminderEnabled = saved["reminder.daily.enabled"]?.toBooleanStrictOrNull() ?: false
@@ -619,6 +622,12 @@ fun LifelogApp(
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
+                                workspaceSorts[selected.name] ?: "newest",
+                                { value ->
+                                    val safeValue = value.takeIf { it in setOf("newest", "oldest", "due") } ?: "newest"
+                                    workspaceSorts = workspaceSorts + (selected.name to safeValue)
+                                    persistTextSetting("workspace.sort.${selected.name}", safeValue)
+                                },
                                 { selected = LifelogFeature.JOURNAL },
                                 { featureEditor = null; featureEditorOpen = true },
                                 { record -> featureEditor = record; featureEditorOpen = true },
@@ -1193,6 +1202,8 @@ private fun FeatureScreen(
     feature: LifelogFeature,
     entries: List<DiaryEntry>,
     records: List<FeatureRecord>,
+    sortOrder: String,
+    onSortOrderChange: (String) -> Unit,
     onJournal: () -> Unit,
     onCreate: () -> Unit,
     onEdit: (FeatureRecord) -> Unit,
@@ -1202,7 +1213,7 @@ private fun FeatureScreen(
 ) {
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
-    var workspaceSort by remember(feature) { mutableStateOf("newest") }
+    val workspaceSort = sortOrder
     var goalStatusFilter by remember(feature) { mutableStateOf("all") }
     val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     val todayText = moodToday.toString()
@@ -1262,9 +1273,9 @@ private fun FeatureScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilterChip(selected = workspaceSort == "newest", onClick = { workspaceSort = "newest" }, label = { Text("Newest") })
-                FilterChip(selected = workspaceSort == "oldest", onClick = { workspaceSort = "oldest" }, label = { Text("Oldest") })
-                FilterChip(selected = workspaceSort == "due", onClick = { workspaceSort = "due" }, label = { Text("Due date") })
+                FilterChip(selected = workspaceSort == "newest", onClick = { onSortOrderChange("newest") }, label = { Text("Newest") })
+                FilterChip(selected = workspaceSort == "oldest", onClick = { onSortOrderChange("oldest") }, label = { Text("Oldest") })
+                FilterChip(selected = workspaceSort == "due", onClick = { onSortOrderChange("due") }, label = { Text("Due date") })
             }
             Text(
                 "Showing ${visibleRecords.size} of ${currentRecords.size} items",
