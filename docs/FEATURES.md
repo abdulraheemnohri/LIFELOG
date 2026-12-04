@@ -216,3 +216,4 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 
 - Each workspace remembers its selected sort order independently: Newest, Oldest, or Due date.
 - Sort choices are stored in the local settings database and restored when the app is reopened. Unsupported or malformed stored values fall back to Newest.
+- The Goals workspace also remembers its All, Active, Completed or Overdue status filter across restarts. Each workspace has its own saved sort choice; invalid stored values safely fall back to defaults.
