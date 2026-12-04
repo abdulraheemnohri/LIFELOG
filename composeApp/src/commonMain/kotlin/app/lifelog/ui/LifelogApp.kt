@@ -29,6 +29,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Dialog
 import app.lifelog.domain.*
 import app.lifelog.data.*
@@ -384,7 +387,41 @@ fun LifelogApp(
         large = RoundedCornerShape(28.dp)
     )
 
-    MaterialTheme(colorScheme = scheme, shapes = appShapes) {
+    val appTypography = Typography(
+        headlineLarge = TextStyle(
+            fontSize = 32.sp,
+            lineHeight = 39.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.45).sp
+        ),
+        headlineMedium = TextStyle(
+            fontSize = 27.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.3).sp
+        ),
+        headlineSmall = TextStyle(
+            fontSize = 23.sp,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.SemiBold
+        ),
+        titleLarge = TextStyle(
+            fontSize = 20.sp,
+            lineHeight = 27.sp,
+            fontWeight = FontWeight.SemiBold
+        ),
+        titleMedium = TextStyle(
+            fontSize = 16.sp,
+            lineHeight = 23.sp,
+            fontWeight = FontWeight.SemiBold
+        ),
+        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+        bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+        labelLarge = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+    )
+
+    MaterialTheme(colorScheme = scheme, typography = appTypography, shapes = appShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints {
                 // Material adaptive breakpoints for compact phones, medium tablets/foldables and expanded layouts.
