@@ -49,6 +49,14 @@ data class GoalMilestone(
     val completed: Boolean
 )
 
+/** A user-authored stop in a travel plan. No geocoding or network lookup is performed. */
+data class TravelStop(
+    val date: String,
+    val time: String?,
+    val place: String,
+    val note: String = ""
+)
+
 enum class MilestoneTiming { UPCOMING, DUE_TODAY, OVERDUE, COMPLETED }
 
 data class TimelineItem(
@@ -89,6 +97,63 @@ object FeatureWorkspaceAnalytics {
             active = goals.size - completed,
             overdue = overdue
         )
+    }
+
+    private const val TRAVEL_ITINERARY_MARKER = "[[LIFELOG_TRAVEL_ITINERARY_V1]]"
+
+    /** Reads a structured itinerary embedded in the encrypted Travel record body. */
+    fun travelItinerary(record: FeatureRecord): List<TravelStop> {
+        if (record.feature != LifelogFeature.TRAVEL) return emptyList()
+        val block = record.body.substringAfter(TRAVEL_ITINERARY_MARKER, missingDelimiterValue = "")
+        if (block.isEmpty()) return emptyList()
+        return block.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { line ->
+            val parts = line.split('|', limit = 4).map { it.trim() }
+            if (parts.size < 3) return@mapNotNull null
+            val date = runCatching { LocalDate.parse(parts[0]).toString() }.getOrNull() ?: return@mapNotNull null
+            val time = parts[1].takeIf { it.isNotEmpty() }?.takeIf(::isValidReminderTime)
+            if (parts[1].isNotEmpty() && time == null) return@mapNotNull null
+            if (parts[2].isBlank()) return@mapNotNull null
+            TravelStop(date, time, parts[2], parts.getOrElse(3) { "" })
+        }.take(100).sortedWith(compareBy<TravelStop> { it.date }.thenBy { it.time ?: "99:99" })
+    }
+
+    /** Removes the machine-readable itinerary block, leaving the user's narrative intact. */
+    fun travelNarrative(record: FeatureRecord): String =
+        if (record.feature != LifelogFeature.TRAVEL) record.body
+        else record.body.substringBefore(TRAVEL_ITINERARY_MARKER).trimEnd()
+
+    /** Parses editor rows: YYYY-MM-DD | HH:mm (optional) | place | note (optional). */
+    fun parseTravelItineraryEditor(text: String): List<TravelStop> {
+        val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        require(lines.size <= 100) { "Use no more than 100 itinerary stops." }
+        val stops = lines.map { line ->
+            val parts = line.split('|', limit = 4).map { it.trim() }
+            require(parts.size >= 3 && parts[2].isNotBlank()) {
+                "Use YYYY-MM-DD | HH:mm (optional) | place | note (optional)."
+            }
+            val date = runCatching { LocalDate.parse(parts[0]).toString() }.getOrNull()
+                ?: throw IllegalArgumentException("Travel stop dates must be valid YYYY-MM-DD dates.")
+            val time = parts[1].takeIf { it.isNotBlank() }
+            require(time == null || isValidReminderTime(time)) { "Travel stop time must use 24-hour HH:mm format." }
+            TravelStop(date, time, parts[2], parts.getOrElse(3) { "" })
+        }
+        require(stops.map { Triple(it.date, it.time, it.place.lowercase()) }.distinct().size == stops.size) {
+            "Remove duplicate travel stops with the same date, time and place."
+        }
+        return stops.sortedWith(compareBy<TravelStop> { it.date }.thenBy { it.time ?: "99:99" })
+    }
+
+    /** Replaces only the structured itinerary block and preserves the narrative. */
+    fun withTravelItinerary(record: FeatureRecord, stops: List<TravelStop>): FeatureRecord {
+        require(record.feature == LifelogFeature.TRAVEL) { "Itinerary data belongs to Travel records." }
+        require(stops.size <= 100) { "Use no more than 100 itinerary stops." }
+        val validated = parseTravelItineraryEditor(stops.joinToString("\\n") {
+            "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}"
+        })
+        val narrative = travelNarrative(record)
+        val block = if (validated.isEmpty()) "" else TRAVEL_ITINERARY_MARKER + "\\n" +
+            validated.joinToString("\\n") { "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}" }
+        return record.copy(body = listOf(narrative, block).filter { it.isNotBlank() }.joinToString("\\n\\n"))
     }
 
     /** Optional per-habit reminder metadata stored as habit-reminder:HH:mm. */
