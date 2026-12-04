@@ -328,3 +328,8 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Selecting a date in the month calendar now shows the journal entries recorded on that local calendar day, including title, a short body preview, and recorded mood.
 - The date detail uses the device time zone, follows the selected day, and updates when journal records change.
 - Empty dates clearly show that no journal entries were recorded; this does not create or alter diary data.
+
+
+### Structured dream capture
+- Dream records support optional user-entered sleep-quality and lucidity ratings on a 1–5 scale. Ratings are validated and stored as reserved local metadata tags; blank values are omitted.
+- Editing ratings replaces only the corresponding metadata and preserves custom tags. Invalid legacy values are ignored. These are personal capture notes, not sleep analysis or medical advice.
