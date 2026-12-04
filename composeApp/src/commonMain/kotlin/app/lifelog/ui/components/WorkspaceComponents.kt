@@ -1,12 +1,11 @@
 package app.lifelog.ui.components
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,13 +46,12 @@ fun WorkspaceHero(
     primaryActionLabel: String,
     onPrimaryAction: () -> Unit,
     secondaryActionLabel: String? = null,
-    onSecondaryAction: (() -> Unit)? = null
+    onSecondaryAction: (() -> Unit)? = null,
+    motionEnabled: Boolean = true
 ) {
-    val transition = rememberInfiniteTransition(label = "lifelog-hero-glow")
-    val glow by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.30f,
-        animationSpec = infiniteRepeatable(tween(2800), repeatMode = RepeatMode.Reverse),
+    val glow by animateFloatAsState(
+        targetValue = if (motionEnabled) 0.26f else 0.12f,
+        animationSpec = if (motionEnabled) tween(650) else snap(),
         label = "lifelog-hero-glow-alpha"
     )
     val shape = RoundedCornerShape(28.dp)
@@ -147,17 +145,23 @@ fun FuturisticWorkspaceTile(
     subtitle: String,
     symbol: String,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    motionEnabled: Boolean = true
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && motionEnabled) 0.975f else 1f,
+        animationSpec = if (motionEnabled) spring() else snap(),
+        label = "workspace-tile-press"
+    )
     val shape = RoundedCornerShape(22.dp)
     Card(
         shape = shape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = modifier
-            .scale(if (pressed) 0.975f else 1f)
+            .scale(pressScale)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .animateContentSize()
     ) {
