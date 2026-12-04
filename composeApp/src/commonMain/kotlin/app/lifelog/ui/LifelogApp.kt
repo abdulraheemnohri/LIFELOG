@@ -735,6 +735,7 @@ fun LifelogApp(
                                     try {
                                         (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
                                         onSyncHabitReminder(null, id)
+                                        onSyncTaskReminder(null, id)
                                         featureRecords.removeAll { it.id == id }
                                         storageMessage = null
                                     } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" }
@@ -743,6 +744,7 @@ fun LifelogApp(
                                     try {
                                         (repository ?: error("Local database is not ready")).saveFeatureRecord(updated)
                                         onSyncHabitReminder(updated, null)
+                                        onSyncTaskReminder(updated, null)
                                         val index = featureRecords.indexOfFirst { it.id == updated.id }
                                         if (index >= 0) featureRecords[index] = updated
                                         storageMessage = null
