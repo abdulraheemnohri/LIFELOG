@@ -23,6 +23,13 @@ class MoodCalendarModelTest {
     }
 
     @Test
+    fun shiftsByMultipleMonthsAndAcrossLeapFebruary() {
+        assertEquals(2024 to Month.MARCH, MoodCalendarModel.shift(2024, Month.JANUARY, 2))
+        assertEquals(2024 to Month.FEBRUARY, MoodCalendarModel.shift(2024, Month.MARCH, -1))
+        assertEquals(2025 to Month.JANUARY, MoodCalendarModel.shift(2024, Month.JANUARY, 12))
+    }
+
+    @Test
     fun shiftsAcrossYearBoundary() {
         assertEquals(2027 to Month.JANUARY, MoodCalendarModel.shift(2026, Month.DECEMBER, 1))
         assertEquals(2026 to Month.DECEMBER, MoodCalendarModel.shift(2027, Month.JANUARY, -1))
