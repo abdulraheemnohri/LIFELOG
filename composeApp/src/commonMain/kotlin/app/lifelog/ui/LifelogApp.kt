@@ -1141,6 +1141,14 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
     var mood by remember(initial?.id) { mutableStateOf(initial?.mood) }
     var error by remember { mutableStateOf<String?>(null) }
+    val captureTemplate = when (feature) {
+        LifelogFeature.DREAMS -> "Dream narrative:\n\nEmotions:\n\nPeople and places:\n\nMemorable details:\n"
+        LifelogFeature.TRAVEL -> "Trip overview:\n\nPlaces visited / planned:\n\nItinerary and dates:\n\nHighlights:\n\nNotes:"
+        LifelogFeature.MEMORIES -> "Memory context:\n\nPeople / place:\n\nWhat happened:\n\nWhy this matters:"
+        LifelogFeature.CAPSULES -> "Message to my future self:\n\nWhat is happening in my life now:\n\nWhat I hope to remember:\n\nA note for the unlock date:"
+        LifelogFeature.LEGACY -> "Personal instructions:\n\nImportant contacts (store only what is necessary):\n\nWhere to find important documents:\n\nRecovery and access notes:\n\nLast reviewed:"
+        else -> null
+    }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1582,7 +1590,25 @@ private fun FeatureRecordDialog(
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(if (initial == null) "New ${feature.label} item" else "Edit ${feature.label} item", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(body, { body = it }, label = { Text("Details / notes") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                if (initial == null && body.isBlank() && captureTemplate != null) {
+                    TextButton(onClick = { body = captureTemplate }) {
+                        Text("Insert ${feature.label.lowercase()} starter prompts")
+                    }
+                }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = { Text(when (feature) {
+                        LifelogFeature.DREAMS -> "Dream narrative and details"
+                        LifelogFeature.TRAVEL -> "Trip notes and itinerary"
+                        LifelogFeature.MEMORIES -> "Memory description"
+                        LifelogFeature.CAPSULES -> "Future message"
+                        LifelogFeature.LEGACY -> "Personal instructions"
+                        else -> "Details / notes"
+                    }) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 4
+                )
                 OutlinedTextField(targetDate, { targetDate = it; error = null }, label = { Text("Target date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(status, { status = it }, label = { Text("Status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (feature == LifelogFeature.GOALS) {
