@@ -2374,7 +2374,7 @@ private fun DashboardScreen(
             }
         }
         Text("EXPLORE YOUR WORKSPACES", style = MaterialTheme.typography.labelLarge)
-        workspaces.chunked(2).forEach { pair ->
+        workspaces.chunked(if (wide) 3 else 2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 pair.forEach { feature ->
                     Card(modifier = Modifier.weight(1f).clickable { onOpenFeature(feature) }, shape = RoundedCornerShape(18.dp)) {
