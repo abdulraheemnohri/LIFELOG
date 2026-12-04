@@ -1973,6 +1973,12 @@ private fun FeatureRecordDialog(
     var memoryPlace by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.place.orEmpty()) }
     var memoryDate by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.rememberedOn.orEmpty()) }
     var memoryCollection by remember(initial?.id) { mutableStateOf(existingMemoryMetadata.collection.orEmpty()) }
+    val existingLegacyPlan = remember(initial?.id) { initial?.let(LegacyPlanCodec::read) ?: LegacyPlan() }
+    var legacyRecipient by remember(initial?.id) { mutableStateOf(existingLegacyPlan.recipientName) }
+    var legacyContact by remember(initial?.id) { mutableStateOf(existingLegacyPlan.recipientContact) }
+    var legacyRelationship by remember(initial?.id) { mutableStateOf(existingLegacyPlan.relationship) }
+    var legacyInstructions by remember(initial?.id) { mutableStateOf(existingLegacyPlan.instructions) }
+    var legacyConsent by remember(initial?.id) { mutableStateOf(existingLegacyPlan.recipientConsentRecorded) }
     var error by remember { mutableStateOf<String?>(null) }
     val captureTemplate = when (feature) {
         LifelogFeature.DREAMS -> "Dream narrative:\n\nEmotions:\n\nPeople and places:\n\nMemorable details:\n"
@@ -2015,6 +2021,19 @@ private fun FeatureRecordDialog(
                     OutlinedTextField(memoryPlace, { memoryPlace = it; error = null }, label = { Text("Place") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(memoryDate, { memoryDate = it; error = null }, label = { Text("Date remembered (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(memoryCollection, { memoryCollection = it; error = null }, label = { Text("Collection") }, supportingText = { Text("For example: Family, Childhood, Travel") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+                if (feature == LifelogFeature.LEGACY) {
+                    Text("RECIPIENT & RECOVERY PLAN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Preparation only. LIFELOG does not verify recipients or automatically release your data.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    OutlinedTextField(legacyRecipient, { legacyRecipient = it; error = null }, label = { Text("Trusted recipient name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(legacyContact, { legacyContact = it; error = null }, label = { Text("Recipient contact (email or phone)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(legacyRelationship, { legacyRelationship = it; error = null }, label = { Text("Relationship") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(legacyInstructions, { legacyInstructions = it; error = null }, label = { Text("Private handover instructions") }, supportingText = { Text("Avoid passwords, PINs, recovery codes or plaintext secret keys.") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = legacyConsent, onCheckedChange = { legacyConsent = it })
+                        Text("I have discussed this plan with the named recipient.")
+                    }
+                    Text("This is your checklist only; it is not verified consent or legal authorization.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedTextField(
                     value = body,
@@ -2177,7 +2196,13 @@ private fun FeatureRecordDialog(
                                     }.getOrElse { error = it.message ?: "Check itinerary format."; return@Button }
                                 } else body
                                 val effectiveStatus = if (feature == LifelogFeature.TASKS) when (taskProgress.toIntOrNull()) { 100 -> "DONE"; else -> if (status.uppercase() in setOf("DONE", "COMPLETED", "COMPLETE")) "OPEN" else status.trim() } else status.trim()
-                                onSave(title.trim(), savedBody, targetDate.trim(), effectiveStatus, savedTags.joinToString(", "))
+                                val finalBody = if (feature == LifelogFeature.LEGACY) runCatching {
+                                    LegacyPlanCodec.encodeBody(
+                                        savedBody,
+                                        LegacyPlan(legacyRecipient, legacyContact, legacyRelationship, legacyInstructions, legacyConsent)
+                                    )
+                                }.getOrElse { error = it.message ?: "Check the legacy plan."; return@Button } else savedBody
+                                onSave(title.trim(), finalBody, targetDate.trim(), effectiveStatus, savedTags.joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
