@@ -94,9 +94,10 @@ fun summarizeMoney(records: List<FeatureRecord>, currency: String, month: String
     val income = transactions.filter { it.direction == MoneyDirection.INCOME }.sumOf { it.amountMinor }
     val expense = transactions.filter { it.direction == MoneyDirection.EXPENSE }.sumOf { it.amountMinor }
     val monthKey = month?.takeIf { it.matches(Regex("^\\d{4}-\\d{2}$")) }
-    val monthBudget = if (monthKey == null) 0L else records.mapNotNull(::decodeMoneyTransaction)
+    val monthBudget = if (monthKey == null) 0L else records
+        .filter { it.feature == LifelogFeature.FINANCES && it.targetDate?.take(7) == monthKey }
+        .mapNotNull(::decodeMoneyTransaction)
         .filter { it.currency == code && it.direction == MoneyDirection.BUDGET }
-        .filter { record -> records.firstOrNull { it.feature == LifelogFeature.FINANCES && decodeMoneyTransaction(it) == record }?.targetDate?.take(7) == monthKey }
         .sumOf { it.amountMinor }
     val monthExpense = if (monthKey == null) 0L else records.filter { it.feature == LifelogFeature.FINANCES }
         .filter { decodeMoneyTransaction(it)?.let { tx -> tx.currency == code && tx.direction == MoneyDirection.EXPENSE } == true }
