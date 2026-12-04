@@ -33,7 +33,7 @@ It explains the architecture, Android and Windows app workflows, setup/configura
 - Optional Windows Xiaomi-OCR-0 via a user-installed local Ollama service at `127.0.0.1:11434`.
 - Android Urdu OCR is optional: download the verified Urdu Tesseract trained data in OCR settings; after installation, recognition is local/offline. Other bundled scripts include Latin, Devanagari, Chinese, Japanese and Korean.
 
-Feature-by-feature detail: [Features](docs/FEATURES.md). Engineering state: [Implementation Status](docs/IMPLEMENTATION_STATUS.md).
+Feature-by-feature detail: [Features](docs/FEATURES.md). Engineering state: [Implementation Status](docs/IMPLEMENTATION_STATUS.md). Current release-gate review: [Engineering Review — 2026-12-04](docs/ENGINEERING_REVIEW_2026-12-04.md).
 
 ## Technology
 
