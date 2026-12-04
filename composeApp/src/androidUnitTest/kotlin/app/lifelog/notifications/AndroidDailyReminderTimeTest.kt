@@ -27,3 +27,25 @@ class AndroidDailyReminderTimeTest {
         }
     }
 }
+
+
+class AndroidTaskReminderDateTest {
+    @Test
+    fun acceptsValidTaskDueDatesAndTimes() {
+        kotlin.test.assertNotNull(AndroidTaskReminder.parseTrigger("2026-12-04", "08:30"))
+        kotlin.test.assertNotNull(AndroidTaskReminder.parseTrigger("2028-02-29", "23:59"))
+    }
+
+    @Test
+    fun rejectsImpossibleDatesAndInvalidTimes() {
+        listOf(
+            "2026-02-29" to "08:30",
+            "2026-13-01" to "08:30",
+            "2026-12-04" to "24:00",
+            "2026-12-04" to "08:60",
+            "not-a-date" to "08:30"
+        ).forEach { (date, time) ->
+            kotlin.test.assertNull(AndroidTaskReminder.parseTrigger(date, time), "$date $time should be rejected")
+        }
+    }
+}
