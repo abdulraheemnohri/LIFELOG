@@ -10,5 +10,8 @@ enum class LifelogFeature(val label: String, val subtitle: String) {
     DREAMS("Dream journal", "Capture dreams after waking"),
     TRAVEL("Travel diary", "Places, trips and travel notes"),
     INSIGHTS("Life insights", "Private, rule-based statistics"),
-    LEGACY("Digital legacy", "Prepare an encrypted archive")
+    LEGACY("Digital legacy", "Prepare an encrypted archive"),
+    TASKS("Tasks & reminders", "Plan work, deadlines and follow-ups"),
+    FINANCES("Income & expenses", "Track money in, money out and budgets"),
+    NOTES("Quick notes", "Capture ideas and useful information")
 }
