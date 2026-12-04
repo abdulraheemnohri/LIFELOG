@@ -34,6 +34,12 @@ This document distinguishes working local functionality from roadmap items. A na
 - Month shifts support multi-month deltas and year boundaries; unit tests cover year rollover and leap-February navigation.
 - This is not yet a dedicated mood-only record or reminder system.
 
+### Local mood trends
+- Insights shows mood-entry activity for rolling 7-day and 30-day windows, the prior 7-day count, and the week-over-week entry-count change.
+- A 7-day mood mix lists counts for each mood.
+- Dates are interpreted in the device's current time zone; calculations are deterministic and local.
+- The week-over-week metric measures journaling activity, not mood quality or a mental-health diagnosis.
+
 ### Life timeline
 - Combines journal entries and workspace records from all modules.
 - Orders events newest-first and shows the source module and date.
