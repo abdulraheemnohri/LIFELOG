@@ -37,7 +37,7 @@ object AndroidTaskReminder {
         cancel(context, record.id)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong(record.id, trigger).apply()
-        if (AndroidDailyReminder.hasNotificationPermission(context) && trigger > System.currentTimeMillis()) {
+        if (trigger > System.currentTimeMillis()) {
             schedule(context, record.id, trigger)
         }
     }
@@ -51,7 +51,6 @@ object AndroidTaskReminder {
     }
 
     fun restoreAll(context: Context) {
-        if (!AndroidDailyReminder.hasNotificationPermission(context)) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.forEach { (id, value) ->
             val trigger = value as? Long ?: return@forEach
             if (trigger > System.currentTimeMillis()) schedule(context, id, trigger)
