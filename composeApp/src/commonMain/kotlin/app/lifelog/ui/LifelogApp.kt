@@ -1465,11 +1465,11 @@ private fun FeatureScreen(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        InsightStatCard("Income", "Rs ${formatMoneyMinorUnits(financeSummary.incomeMinor)}", "Recorded inflow", Modifier.weight(1f))
-                        InsightStatCard("Expenses", "Rs ${formatMoneyMinorUnits(financeSummary.expenseMinor)}", "Recorded outflow", Modifier.weight(1f))
+                        InsightStatCard("Income", "$selectedFinanceCurrency ${formatMoneyMinorUnits(financeSummary.incomeMinor)}", "Recorded inflow", Modifier.weight(1f))
+                        InsightStatCard("Expenses", "$selectedFinanceCurrency ${formatMoneyMinorUnits(financeSummary.expenseMinor)}", "Recorded outflow", Modifier.weight(1f))
                     }
-                    InsightStatCard("Net balance", "Rs ${formatMoneyMinorUnits(financeSummary.balanceMinor)}", "${financeSummary.transactionCount} transactions · all recorded dates", Modifier.fillMaxWidth())
-                    InsightStatCard("Budget · ${financeSummary.month ?: todayText.take(7)}", "Rs ${formatMoneyMinorUnits(financeSummary.monthlyBudgetMinor)}", "Spent: Rs ${formatMoneyMinorUnits(financeSummary.monthExpensesMinor)} · Remaining: Rs ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)}", Modifier.fillMaxWidth())
+                    InsightStatCard("Net balance", "$selectedFinanceCurrency ${formatMoneyMinorUnits(financeSummary.balanceMinor)}", "${financeSummary.transactionCount} transactions · all recorded dates", Modifier.fillMaxWidth())
+                    InsightStatCard("Budget · ${financeSummary.month ?: todayText.take(7)}", "$selectedFinanceCurrency ${formatMoneyMinorUnits(financeSummary.monthlyBudgetMinor)}", "Spent: $selectedFinanceCurrency ${formatMoneyMinorUnits(financeSummary.monthExpensesMinor)} · Remaining: $selectedFinanceCurrency ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)}", Modifier.fillMaxWidth())
                     if (financeSummary.monthlyBudgetMinor > 0L) {
                         val budgetUsage = (financeSummary.monthExpensesMinor.toDouble() / financeSummary.monthlyBudgetMinor.toDouble()).coerceAtLeast(0.0)
                         Text("Budget used · ${(budgetUsage * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = if (budgetUsage > 1.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
