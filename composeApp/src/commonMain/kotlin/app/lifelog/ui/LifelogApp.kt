@@ -1172,11 +1172,15 @@ private fun JournalScreen(
         }
         items(filtered, key = { it.id }) { entry ->
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                ),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(if (compact) 14.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(if (compact) 15.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(entry.title, style = MaterialTheme.typography.titleLarge)
@@ -1211,12 +1215,16 @@ private fun JournalScreen(
                         TextButton(onClick = { onEdit(entry) }, modifier = Modifier.weight(1f)) { Text("Edit") }
                         TextButton(onClick = { onDelete(entry.id) }, modifier = Modifier.weight(1f)) { Text("Delete") }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { onAddAttachment(entry.id, "*/*") }, modifier = Modifier.weight(1f)) { Text("Attach") }
-                        OutlinedButton(onClick = { onRecordVoice(entry.id) }, modifier = Modifier.weight(1f)) { Text("Record") }
-                        OutlinedButton(onClick = { onCaptureVideo(entry.id) }, modifier = Modifier.weight(1f)) { Text("Capture video") }
-                        OutlinedButton(onClick = { onAddAttachment(entry.id, "audio/*") }, modifier = Modifier.weight(1f)) { Text("Audio") }
-                        OutlinedButton(onClick = { onAddAttachment(entry.id, "video/*") }, modifier = Modifier.weight(1f)) { Text("Video") }
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(onClick = { onAddAttachment(entry.id, "*/*") }) { Text("Attach file") }
+                        OutlinedButton(onClick = { onRecordVoice(entry.id) }) { Text("Voice note") }
+                        OutlinedButton(onClick = { onCaptureVideo(entry.id) }) { Text("Record video") }
+                        OutlinedButton(onClick = { onAddAttachment(entry.id, "audio/*") }) { Text("Audio file") }
+                        OutlinedButton(onClick = { onAddAttachment(entry.id, "video/*") }) { Text("Video file") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { onToggleAttachments(entry.id) }) { Text("Attachments (${attachments[entry.id]?.size ?: 0})") }
