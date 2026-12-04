@@ -35,7 +35,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 
-/** Premium adaptive hero with a restrained animated accent, not a distracting always-on shimmer. */
+/** Shared LIFELOG visual language: calm surfaces, deliberate hierarchy and restrained accent color. */
 @Composable
 fun WorkspaceHero(
     title: String,
@@ -48,53 +48,53 @@ fun WorkspaceHero(
     motionEnabled: Boolean = true
 ) {
     val glow by animateFloatAsState(
-        targetValue = if (motionEnabled) 0.26f else 0.12f,
-        animationSpec = if (motionEnabled) tween(650) else snap(),
-        label = "lifelog-hero-glow-alpha"
+        targetValue = if (motionEnabled) 0.22f else 0.12f,
+        animationSpec = if (motionEnabled) tween(500) else snap(),
+        label = "lifelog-hero-accent"
     )
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(30.dp)
     val colors = MaterialTheme.colorScheme
     Card(
         shape = shape,
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.20f)),
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = glow)),
         colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
         modifier = Modifier.fillMaxWidth().animateContentSize(if (motionEnabled) spring() else snap())
     ) {
         Box(
-            Modifier
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.primaryContainer,
-                            colors.tertiaryContainer.copy(alpha = 0.88f),
-                            colors.primaryContainer
-                        )
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(
+                        colors.primaryContainer,
+                        colors.tertiaryContainer.copy(alpha = 0.72f),
+                        colors.primaryContainer
                     )
                 )
-                .border(1.dp, colors.primary.copy(alpha = glow), shape)
+            )
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(11.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.background(colors.primary.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp)) {
-                        Text("✦  YOUR PRIVATE SPACE", style = MaterialTheme.typography.labelSmall, color = colors.primary)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text("●  ON DEVICE", style = MaterialTheme.typography.labelSmall, color = colors.primary)
-                }
-                Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.onPrimaryContainer)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.82f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "$itemCount saved " + if (itemCount == 1) "item" else "items",
-                        style = MaterialTheme.typography.labelLarge,
+                        "✦  YOUR PRIVATE SPACE",
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.primary
                     )
                     Spacer(Modifier.weight(1f))
-                    Text("LOCAL FIRST  ·  PRIVATE", style = MaterialTheme.typography.labelSmall, color = colors.onPrimaryContainer.copy(alpha = 0.68f))
+                    Text(
+                        "●  ON DEVICE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.primary.copy(alpha = 0.82f)
+                    )
                 }
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = colors.onPrimaryContainer)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer.copy(alpha = 0.82f))
+                Text(
+                    "$itemCount saved " + if (itemCount == 1) "item" else "items",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -114,7 +114,7 @@ fun WorkspaceHero(
     }
 }
 
-/** Section title with a compact supporting label for dashboard hierarchy. */
+/** Consistent section heading with optional supporting copy and action. */
 @Composable
 fun FuturisticSectionHeader(
     title: String,
@@ -124,8 +124,8 @@ fun FuturisticSectionHeader(
     onAction: (() -> Unit)? = null
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
             if (supportingText != null) {
                 Text(supportingText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -136,7 +136,7 @@ fun FuturisticSectionHeader(
     }
 }
 
-/** Press-responsive workspace tile with a subtle scale spring and accessible Material card semantics. */
+/** Tactile workspace tile with a clear icon well and predictable touch target. */
 @Composable
 fun FuturisticWorkspaceTile(
     title: String,
@@ -153,10 +153,10 @@ fun FuturisticWorkspaceTile(
         animationSpec = if (motionEnabled) spring() else snap(),
         label = "workspace-tile-press"
     )
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(24.dp)
     Card(
         shape = shape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = modifier
             .scale(pressScale)
@@ -164,23 +164,23 @@ fun FuturisticWorkspaceTile(
             .animateContentSize(if (motionEnabled) spring() else snap())
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Box(
                 Modifier
-                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(15.dp))
-                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(17.dp))
+                    .padding(horizontal = 13.dp, vertical = 10.dp)
             ) {
-                Text(symbol, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(symbol, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** Empty and no-search-results states share the same visual hierarchy. */
+/** Shared empty state for first-run and filtered workspace states. */
 @Composable
 fun WorkspaceEmptyState(
     title: String,
@@ -188,12 +188,23 @@ fun WorkspaceEmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("✧", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            Box(
+                Modifier
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp))
+                    .padding(13.dp)
+            ) {
+                Text("✧", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            }
             Text(title, style = MaterialTheme.typography.titleLarge)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (actionLabel != null && onAction != null) {
@@ -204,7 +215,7 @@ fun WorkspaceEmptyState(
     }
 }
 
-/** Consistent stat presentation for dashboard, mood and workspace summaries. */
+/** Compact metric card used by the dashboard and workspace summaries. */
 @Composable
 fun InsightStatCard(
     title: String,
@@ -213,19 +224,18 @@ fun InsightStatCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
+        shape = RoundedCornerShape(23.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = modifier.fillMaxWidth().animateContentSize(spring())
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(17.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
