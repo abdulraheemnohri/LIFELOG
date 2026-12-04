@@ -128,6 +128,48 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals(emptyList(), FeatureWorkspaceAnalytics.goalMilestones(otherFeature))
     }
 
+    @Test fun parsesTravelStopsWithOptionalTimeAndSortsChronologically() {
+        val stops = FeatureWorkspaceAnalytics.parseTravelItineraryEditor(
+            "2026-12-07 | 14:30 | Lahore Fort | Visit\n2026-12-05 | | Karachi | Start trip"
+        )
+        assertEquals(
+            listOf(
+                TravelStop("2026-12-05", null, "Karachi", "Start trip"),
+                TravelStop("2026-12-07", "14:30", "Lahore Fort", "Visit")
+            ),
+            stops
+        )
+    }
+
+    @Test fun travelItineraryRoundTripsWithoutLosingNarrativeOrCustomTags() {
+        val record = FeatureRecord(
+            "trip", LifelogFeature.TRAVEL, "Pakistan trip", body = "Trip overview: family visit",
+            createdAt = now, tags = listOf("favorite", "summer")
+        )
+        val stops = listOf(TravelStop("2026-12-05", "08:00", "Karachi", "Depart"))
+        val updated = FeatureWorkspaceAnalytics.withTravelItinerary(record, stops)
+        assertEquals("Trip overview: family visit", FeatureWorkspaceAnalytics.travelNarrative(updated))
+        assertEquals(stops, FeatureWorkspaceAnalytics.travelItinerary(updated))
+        assertEquals(record.tags, updated.tags)
+        val cleared = FeatureWorkspaceAnalytics.withTravelItinerary(updated, emptyList())
+        assertEquals("Trip overview: family visit", cleared.body)
+        assertEquals(emptyList(), FeatureWorkspaceAnalytics.travelItinerary(cleared))
+    }
+
+    @Test fun travelItineraryRejectsInvalidDatesTimesAndDuplicateStops() {
+        assertEquals(true, runCatching {
+            FeatureWorkspaceAnalytics.parseTravelItineraryEditor("2026-02-30 | 09:00 | Place")
+        }.isFailure)
+        assertEquals(true, runCatching {
+            FeatureWorkspaceAnalytics.parseTravelItineraryEditor("2026-12-05 | 25:00 | Place")
+        }.isFailure)
+        assertEquals(true, runCatching {
+            FeatureWorkspaceAnalytics.parseTravelItineraryEditor(
+                "2026-12-05 | 09:00 | Place\n2026-12-05 | 09:00 | place"
+            )
+        }.isFailure)
+    }
+
     @Test fun keepsFutureCapsulesSealedUntilTheirDate() {
         val records = listOf(
             capsule("future", "2026-12-03"),
