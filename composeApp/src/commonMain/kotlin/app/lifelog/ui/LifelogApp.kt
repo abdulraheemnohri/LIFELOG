@@ -2090,7 +2090,8 @@ private fun FeatureRecordDialog(
                             feature == LifelogFeature.FINANCES && runCatching { parseMoneyMinorUnits(moneyAmount) }.isFailure -> error = runCatching { parseMoneyMinorUnits(moneyAmount) }.exceptionOrNull()?.message ?: "Enter a valid amount."
                             feature == LifelogFeature.FINANCES && !moneyCurrency.matches(Regex("^[A-Z]{3}$")) -> error = "Currency must be a three-letter code."
                             feature == LifelogFeature.FINANCES && moneyCategory.isBlank() -> error = "Enter a transaction category."
-                            goalProgress.isNotBlank() && (goalProgress.toIntOrNull() == null || goalProgress.toInt() !in 0..100) -> error = "Goal progress must be between 0 and 100."
+                            feature == LifelogFeature.FINANCES && moneyDirection == MoneyDirection.BUDGET && (!targetDate.matches(Regex("^\\d{4}-\\d{2}-01$")) || targetDate.substring(5, 7).toIntOrNull()?.let { it !in 1..12 } != false) -> error = "Set the budget month start using a valid YYYY-MM-01 date."
+                            feature == LifelogFeature.GOALS && goalProgress.isNotBlank() && (goalProgress.toIntOrNull() == null || goalProgress.toInt() !in 0..100) -> error = "Goal progress must be between 0 and 100."
                             targetDate.isNotBlank() && !targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> error = "Use YYYY-MM-DD for the target date."
                             habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
