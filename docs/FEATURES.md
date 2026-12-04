@@ -229,3 +229,8 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Added common Compose components for workspace hero headers, consistent local item counts, primary/secondary actions, empty/no-results states and insight stat cards.
 - Connected the shared components to all feature workspace screens and the existing mood/insights statistics. This is a UI architecture and UX consistency increment; it does not change repository persistence or claim new backend workflows.
 - Empty workspaces now expose a single clear first-item action, while empty search results explain how to recover without presenting a misleading create action.
+
+
+### Guided workspace capture prompts
+- New Dream, Travel, Memory, Time Capsule and Digital Legacy records offer optional starter prompts in the editor. Prompts are inserted only after the user taps the action; no content is prefilled or saved automatically.
+- Each workspace uses a context-specific body label and a larger writing field. Existing records are not modified by this UX change.
