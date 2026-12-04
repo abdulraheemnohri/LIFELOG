@@ -48,6 +48,16 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals(25, summary.completionPercent)
     }
 
+    @Test fun habitReminderWeekdaysUseConfiguredDaysAndDefaultToEveryDay() {
+        val daily = goal("daily-reminder", "OPEN", null).copy(tags = listOf("habit-reminder:08:30"))
+        val weekdays = daily.copy(tags = listOf("habit-reminder:08:30", "habit-days:MON,WED,FRI"))
+        assertEquals(emptySet(), FeatureWorkspaceAnalytics.habitReminderDays(daily))
+        assertEquals(true, FeatureWorkspaceAnalytics.isHabitReminderDay(daily, "SUN"))
+        assertEquals(setOf("MON", "WED", "FRI"), FeatureWorkspaceAnalytics.habitReminderDays(weekdays))
+        assertEquals(true, FeatureWorkspaceAnalytics.isHabitReminderDay(weekdays, "WED"))
+        assertEquals(false, FeatureWorkspaceAnalytics.isHabitReminderDay(weekdays, "THU"))
+    }
+
     @Test fun readsOnlyValidGoalProgressPercentages() {
         val valid = goal("progress", "OPEN", null).copy(tags = listOf("goal-progress:65"))
         val outOfRange = goal("out-of-range", "OPEN", null).copy(tags = listOf("goal-progress:140"))
