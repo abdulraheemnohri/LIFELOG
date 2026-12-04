@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 class FeatureCatalogTest {
     @Test fun allCoreFeaturesAreListed() {
-        assertEquals(10, LifelogFeature.entries.size)
+        assertEquals(13, LifelogFeature.entries.size)
         assertTrue(LifelogFeature.entries.any { it == LifelogFeature.INSIGHTS })
     }
     @Test fun insightsAreExplicitlyNonAi() {
