@@ -41,6 +41,12 @@ data class AndroidAttachmentStorageReport(
     val removedOrphanedFiles: Int
 )
 
+/** Minimal attachment operations required by the encrypted backup restore transaction. */
+interface AndroidBackupRestoreRepository {
+    suspend fun restoreFromBackup(item: AndroidAttachmentBackupItem): Boolean
+    suspend fun delete(attachmentId: String)
+}
+
 /**
  * Coordinates encrypted file bytes and encrypted attachment metadata.
  * Diary content, display names and MIME types are never persisted as plaintext metadata.
@@ -49,7 +55,7 @@ class AndroidAttachmentRepository(
     context: Context,
     private val vault: VaultEncryptedDiaryRepository,
     private val store: AndroidEncryptedAttachmentStore = AndroidEncryptedAttachmentStore(context, vault)
-) {
+) : AndroidBackupRestoreRepository {
     private val appContext = context.applicationContext
     private val dao = LifelogRoomDatabaseProvider.get(context).diaryDao()
 
@@ -174,7 +180,7 @@ class AndroidAttachmentRepository(
         return removed
     }
 
-    suspend fun delete(attachmentId: String) {
+    override suspend fun delete(attachmentId: String) {
         val row = requireKnown(attachmentId)
         check(store.delete(attachmentId)) { "Could not delete encrypted attachment file." }
         dao.deleteAttachment(row.id)
@@ -286,7 +292,7 @@ class AndroidAttachmentRepository(
     }
 
     /** Restores one attachment without overwriting an existing ID or orphaned encrypted file. */
-    suspend fun restoreFromBackup(item: AndroidAttachmentBackupItem): Boolean {
+    override suspend fun restoreFromBackup(item: AndroidAttachmentBackupItem): Boolean {
         require(item.id.isNotBlank() && item.id.length <= 200)
         require(item.diaryEntryId.isNotBlank() && item.diaryEntryId.length <= 200)
         require(item.displayName.isNotBlank() && item.displayName.length <= 240)
