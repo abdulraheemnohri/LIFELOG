@@ -114,7 +114,7 @@ object FeatureWorkspaceAnalytics {
             if (parts[1].isNotEmpty() && time == null) return@mapNotNull null
             if (parts[2].isBlank()) return@mapNotNull null
             TravelStop(date, time, parts[2], parts.getOrElse(3) { "" })
-        }.take(100).sortedWith(compareBy<TravelStop> { it.date }.thenBy { it.time ?: "99:99" })
+        }.take(100).sortedWith(compareBy<TravelStop> { it.date }.thenBy { it.time ?: "99:99" }).toList()
     }
 
     fun travelItineraryEditorText(record: FeatureRecord): String =
