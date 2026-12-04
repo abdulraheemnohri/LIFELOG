@@ -223,3 +223,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Habit cards show a chronological seven-day strip with weekday, date, completion, scheduled/rest-day and missed scheduled-day states.
 - The weekly consistency bar uses scheduled days as its denominator; rest days do not reduce the rate.
 - The shared domain model returns deterministic day states and excludes future check-ins and check-ins belonging to other habits. This is a visual history only; it does not schedule notifications.
+
+
+### Shared workspace UI components
+- Added common Compose components for workspace hero headers, consistent local item counts, primary/secondary actions, empty/no-results states and insight stat cards.
+- Connected the shared components to all feature workspace screens and the existing mood/insights statistics. This is a UI architecture and UX consistency increment; it does not change repository persistence or claim new backend workflows.
+- Empty workspaces now expose a single clear first-item action, while empty search results explain how to recover without presenting a misleading create action.
