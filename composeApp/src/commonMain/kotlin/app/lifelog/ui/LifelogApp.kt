@@ -959,15 +959,8 @@ private fun JournalScreen(
     onPreviewAttachment: (String, String) -> Unit
 ) {
     val motionEnabled = LocalLifelogMotion.current
-    val matchingEntries = entries.filter { entry ->
-        (!showSavedOnly || entry.isFavorite) &&
-            (moodFilter == "ALL" || entry.mood?.name == moodFilter) &&
-            (search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) })
-    }
-    val filtered = when (sortOrder) {
-        "oldest" -> matchingEntries.sortedBy { it.createdAt }
-        "saved" -> matchingEntries.sortedWith(compareByDescending<DiaryEntry> { it.isFavorite }.thenByDescending { it.createdAt })
-        else -> matchingEntries.sortedByDescending { it.createdAt }
+    val filtered = remember(entries.toList(), search, showSavedOnly, moodFilter, sortOrder) {
+        JournalFilter.apply(entries, search, showSavedOnly, moodFilter, sortOrder)
     }
     val now = Clock.System.now()
     val recentCutoff = now.epochSeconds - 7L * 24L * 60L * 60L
