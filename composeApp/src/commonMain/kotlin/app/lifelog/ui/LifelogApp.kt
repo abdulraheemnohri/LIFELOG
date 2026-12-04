@@ -1,6 +1,10 @@
 package app.lifelog
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -614,18 +618,52 @@ fun LifelogApp(
                                 LifelogFeature.TIMELINE to "◷"
                             )
                             nav.forEach { feature ->
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (!showSettings && selected == feature) 1.12f else 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    ),
+                                    label = "bottom-nav-icon"
+                                )
                                 NavigationBarItem(
                                     selected = !showSettings && selected == feature,
                                     onClick = { showSettings = false; selected = feature },
-                                    icon = { Text(symbols[feature] ?: "•", style = MaterialTheme.typography.titleLarge) },
+                                    icon = {
+                                        Text(
+                                            symbols[feature] ?: "•",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            }
+                                        )
+                                    },
                                     label = { Text(feature.label.substringBefore(' ').replace("&", ""), style = MaterialTheme.typography.labelSmall) },
                                     alwaysShowLabel = true
                                 )
                             }
+                            val moreIconScale by animateFloatAsState(
+                                targetValue = if (!showSettings && selected !in nav) 1.12f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                label = "bottom-nav-more-scale"
+                            )
                             NavigationBarItem(
                                 selected = !showSettings && selected !in nav,
                                 onClick = { moreMenuOpen = true },
-                                icon = { Text("☰", style = MaterialTheme.typography.titleLarge) },
+                                icon = {
+                                    Text(
+                                        "☰",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = moreIconScale
+                                            scaleY = moreIconScale
+                                        }
+                                    )
+                                },
                                 label = { Text("More", style = MaterialTheme.typography.labelSmall) },
                                 alwaysShowLabel = true
                             )
@@ -817,7 +855,12 @@ private fun JournalScreen(
             Card(
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
             ) {
                 Column(Modifier.padding(if (wide) 28.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
