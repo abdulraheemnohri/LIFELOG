@@ -1498,8 +1498,7 @@ private fun FeatureScreen(
                         Text(record.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
-                    val capsuleSealed = feature == LifelogFeature.CAPSULES &&
-                        record.targetDate?.let { runCatching { kotlinx.datetime.LocalDate.parse(it) > kotlinx.datetime.LocalDate.parse(today) }.getOrDefault(false) } == true
+                    val capsuleSealed = FeatureWorkspaceAnalytics.isCapsuleSealed(record, today)
                     if (capsuleSealed) {
                         Text("Sealed until ${record.targetDate}. Content is hidden until the unlock date.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     } else if (record.body.isNotBlank()) Text(record.body, style = MaterialTheme.typography.bodyMedium)
