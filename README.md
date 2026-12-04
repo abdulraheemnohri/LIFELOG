@@ -8,6 +8,8 @@ LIFELOG is an offline-first personal journal and memory workspace. It is designe
 
 **Product and screen blueprint:** [Complete Product, Screen, Features and UI/UX Blueprint](docs/COMPLETE_PRODUCT_BLUEPRINT.md)
 
+**Android visual redesign:** [LIFELOG Android UI Redesign](docs/ANDROID_UI_REDESIGN.md) — shared design system, adaptive navigation, dashboard and phased screen redesign.
+
 **Start here:** [Complete Project, Android and Windows Guide](docs/USER_AND_PLATFORM_GUIDE.md)
 
 It explains the architecture, Android and Windows app workflows, setup/configuration, permissions, build commands, local OCR, backup, troubleshooting, and the current Android↔Windows sync limitation.
