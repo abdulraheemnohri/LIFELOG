@@ -10,6 +10,7 @@ import app.lifelog.media.AndroidVoiceRecorderSession
 import android.provider.Settings
 import app.lifelog.notifications.AndroidDailyReminder
 import app.lifelog.notifications.AndroidHabitReminder
+import app.lifelog.notifications.AndroidTaskReminder
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -293,6 +294,18 @@ class MainActivity : FragmentActivity() {
                         else {
                             AndroidHabitReminder.schedule(this@MainActivity, record.id, time, FeatureWorkspaceAnalytics.habitReminderDays(record))
                             if (!AndroidDailyReminder.hasNotificationPermission(this@MainActivity)) requestNotificationPermission()
+                        }
+                    }
+                },
+                onSyncTaskReminder = { record, removedId ->
+                    if (removedId != null) AndroidTaskReminder.cancel(this@MainActivity, removedId)
+                    if (record != null && record.feature == app.lifelog.domain.LifelogFeature.TASKS) {
+                        try {
+                            AndroidTaskReminder.sync(this@MainActivity, record, null)
+                            if (record.tags.any { it.startsWith("task-reminder-time:") } && record.targetDate != null &&
+                                !AndroidDailyReminder.hasNotificationPermission(this@MainActivity)) requestNotificationPermission()
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, error.message ?: "Task reminder could not be scheduled.", Toast.LENGTH_LONG).show()
                         }
                     }
                 },
