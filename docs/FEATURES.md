@@ -292,3 +292,5 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The Journal workspace shows live totals for all entries, favorited memories, and entries created in the rolling last-seven-day window.
 - Metrics are derived from the already-loaded local diary collection; no additional network request or persisted duplicate counter is introduced.
 - Counts update with the in-memory journal collection after saves, deletes, and favorite changes.
+
+- The journal editor displays a live word and character count while writing, without changing the saved entry format.
