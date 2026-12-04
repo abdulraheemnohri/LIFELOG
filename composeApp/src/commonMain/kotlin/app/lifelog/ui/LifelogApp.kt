@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,8 @@ data class DiaryAttachmentItem(
     val mimeType: String,
     val sizeBytes: Long
 )
+
+private val LocalLifelogMotion = staticCompositionLocalOf { true }
 
 @Composable
 fun LifelogApp(
@@ -470,7 +473,8 @@ fun LifelogApp(
                                 }
                             }
                         }
-                        if (showSettings) SettingsScreen(
+                        if (showSettings) CompositionLocalProvider(LocalLifelogMotion provides motionEnabled) {
+                            SettingsScreen(
                             motionEnabled, { enabled -> motionEnabled = enabled; persistSetting("appearance.motion", enabled) },
                             compact, { compact = it; persistSetting("appearance.compact", it) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
@@ -577,7 +581,8 @@ fun LifelogApp(
                                 biometricEnabled = false
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
-                        ) else AnimatedContent(
+                        )
+                        } else AnimatedContent(
                             targetState = selected,
                             transitionSpec = {
                                 if (motionEnabled) fadeIn(tween(180)) togetherWith fadeOut(tween(120))
@@ -1909,6 +1914,7 @@ private fun SettingsScreen(
 
 @Composable
 private fun SettingToggle(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val motionEnabled = LocalLifelogMotion.current
     Card(
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.animateContentSize(
@@ -1959,6 +1965,7 @@ private fun OcrScriptSelector(selected: String, onChange: (String) -> Unit, allo
 
 @Composable
 private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (String) -> Unit) {
+    val motionEnabled = LocalLifelogMotion.current
     // Offer the full day in 15-minute increments; Android accepts any valid HH:mm time.
     val options = (0 until 96).map { quarterHour ->
         val hour = quarterHour / 4
@@ -2035,6 +2042,7 @@ private fun SettingChoice(
 
 @Composable
 private fun SettingRow(title: String, detail: String) {
+    val motionEnabled = LocalLifelogMotion.current
     Card(
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.animateContentSize(
