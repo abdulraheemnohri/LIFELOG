@@ -1840,8 +1840,8 @@ private fun FeatureRecordDialog(
                             habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
                             habitReminderTime.isNotBlank() && !habitReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour time such as 07:30."
-                            feature == LifelogFeature.DREAMS && dreamSleepQuality.isNotBlank() && dreamSleepQuality.toIntOrNull() !in 1..5 -> error = "Sleep quality must be from 1 to 5."
-                            feature == LifelogFeature.DREAMS && dreamLucidity.isNotBlank() && dreamLucidity.toIntOrNull() !in 1..5 -> error = "Lucidity must be from 1 to 5."
+                            feature == LifelogFeature.DREAMS && dreamSleepQuality.isNotBlank() && dreamSleepQuality !in listOf("1", "2", "3", "4", "5") -> error = "Sleep quality must be from 1 to 5."
+                            feature == LifelogFeature.DREAMS && dreamLucidity.isNotBlank() && dreamLucidity !in listOf("1", "2", "3", "4", "5") -> error = "Lucidity must be from 1 to 5."
                             else -> {
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
                                     .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
