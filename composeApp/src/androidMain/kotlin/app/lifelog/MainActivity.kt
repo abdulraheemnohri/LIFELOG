@@ -9,6 +9,7 @@ import android.app.AlertDialog
 import app.lifelog.media.AndroidVoiceRecorderSession
 import android.provider.Settings
 import app.lifelog.notifications.AndroidDailyReminder
+import app.lifelog.notifications.AndroidHabitReminder
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
