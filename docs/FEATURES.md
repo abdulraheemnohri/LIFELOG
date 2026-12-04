@@ -250,3 +250,13 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The goal editor exposes the reminder time; blank disables the preference. Editing the reminder preserves the habit weekday schedule, milestones, progress and user tags.
 - Domain helpers validate, read, replace and clear the reminder metadata, and malformed stored values are ignored.
 - This increment persists the per-habit preference only. Android alarm scheduling, notification actions and Windows reminder presentation are not yet wired to these per-habit values; the existing daily journal reminder remains separate.
+
+## Adaptive Android navigation and responsive layouts
+
+- Android and shared Compose UI now classify available width using compact (<600 dp), medium (600–839 dp) and expanded (≥840 dp) breakpoints.
+- Compact phones use a persistent five-destination bottom bar: Home, Journal, Goals, Mood and More. More opens the full workspace directory and Settings.
+- Medium and expanded windows use a navigation rail, keeping navigation available on tablets and foldables without consuming the bottom content area.
+- The compact bottom bar remains visible while Settings is open; More remains the route to the full workspace directory and Settings.
+- Header horizontal spacing adapts by width class (20 dp compact, 24 dp medium, 32 dp expanded).
+- Dashboard statistics use two columns on compact/medium layouts and three columns on expanded layouts to avoid squeezing labels on phones.
+- These are responsive layout and navigation changes; device QA is still required on narrow phones, landscape, split-screen, foldables and tablets. No emulator or physical-device screenshot audit is claimed by the source change alone.
