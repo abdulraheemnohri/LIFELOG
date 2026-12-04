@@ -2157,6 +2157,8 @@ private fun VaultGate(
             )
             TextButton(onClick = onCancelSetup, enabled = !busy) { Text("Not now — continue without vault") }
         }
+            }
+        }
     }
 }
 
