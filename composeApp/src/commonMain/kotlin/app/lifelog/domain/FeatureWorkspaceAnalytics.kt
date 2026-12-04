@@ -11,6 +11,14 @@ data class MoodDay(
     val moodCounts: Map<Mood, Int>
 )
 
+data class HabitDay(
+    val date: String,
+    val weekday: String,
+    val scheduled: Boolean,
+    val completed: Boolean,
+    val isToday: Boolean
+)
+
 data class HabitProgress(
     val totalCheckIns: Int,
     val currentStreak: Int,
@@ -181,6 +189,30 @@ object FeatureWorkspaceAnalytics {
             ?.removePrefix("goal-progress:")
             ?.toIntOrNull()
             ?.takeIf { it in 0..100 }
+    }
+
+    /** Returns the last seven calendar days in chronological order for a habit card. */
+    fun habitWeek(records: List<FeatureRecord>, habitId: String, today: String): List<HabitDay> {
+        val todayDate = runCatching { LocalDate.parse(today) }.getOrNull() ?: return emptyList()
+        val habit = records.firstOrNull { it.id == habitId && it.feature == LifelogFeature.GOALS }
+        val scheduledDays = habit?.let(::scheduledWeekdays).orEmpty()
+        val completedDates = records.asSequence()
+            .filter { it.feature == LifelogFeature.GOALS && isHabitCheckIn(it) && it.tags.contains("habit-checkin:$habitId") }
+            .mapNotNull { it.targetDate?.let { date -> runCatching { LocalDate.parse(date) }.getOrNull() } }
+            .filter { it <= todayDate }
+            .toSet()
+        val names = mapOf("MON" to "Mon", "TUE" to "Tue", "WED" to "Wed", "THU" to "Thu", "FRI" to "Fri", "SAT" to "Sat", "SUN" to "Sun")
+        return (6 downTo 0).map { offset ->
+            val date = todayDate.plus(kotlinx.datetime.DatePeriod(days = -offset))
+            val weekday = date.dayOfWeek.name.take(3)
+            HabitDay(
+                date = date.toString(),
+                weekday = names[weekday] ?: weekday,
+                scheduled = scheduledDays.isEmpty() || weekday in scheduledDays,
+                completed = date in completedDates,
+                isToday = date == todayDate
+            )
+        }
     }
 
     fun habitProgress(records: List<FeatureRecord>, habitId: String, today: String): HabitProgress {
