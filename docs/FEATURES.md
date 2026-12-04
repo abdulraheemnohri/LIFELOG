@@ -65,11 +65,14 @@ This document distinguishes working local functionality from roadmap items. A na
 - Record income or expense transactions with positive decimal amounts, a three-letter currency code (PKR by default) and a category.
 - Values are stored as integer minor units in encrypted record metadata to avoid floating-point rounding.
 - Income, expense and net balance summaries are calculated locally. Currency totals are never mixed.
-- Current summary is lifetime-to-date for each currency; monthly budgets, recurring transactions, bank import and currency conversion are planned, not implemented.
+- Finance overview shows lifetime income, expenses and net balance for the selected currency, plus month-specific budget, spending and remaining-budget totals. Different currencies are never mixed.
+- Add monthly budgets as separate records using the first day of the month (`YYYY-MM-01`) and a category such as Overall, Food or Bills. Budget records are not counted as income or expenses.
+- Recurring transactions, bank import, receipt OCR and currency conversion remain planned, not implemented.
 
 ### Quick notes
 - Create, edit, search and delete private notes using the shared encrypted workspace record store.
 - Notes support title, body, tags and target date; favorites and pinning are not yet implemented.
+- Tasks, finance records and notes are included in device sync only after the user explicitly enables their separate Sync options. Finance sync is opt-in because transaction values are sensitive.
 
 ### Other workspaces
 - Workspace record feature, title, body, target date, status and tags are encrypted by the local vault before repository persistence.
