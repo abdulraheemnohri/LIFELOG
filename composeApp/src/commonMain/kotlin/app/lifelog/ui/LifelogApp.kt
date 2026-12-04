@@ -259,6 +259,7 @@ fun LifelogApp(
     var compact by remember { mutableStateOf(false) }
     var accentTheme by remember { mutableStateOf("FOREST") }
     var journalSavedOnly by remember { mutableStateOf(false) }
+    var journalMoodFilter by remember { mutableStateOf("ALL") }
     var journalSortOrder by remember { mutableStateOf("newest") }
     var workspaceSorts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var workspaceGoalFilters by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -278,6 +279,7 @@ fun LifelogApp(
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET") } ?: accentTheme
             journalSavedOnly = saved["journal.savedOnly"]?.toBooleanStrictOrNull() ?: journalSavedOnly
+            journalMoodFilter = saved["journal.moodFilter"]?.takeIf { it == "ALL" || Mood.entries.any { mood -> mood.name == it } } ?: "ALL"
             journalSortOrder = saved["journal.sortOrder"]?.takeIf { it in setOf("newest", "oldest", "saved") } ?: journalSortOrder
             workspaceSorts = saved.filterKeys { it.startsWith("workspace.sort.") }
                 .mapValues { (_, value) -> value.takeIf { it in setOf("newest", "oldest", "due") } ?: "newest" }
@@ -646,7 +648,7 @@ fun LifelogApp(
                             },
                             label = "workspace-screen-transition"
                         ) { destination -> when (destination) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, journalSavedOnly, { value -> journalSavedOnly = value; persistSetting("journal.savedOnly", value) }, journalSortOrder, { value -> journalSortOrder = value; persistTextSetting("journal.sortOrder", value) }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to add attachments." else repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to record voice notes." else repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to capture videos." else repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, journalSavedOnly, { value -> journalSavedOnly = value; persistSetting("journal.savedOnly", value) }, journalMoodFilter, { value -> journalMoodFilter = value; persistTextSetting("journal.moodFilter", value) }, journalSortOrder, { value -> journalSortOrder = value; persistTextSetting("journal.sortOrder", value) }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to add attachments." else repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to record voice notes." else repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to capture videos." else repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -937,6 +939,7 @@ fun LifelogApp(
 private fun JournalScreen(
     entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit,
     showSavedOnly: Boolean, onSavedOnlyChange: (Boolean) -> Unit,
+    moodFilter: String, onMoodFilterChange: (String) -> Unit,
     sortOrder: String, onSortOrderChange: (String) -> Unit,
     onCreate: () -> Unit,
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
@@ -958,6 +961,7 @@ private fun JournalScreen(
     val motionEnabled = LocalLifelogMotion.current
     val matchingEntries = entries.filter { entry ->
         (!showSavedOnly || entry.isFavorite) &&
+            (moodFilter == "ALL" || entry.mood?.name == moodFilter) &&
             (search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) })
     }
     val filtered = when (sortOrder) {
@@ -1061,6 +1065,22 @@ private fun JournalScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
             )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(selected = moodFilter == "ALL", onClick = { onMoodFilterChange("ALL") }, label = { Text("Any mood") })
+                Mood.entries.forEach { mood ->
+                    FilterChip(
+                        selected = moodFilter == mood.name,
+                        onClick = { onMoodFilterChange(if (moodFilter == mood.name) "ALL" else mood.name) },
+                        label = { Text(mood.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                    )
+                }
+            }
         }
         item {
             Row(
