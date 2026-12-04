@@ -46,9 +46,11 @@ This document distinguishes working local functionality from roadmap items. A na
 - This is a local feed, not yet a rich media timeline or calendar integration.
 
 ### Time capsules
-- Capsule records can be created, edited and deleted with a target date.
-- Future-dated capsules are classified as sealed; their body is hidden in the capsule list, edit action is unavailable, and they are excluded from the unified timeline until the unlock date.
-- This is currently a UI visibility/status rule only. It does not encrypt capsule content at rest or prevent direct database access. It does not yet encrypt capsule contents or enforce a vault unlock gate.
+- Capsule records can be created, edited and deleted with an optional target date.
+- A shared domain rule classifies future-dated capsules as sealed; their body is hidden, editing is disabled, and they are excluded from the unified timeline until the target date arrives.
+- The unlock boundary is inclusive: a capsule becomes available on its target calendar date, using the device-local date supplied by the workspace.
+- Invalid target dates or invalid current-date input fail closed and keep the capsule sealed. Undated capsules remain available.
+- This is an application visibility rule only. It does not encrypt capsule content separately, protect against direct database access, or provide cryptographic time-locking.
 
 ### Other workspaces
 - Workspace record feature, title, body, target date, status and tags are encrypted by the local vault before repository persistence.
@@ -234,3 +236,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 ### Guided workspace capture prompts
 - New Dream, Travel, Memory, Time Capsule and Digital Legacy records offer optional starter prompts in the editor. Prompts are inserted only after the user taps the action; no content is prefilled or saved automatically.
 - Each workspace uses a context-specific body label and a larger writing field. Existing records are not modified by this UX change.
+
+
+### Home dashboard
+- LIFELOG opens to a dedicated home dashboard with live journal-entry, today-entry and active-goal summaries.
+- Quick actions provide a direct path to create a journal entry or open a workspace.
+- Workspace shortcuts cover Goals, Mood, Memories, Dreams, Travel, Time Capsules, Timeline, Insights and Digital Legacy.
+- The dashboard shows the three most recent journal entries and reuses the shared workspace hero, stat-card and empty-state components.
