@@ -323,3 +323,8 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The timeline now displays every matching event rather than silently truncating the view to the first 30 items.
 - An empty-state message explains that the search or source filter can be changed.
 - Pure common-domain filtering is covered by tests for source matching, text/date search, combined filters, and newest-first ordering.
+
+### Mood calendar day details
+- Selecting a date in the month calendar now shows the journal entries recorded on that local calendar day, including title, a short body preview, and recorded mood.
+- The date detail uses the device time zone, follows the selected day, and updates when journal records change.
+- Empty dates clearly show that no journal entries were recorded; this does not create or alter diary data.
