@@ -1544,7 +1544,7 @@ private fun FeatureScreen(
                     }
                     record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
                     val visibleTags = record.tags.filterNot {
-                        it.startsWith("habit-days:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
+                        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
@@ -1583,6 +1583,9 @@ private fun FeatureRecordDialog(
     }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
+    }
+    var habitReminderTime by remember(initial?.id) {
+        mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::habitReminderTime).orEmpty())
     }
     var error by remember { mutableStateOf<String?>(null) }
     val captureTemplate = when (feature) {
@@ -1637,6 +1640,14 @@ private fun FeatureRecordDialog(
                         singleLine = true
                     )
                     OutlinedTextField(
+                        value = habitReminderTime,
+                        onValueChange = { habitReminderTime = it.take(5); error = null },
+                        label = { Text("Habit reminder time (HH:mm, optional)") },
+                        supportingText = { Text("24-hour local time, for example 07:30. Leave blank to disable this habit reminder.") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
                         value = milestoneText,
                         onValueChange = { milestoneText = it; error = null },
                         label = { Text("Goal milestones (optional)") },
@@ -1658,9 +1669,11 @@ private fun FeatureRecordDialog(
                             targetDate.isNotBlank() && !targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> error = "Use YYYY-MM-DD for the target date."
                             habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
+                            habitReminderTime.isNotBlank() && !habitReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour time such as 07:30."
                             else -> {
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
                                     .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
+                                val reminderTag = habitReminderTime.takeIf { it.isNotBlank() }?.let { "habit-reminder:$it" }
                                 val progressTag = goalProgress.toIntOrNull()?.let { "goal-progress:$it" }
                                 val milestoneTag = runCatching {
                                     FeatureWorkspaceAnalytics.encodeGoalMilestones(
@@ -1668,7 +1681,7 @@ private fun FeatureRecordDialog(
                                     )
                                 }.getOrElse { error = it.message ?: "Check milestone format."; null }
                                 if (milestoneText.isNotBlank() && milestoneTag == null) return@Button
-                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, progressTag, milestoneTag)).joinToString(", "))
+                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag)).joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
