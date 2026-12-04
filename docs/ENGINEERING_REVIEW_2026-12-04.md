@@ -10,7 +10,7 @@ The repository has meaningful working functionality; remaining work is concentra
 
 - Dashboard-first startup; the vault is optional rather than a mandatory first-run passphrase gate.
 - Journal CRUD, search, mood, tags, favorites, local insights and unified timeline.
-- Goals with progress, milestones, weekly habit schedule, check-ins, streaks and Android per-habit daily alarms.
+- Goals with progress, milestones, weekly habit schedule, check-ins, streaks, Android per-habit daily alarms and Windows per-habit weekday-aware system-tray reminders while the desktop app is running.
 - Mood calendar navigation, selected-day entry detail and intensity tint.
 - Time-capsule app-level visibility rules, with future capsule content hidden in the UI and timeline. This is not cryptographic time-locking.
 - Android encrypted attachment storage, import/list/preview/delete, document open/share through a private provider, voice/video capture/import, and encrypted archive backup/restore.
@@ -53,7 +53,7 @@ The repository has meaningful working functionality; remaining work is concentra
 ## Recommended next sequence
 
 1. Close and verify the current Dream metadata CI runs; fix any Android/desktop failures before more feature commits.
-2. Add tests and UX for reminder permission denial, cancellation on habit deletion, time changes, timezone/DST and notification privacy; then add Windows reminder parity.
+2. Complete Android reminder permission/cancellation/time-change and timezone/DST QA; validate Windows system-tray behavior on Windows 10/11 and decide whether an opt-in startup task is warranted.
 3. Build a release-gate test suite for vault migration/backup/restore/recovery, with interruption and corrupted-archive cases.
 4. Implement Windows authenticated sync interoperability and a clear conflict/recovery UI before adding automatic sync.
 5. Deliver one complete specialized workflow at a time (Memories first, then Travel, then Legacy), including tests, accessibility and documentation.
