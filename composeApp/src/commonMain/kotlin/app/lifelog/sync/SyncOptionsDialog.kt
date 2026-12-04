@@ -32,6 +32,9 @@ private val syncDefaults = mapOf(
     "sync.content.capsules" to "true",
     "sync.content.travel" to "true",
     "sync.content.dreams" to "true",
+    "sync.content.tasks" to "false",
+    "sync.content.finances" to "false",
+    "sync.content.notes" to "false",
     "sync.content.settings" to "false",
     "sync.content.attachments" to "false",
     "sync.conflictPolicy" to "Keep both copies",
@@ -97,6 +100,9 @@ fun SyncOptionsDialog(
                 SyncSwitch("Time capsules", "Locked/unlock-date capsule records.", values, "sync.content.capsules", onSave)
                 SyncSwitch("Travel diary", "Travel records and notes.", values, "sync.content.travel", onSave)
                 SyncSwitch("Dream journal", "Dream records and notes.", values, "sync.content.dreams", onSave)
+                SyncSwitch("Tasks & reminders", "Task titles, due dates, priority and progress. Opt-in because reminders are device-local.", values, "sync.content.tasks", onSave)
+                SyncSwitch("Income & expenses", "Financial transaction records and amounts. Opt-in for privacy.", values, "sync.content.finances", onSave)
+                SyncSwitch("Quick notes", "Private notes, tags and categories.", values, "sync.content.notes", onSave)
                 SyncSwitch("App settings", "Appearance and non-secret preferences.", values, "sync.content.settings", onSave)
                 SyncSwitch("Other attachments", "Additional files and related metadata.", values, "sync.content.attachments", onSave)
                 HorizontalDivider()
