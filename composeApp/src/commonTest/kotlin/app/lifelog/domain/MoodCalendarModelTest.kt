@@ -23,6 +23,16 @@ class MoodCalendarModelTest {
     }
 
     @Test
+    fun mapsMoodEntryCountToHeatmapIntensityTiers() {
+        assertEquals(0, MoodCalendarModel.intensityLevel(-1))
+        assertEquals(0, MoodCalendarModel.intensityLevel(0))
+        assertEquals(1, MoodCalendarModel.intensityLevel(1))
+        assertEquals(2, MoodCalendarModel.intensityLevel(2))
+        assertEquals(3, MoodCalendarModel.intensityLevel(3))
+        assertEquals(3, MoodCalendarModel.intensityLevel(12))
+    }
+
+    @Test
     fun shiftsByMultipleMonthsAndAcrossLeapFebruary() {
         assertEquals(2024 to Month.MARCH, MoodCalendarModel.shift(2024, Month.JANUARY, 2))
         assertEquals(2024 to Month.FEBRUARY, MoodCalendarModel.shift(2024, Month.MARCH, -1))
