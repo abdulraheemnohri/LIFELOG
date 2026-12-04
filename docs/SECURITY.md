@@ -108,3 +108,8 @@ The Android Activity forwards user interaction and `onStop` events to the shared
 ## Encrypted backup verification
 
 AndroidSyncArchiveService.verifyEncryptedBackup() decrypts the supplied archive in memory, authenticates its AES-GCM envelope, parses the complete LIFEARCH payload with the same bounds/identity/reference checks used by restore, and returns export time plus diary, workspace and attachment counts/bytes. It never writes to the destination repository. The caller-supplied backup passphrase and decrypted attachment buffers are cleared when the operation completes. A successful preflight is not a guarantee of sufficient free storage, successful filesystem writes, or a complete rollback after process termination; keep a second independent backup and test restore on a spare device.
+
+
+## Backup restore failure handling
+
+Android encrypted backup restore is additive: existing diary records, workspace records and attachment IDs are not overwritten. If attachment restoration fails after new records have been inserted, LIFELOG attempts to delete every attachment and record created by that restore, in reverse insertion order. Cleanup continues after an individual deletion fails; cleanup failures are attached to the reported restore exception, which explicitly warns when rollback is incomplete. This is compensating rollback, not a single ACID transaction across Room and encrypted file storage. A process kill, device shutdown, storage failure or concurrent writer can still interrupt cleanup. Keep a second independent backup and verify recovery on a spare device before relying on a backup as the sole copy.
