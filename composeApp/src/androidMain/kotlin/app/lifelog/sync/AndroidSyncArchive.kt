@@ -7,6 +7,7 @@ import app.lifelog.domain.LifelogFeature
 import app.lifelog.domain.Mood
 import app.lifelog.security.AndroidAttachmentBackupItem
 import app.lifelog.security.AndroidAttachmentRepository
+import app.lifelog.security.AndroidBackupRestoreRepository
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
@@ -131,7 +132,7 @@ class AndroidSyncArchiveService {
         repository: DiaryRepository,
         encryptedBackup: ByteArray,
         backupPassphrase: CharArray,
-        attachmentRepository: AndroidAttachmentRepository? = null
+        attachmentRepository: AndroidBackupRestoreRepository? = null
     ): SyncImportResult {
         val snapshot = try {
             val plain = SyncArchiveCrypto.decrypt(encryptedBackup, backupPassphrase)
@@ -147,10 +148,14 @@ class AndroidSyncArchiveService {
             require(snapshot.attachments.isEmpty() || attachmentRepository != null) {
                 "This backup contains attachments. Restore it while the unlocked Android vault is available."
             }
+            val preRestoreEntryIds = repository.listEntries().mapTo(hashSetOf()) { it.id }
+            val preRestoreFeatureIds = repository.listFeatureRecords().mapTo(hashSetOf()) { it.id }
             val records = importSnapshot(repository, snapshot, applySyncSelection = false)
             if (snapshot.attachments.isEmpty()) return records
             val activeAttachmentRepository = requireNotNull(attachmentRepository)
             val conflictingParents = records.conflictingRecordIds.toSet()
+            val importedEntryIds = snapshot.entries.map { it.id }.filterNot { it in preRestoreEntryIds }
+            val importedFeatureIds = snapshot.featureRecords.map { it.id }.filterNot { it in preRestoreFeatureIds }
             val importedIds = mutableListOf<String>()
             val conflicts = mutableListOf<String>()
             var unchanged = 0
@@ -170,12 +175,18 @@ class AndroidSyncArchiveService {
             } catch (failure: Throwable) {
                 val rollbackFailures = mutableListOf<Throwable>()
                 importedIds.asReversed().forEach { id ->
-                    runCatching { activeAttachmentRepository.delete(id) }.onFailure { rollbackFailures += it }
+                    runCatching { activeAttachmentRepository.delete(id) }.onFailure(rollbackFailures::add)
+                }
+                importedFeatureIds.asReversed().forEach { id ->
+                    runCatching { repository.deleteFeatureRecord(id) }.onFailure(rollbackFailures::add)
+                }
+                importedEntryIds.asReversed().forEach { id ->
+                    runCatching { repository.deleteEntry(id) }.onFailure(rollbackFailures::add)
                 }
                 rollbackFailures.forEach(failure::addSuppressed)
                 throw IllegalStateException(
-                    if (rollbackFailures.isEmpty()) "Attachment restore failed. Newly restored attachments were rolled back."
-                    else "Attachment restore failed and rollback was incomplete; review local attachments before retrying.",
+                    if (rollbackFailures.isEmpty()) "Backup restore failed. Newly imported records and attachments were rolled back."
+                    else "Backup restore failed and rollback was incomplete; ${rollbackFailures.size} cleanup operation(s) failed. Review local records and attachments before retrying.",
                     failure
                 )
             }
