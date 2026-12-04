@@ -496,16 +496,16 @@ fun LifelogApp(
                     if (useNavigationRail) {
                         NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                             Spacer(Modifier.height(12.dp))
-                            NavigationRailItem(selected = dashboardOpen && !showSettings, onClick = { showSettings = false; dashboardOpen = true }, icon = { Text("⌂") }, label = { Text("Home") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = dashboardOpen && !showSettings, onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = true }, icon = { Text("⌂") }, label = { Text("Home") }, alwaysShowLabel = false)
                             Text("L", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp))
-                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.JOURNAL, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.JOURNAL }, icon = { Text("✎") }, label = { Text("Journal") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.MEMORIES, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.MEMORIES }, icon = { Text("▧") }, label = { Text("Memories") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.MOOD, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.MOOD }, icon = { Text("♥") }, label = { Text("Mood") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.TIMELINE, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.TIMELINE }, icon = { Text("◷") }, label = { Text("Timeline") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.INSIGHTS, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.INSIGHTS }, icon = { Text("▥") }, label = { Text("Insights") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.JOURNAL, onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = false; selected = LifelogFeature.JOURNAL }, icon = { Text("✎") }, label = { Text("Journal") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.MEMORIES, onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = false; selected = LifelogFeature.MEMORIES }, icon = { Text("▧") }, label = { Text("Memories") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.MOOD, onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = false; selected = LifelogFeature.MOOD }, icon = { Text("♥") }, label = { Text("Mood") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.TIMELINE, onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = false; selected = LifelogFeature.TIMELINE }, icon = { Text("◷") }, label = { Text("Timeline") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.INSIGHTS, onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = false; selected = LifelogFeature.INSIGHTS }, icon = { Text("▥") }, label = { Text("Insights") }, alwaysShowLabel = false)
                             NavigationRailItem(selected = moreMenuOpen, onClick = { moreMenuOpen = true }, icon = { Text("☰") }, label = { Text("More") }, alwaysShowLabel = false)
                             Spacer(Modifier.weight(1f))
-                            NavigationRailItem(selected = showSettings, onClick = { showSettings = true }, icon = { Text("⚙") }, label = { Text("Settings") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = showSettings, onClick = { moreMenuOpen = false; showSettings = true }, icon = { Text("⚙") }, label = { Text("Settings") }, alwaysShowLabel = false)
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -524,7 +524,7 @@ fun LifelogApp(
                                 label = "brand-mark-scale"
                             )
                             Surface(
-                                modifier = Modifier.size(44.dp).clickable { showSettings = false; dashboardOpen = true }.graphicsLayer {
+                                modifier = Modifier.size(44.dp).clickable { showSettings = false; moreMenuOpen = false; dashboardOpen = true }.graphicsLayer {
                                     scaleX = brandScale
                                     scaleY = brandScale
                                 },
@@ -799,7 +799,7 @@ fun LifelogApp(
                         ) {
                             NavigationBarItem(
                                 selected = dashboardOpen && !showSettings,
-                                onClick = { showSettings = false; dashboardOpen = true },
+                                onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = true },
                                 icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
                                 label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
                                 alwaysShowLabel = true
@@ -812,7 +812,7 @@ fun LifelogApp(
                             )
                             NavigationBarItem(
                                 selected = dashboardOpen && !showSettings,
-                                onClick = { showSettings = false; dashboardOpen = true },
+                                onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = true },
                                 icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
                                 label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
                                 alwaysShowLabel = true
@@ -828,7 +828,7 @@ fun LifelogApp(
                                 )
                                 NavigationBarItem(
                                     selected = !showSettings && !dashboardOpen && selected == feature,
-                                    onClick = { showSettings = false; dashboardOpen = false; selected = feature },
+                                    onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = false; selected = feature },
                                     icon = {
                                         Text(symbol, style = MaterialTheme.typography.titleLarge, modifier = Modifier.graphicsLayer {
                                             scaleX = iconScale
