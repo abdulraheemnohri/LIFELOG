@@ -145,6 +145,21 @@ LIFELOG is a personal life-recording workspace. It combines a private journal wi
 - Timeline items link to their source records and respect capsule visibility rules.
 - No mood diagnosis, behavioral profiling or external analytics.
 
+### 4.10 Tasks and reminders
+- Create tasks with due dates, priority, details and 0–100% progress.
+- Surface active, completed and overdue totals with completion progress.
+- Android one-shot reminders use local alarms and generic private notifications; Windows reminders remain a future parity item.
+
+### 4.11 Income, expenses and budgets
+- Record positive amounts as integer minor units with currency code and category.
+- Show income, expenses and net balance without mixing currencies.
+- Support monthly category budgets and compare recorded monthly expenses with budget totals.
+- Bank imports, recurring transactions, exchange-rate conversion and receipt OCR remain planned.
+
+### 4.12 Quick notes
+- Private title/body notes with tags, search and edit/delete actions.
+- Keep notes local and encrypted through the shared workspace-record repository.
+
 ## 5. Settings catalogue
 
 Settings should be grouped into searchable sections. Every persisted preference needs a stable key, default, validation and migration behavior.
