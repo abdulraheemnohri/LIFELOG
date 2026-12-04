@@ -2354,7 +2354,12 @@ private fun AccentThemeChoice(selected: String, onChange: (String) -> Unit) {
 private fun SettingToggle(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val motionEnabled = LocalLifelogMotion.current
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(23.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.animateContentSize(
             animationSpec = if (motionEnabled) spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
@@ -2362,8 +2367,15 @@ private fun SettingToggle(title: String, detail: String, checked: Boolean, onCha
             ) else snap()
         )
     ) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(12.dp))
             Switch(checked = checked, onCheckedChange = onChange)
         }
     }
@@ -2482,7 +2494,12 @@ private fun SettingChoice(
 private fun SettingRow(title: String, detail: String) {
     val motionEnabled = LocalLifelogMotion.current
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(23.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.animateContentSize(
             animationSpec = if (motionEnabled) spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
@@ -2490,9 +2507,9 @@ private fun SettingRow(title: String, detail: String) {
             ) else snap()
         )
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodySmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
