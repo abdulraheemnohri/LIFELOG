@@ -306,11 +306,24 @@ object FeatureWorkspaceAnalytics {
     private fun isHabitCheckIn(record: FeatureRecord): Boolean =
         record.tags.any { it.startsWith("habit-checkin:") }
 
+    /**
+     * Returns true when a capsule must remain hidden.
+     *
+     * Invalid stored dates fail closed: without a valid unlock date, the app
+     * cannot safely decide that the capsule is ready to reveal.
+     * This is an application visibility rule, not a cryptographic access-control boundary.
+     */
+    fun isCapsuleSealed(record: FeatureRecord, today: String): Boolean {
+        if (record.feature != LifelogFeature.CAPSULES) return false
+        val unlockDate = record.targetDate ?: return false
+        val currentDate = runCatching { LocalDate.parse(today) }.getOrNull() ?: return true
+        val parsedUnlockDate = runCatching { LocalDate.parse(unlockDate) }.getOrNull() ?: return true
+        return parsedUnlockDate > currentDate
+    }
+
     fun capsules(records: List<FeatureRecord>, today: String): CapsuleAvailability {
         val capsules = records.filter { it.feature == LifelogFeature.CAPSULES }
-        val sealed = capsules.filter { record ->
-            record.targetDate?.let { isAfter(it, today) } == true
-        }
+        val sealed = capsules.filter { isCapsuleSealed(it, today) }
         return CapsuleAvailability(
             available = capsules - sealed.toSet(),
             sealed = sealed
@@ -324,8 +337,7 @@ object FeatureWorkspaceAnalytics {
         val workspaceItems = records
             .filterNot { record ->
                 isHabitCheckIn(record) ||
-                    (record.feature == LifelogFeature.CAPSULES &&
-                        record.targetDate?.let { isAfter(it, today) } == true)
+                    isCapsuleSealed(record, today)
             }
             .map {
             TimelineItem(it.id, it.title, it.body, it.createdAt.toString(), it.feature.label)
