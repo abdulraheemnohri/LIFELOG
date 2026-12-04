@@ -30,7 +30,9 @@ This document distinguishes working local functionality from roadmap items. A na
 ### Mood tracker
 - Journal moods are grouped by recorded calendar date.
 - Per-day entry counts and mood distributions are shown locally.
-- This is not yet a dedicated mood-only record, calendar heatmap or reminder system.
+- Month navigation supports previous/next and a one-tap Today shortcut that resets the month and selected date to the current local day.
+- Month shifts support multi-month deltas and year boundaries; unit tests cover year rollover and leap-February navigation.
+- This is not yet a dedicated mood-only record or reminder system.
 
 ### Life timeline
 - Combines journal entries and workspace records from all modules.
