@@ -1694,6 +1694,17 @@ private fun FeatureScreen(
                         it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
+                    if (feature == LifelogFeature.DREAMS) {
+                        val sleepRating = FeatureWorkspaceAnalytics.dreamSleepQuality(record)
+                        val lucidityRating = FeatureWorkspaceAnalytics.dreamLucidity(record)
+                        if (sleepRating != null || lucidityRating != null) {
+                            Text(
+                                listOfNotNull(sleepRating?.let { "Sleep $it/5" }, lucidityRating?.let { "Lucidity $it/5" }).joinToString(" · "),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                         if (feature == LifelogFeature.GOALS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")) {
                             TextButton(onClick = { onUpdate(record.copy(status = "DONE")) }) { Text("Mark complete") }
@@ -1726,7 +1737,8 @@ private fun FeatureRecordDialog(
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::goalMilestoneEditorText).orEmpty())
     }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot {
-        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
+        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") ||
+            it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
     }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
