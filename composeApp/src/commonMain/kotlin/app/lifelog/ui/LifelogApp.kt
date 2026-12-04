@@ -114,6 +114,7 @@ fun LifelogApp(
     onManageAttachmentStorage: (VaultEncryptedDiaryRepository, (String) -> Unit) -> Unit = { _, done -> done("Attachment storage management is unavailable on this platform.") }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
+    var dashboardOpen by remember { mutableStateOf(true) }
     var moreMenuOpen by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -438,12 +439,13 @@ fun LifelogApp(
                     if (wide) {
                         NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                             Spacer(Modifier.height(12.dp))
+                            NavigationRailItem(selected = dashboardOpen && !showSettings, onClick = { showSettings = false; dashboardOpen = true }, icon = { Text("⌂") }, label = { Text("Home") }, alwaysShowLabel = false)
                             Text("L", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp))
-                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.JOURNAL, onClick = { showSettings = false; selected = LifelogFeature.JOURNAL }, icon = { Text("✎") }, label = { Text("Journal") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.MEMORIES, onClick = { showSettings = false; selected = LifelogFeature.MEMORIES }, icon = { Text("▧") }, label = { Text("Memories") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.MOOD, onClick = { showSettings = false; selected = LifelogFeature.MOOD }, icon = { Text("♥") }, label = { Text("Mood") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.TIMELINE, onClick = { showSettings = false; selected = LifelogFeature.TIMELINE }, icon = { Text("◷") }, label = { Text("Timeline") }, alwaysShowLabel = false)
-                            NavigationRailItem(selected = !showSettings && selected == LifelogFeature.INSIGHTS, onClick = { showSettings = false; selected = LifelogFeature.INSIGHTS }, icon = { Text("▥") }, label = { Text("Insights") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.JOURNAL, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.JOURNAL }, icon = { Text("✎") }, label = { Text("Journal") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.MEMORIES, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.MEMORIES }, icon = { Text("▧") }, label = { Text("Memories") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.MOOD, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.MOOD }, icon = { Text("♥") }, label = { Text("Mood") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.TIMELINE, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.TIMELINE }, icon = { Text("◷") }, label = { Text("Timeline") }, alwaysShowLabel = false)
+                            NavigationRailItem(selected = !dashboardOpen && !showSettings && selected == LifelogFeature.INSIGHTS, onClick = { showSettings = false; dashboardOpen = false; selected = LifelogFeature.INSIGHTS }, icon = { Text("▥") }, label = { Text("Insights") }, alwaysShowLabel = false)
                             Spacer(Modifier.weight(1f))
                             NavigationRailItem(selected = showSettings, onClick = { showSettings = true }, icon = { Text("⚙") }, label = { Text("Settings") }, alwaysShowLabel = false)
                         }
@@ -462,7 +464,7 @@ fun LifelogApp(
                                 label = "brand-mark-scale"
                             )
                             Surface(
-                                modifier = Modifier.size(46.dp).graphicsLayer {
+                                modifier = Modifier.size(46.dp).clickable { showSettings = false; dashboardOpen = true }.graphicsLayer {
                                     scaleX = brandScale
                                     scaleY = brandScale
                                 },
@@ -616,6 +618,12 @@ fun LifelogApp(
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
                         )
+                        } else if (dashboardOpen) {
+                            DashboardScreen(entries.toList(), featureRecords.toList(), wide,
+                                onOpenJournal = { dashboardOpen = false; selected = LifelogFeature.JOURNAL },
+                                onCreateEntry = { dashboardOpen = false; selected = LifelogFeature.JOURNAL; editing = null; ocrDraftText = ""; editorOpen = true },
+                                onOpenFeature = { feature -> dashboardOpen = false; selected = feature }
+                            )
                         } else AnimatedContent(
                             targetState = selected,
                             transitionSpec = {
@@ -701,7 +709,7 @@ fun LifelogApp(
                             )
                             nav.forEach { feature ->
                                 val iconScale by animateFloatAsState(
-                                    targetValue = if (motionEnabled && !showSettings && selected == feature) 1.12f else 1f,
+                                    targetValue = if (motionEnabled && !showSettings && !dashboardOpen && selected == feature) 1.12f else 1f,
                                     animationSpec = if (motionEnabled) spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
                                         stiffness = Spring.StiffnessMediumLow
@@ -709,8 +717,8 @@ fun LifelogApp(
                                     label = "bottom-nav-icon"
                                 )
                                 NavigationBarItem(
-                                    selected = !showSettings && selected == feature,
-                                    onClick = { showSettings = false; selected = feature },
+                                    selected = !showSettings && !dashboardOpen && selected == feature,
+                                    onClick = { showSettings = false; dashboardOpen = false; selected = feature },
                                     icon = {
                                         Text(
                                             symbols[feature] ?: "•",
@@ -726,7 +734,7 @@ fun LifelogApp(
                                 )
                             }
                             val moreIconScale by animateFloatAsState(
-                                targetValue = if (motionEnabled && !showSettings && selected !in nav) 1.12f else 1f,
+                                targetValue = if (motionEnabled && !showSettings && !dashboardOpen && selected !in nav) 1.12f else 1f,
                                 animationSpec = if (motionEnabled) spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
                                     stiffness = Spring.StiffnessMediumLow
@@ -734,7 +742,7 @@ fun LifelogApp(
                                 label = "bottom-nav-more-scale"
                             )
                             NavigationBarItem(
-                                selected = !showSettings && selected !in nav,
+                                selected = !showSettings && !dashboardOpen && selected !in nav,
                                 onClick = { moreMenuOpen = true },
                                 icon = {
                                     Text(
@@ -758,7 +766,8 @@ fun LifelogApp(
     }
     if (moreMenuOpen) MoreNavigationDialog(
         currentFeature = selected,
-        onFeature = { feature -> selected = feature; showSettings = false; moreMenuOpen = false },
+        onFeature = { feature -> selected = feature; dashboardOpen = false; showSettings = false; moreMenuOpen = false },
+        onHome = { dashboardOpen = true; showSettings = false; moreMenuOpen = false },
         onSettings = { showSettings = true; moreMenuOpen = false },
         onDismiss = { moreMenuOpen = false }
     )
@@ -2259,6 +2268,7 @@ private fun BackupPassphraseDialog(
 private fun MoreNavigationDialog(
     currentFeature: LifelogFeature,
     onFeature: (LifelogFeature) -> Unit,
+    onHome: () -> Unit,
     onSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -2270,6 +2280,7 @@ private fun MoreNavigationDialog(
                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("⌂  Home", modifier = Modifier.fillMaxWidth()) }
                 LifelogFeature.values().forEach { feature ->
                     TextButton(
                         onClick = { onFeature(feature) },
@@ -2298,4 +2309,63 @@ private fun moodCalendarColor(mood: Mood): androidx.compose.ui.graphics.Color = 
     Mood.NEUTRAL -> androidx.compose.ui.graphics.Color(0xFFE8EAE6)
     Mood.LOW -> androidx.compose.ui.graphics.Color(0xFFE5E5F4)
     Mood.DIFFICULT -> androidx.compose.ui.graphics.Color(0xFFF3DDDA)
+}
+
+
+@Composable
+private fun DashboardScreen(
+    entries: List<DiaryEntry>,
+    records: List<FeatureRecord>,
+    wide: Boolean,
+    onOpenJournal: () -> Unit,
+    onCreateEntry: () -> Unit,
+    onOpenFeature: (LifelogFeature) -> Unit
+) {
+    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+    val todayEntries = entries.count { it.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() == today }
+    val activeGoals = records.count { it.feature == LifelogFeature.GOALS && it.status !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED") }
+    val recentEntries = entries.sortedByDescending { it.createdAt }.take(3)
+    val workspaces = listOf(LifelogFeature.GOALS, LifelogFeature.MOOD, LifelogFeature.MEMORIES, LifelogFeature.DREAMS, LifelogFeature.TRAVEL, LifelogFeature.CAPSULES, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS, LifelogFeature.LEGACY)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("YOUR LIFE, IN ONE PLACE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text("Welcome to LIFELOG", style = MaterialTheme.typography.headlineMedium)
+        Text("A private overview of the moments, plans and progress you choose to keep.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        WorkspaceHero(title = "Make today count", subtitle = "Capture a thought, check in with a habit, or revisit a meaningful moment.", itemCount = entries.size + records.size, primaryActionLabel = "Write an entry", onPrimaryAction = onCreateEntry, secondaryActionLabel = "Open journal", onSecondaryAction = onOpenJournal)
+        Text("YOUR OVERVIEW", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            InsightStatCard("Journal entries", entries.size.toString(), "Saved moments", Modifier.weight(1f))
+            InsightStatCard("Today", todayEntries.toString(), "Entries written", Modifier.weight(1f))
+            InsightStatCard("Active goals", activeGoals.toString(), "Still in progress", Modifier.weight(1f))
+        }
+        Text("EXPLORE YOUR WORKSPACES", style = MaterialTheme.typography.labelLarge)
+        workspaces.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                pair.forEach { feature ->
+                    Card(modifier = Modifier.weight(1f).clickable { onOpenFeature(feature) }, shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(feature.label, style = MaterialTheme.typography.titleSmall)
+                            Text(feature.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("RECENT JOURNAL", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenJournal) { Text("View all") }
+        }
+        if (recentEntries.isEmpty()) {
+            WorkspaceEmptyState("Your story starts here", "Write your first entry. It stays on this device unless you choose to sync or export it.", "Create first entry", onCreateEntry)
+        } else recentEntries.forEach { entry ->
+            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenJournal)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.title.ifBlank { "Untitled entry" }, style = MaterialTheme.typography.titleMedium)
+                    Text(entry.body.take(140), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(entry.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
 }
