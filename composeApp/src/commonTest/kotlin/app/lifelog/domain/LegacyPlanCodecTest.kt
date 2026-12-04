@@ -40,6 +40,20 @@ class LegacyPlanCodecTest {
     }
 
     @Test
+    fun bodyEncoderRoundTripsReservedCharactersAndRejectsControlCharacters() {
+        val body = LegacyPlanCodec.encodeBody(
+            "Existing narrative",
+            LegacyPlan(recipientName = "A+B", recipientContact = "a@example.com", instructions = "Line 1\n100% ready")
+        )
+        val parsed = LegacyPlanCodec.read(record().copy(body = body))
+        assertEquals("A+B", parsed?.recipientName)
+        assertEquals("Line 1\n100% ready", parsed?.instructions)
+        assertFailsWith<IllegalArgumentException> {
+            LegacyPlanCodec.encodeBody("Note", LegacyPlan(instructions = "bad\\u0001value"))
+        }
+    }
+
+    @Test
     fun rejectsOtherFeaturesAndNeverAllowsAutomaticRelease() {
         assertFailsWith<IllegalArgumentException> {
             LegacyPlanCodec.update(record().copy(feature = LifelogFeature.MEMORIES), LegacyPlan())
