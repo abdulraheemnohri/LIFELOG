@@ -27,6 +27,9 @@ It explains the architecture, Android and Windows app workflows, setup/configura
 
 - Journal CRUD, search, mood, tags and favorites.
 - Local deterministic Life Insights, mood summaries, timeline and goal/workspace summaries.
+- Tasks with due dates, priorities, progress tracking and Android local reminders.
+- Income, expenses and monthly budgets with exact minor-unit arithmetic and per-currency summaries.
+- Private quick notes with tags and search.
 - Optional vault: first launch opens the dashboard; enabling a passphrase later encrypts existing diary/workspace records.
 - Vault passphrase unlock and encrypted diary/workspace payloads when protection is enabled.
 - Android encrypted attachment import/storage, image preview, voice/video capture import, encrypted backup/restore, biometric unlock, reminders and local OCR.
