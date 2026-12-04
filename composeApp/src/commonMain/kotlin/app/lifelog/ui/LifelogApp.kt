@@ -357,10 +357,10 @@ fun LifelogApp(
             secondary = androidx.compose.ui.graphics.Color(0xFFD2C4A7),
             tertiary = androidx.compose.ui.graphics.Color(0xFFB9C9E8),
             background = androidx.compose.ui.graphics.Color(0xFF101713),
-            surface = androidx.compose.ui.graphics.Color(0xFF18221C),
-            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF25332B),
+            surface = androidx.compose.ui.graphics.Color(0xFF18211C),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF26342C),
             onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFB8C8BD),
-            outline = androidx.compose.ui.graphics.Color(0xFF53645A)
+            outline = androidx.compose.ui.graphics.Color(0xFF526257)
         )
     } else {
         lightColorScheme(
@@ -370,11 +370,11 @@ fun LifelogApp(
             onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF153B29),
             secondary = androidx.compose.ui.graphics.Color(0xFF826B45),
             tertiary = androidx.compose.ui.graphics.Color(0xFF526A91),
-            background = androidx.compose.ui.graphics.Color(0xFFF6F7F3),
-            surface = androidx.compose.ui.graphics.Color(0xFFFFFEFA),
-            surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE9EEE8),
-            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF5E6B62),
-            outline = androidx.compose.ui.graphics.Color(0xFFB8C4BA)
+            background = androidx.compose.ui.graphics.Color(0xFFF4F3EE),
+            surface = androidx.compose.ui.graphics.Color(0xFFFFFEFC),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFFEAEDE7),
+            onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF5C685F),
+            outline = androidx.compose.ui.graphics.Color(0xFFBBC5BC)
         )
     }
     val appShapes = Shapes(
@@ -471,7 +471,9 @@ fun LifelogApp(
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = contentHorizontalPadding, vertical = 14.dp),
+                            Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                                .padding(horizontal = contentHorizontalPadding, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val brandScale by animateFloatAsState(
@@ -483,7 +485,7 @@ fun LifelogApp(
                                 label = "brand-mark-scale"
                             )
                             Surface(
-                                modifier = Modifier.size(46.dp).clickable { showSettings = false; dashboardOpen = true }.graphicsLayer {
+                                modifier = Modifier.size(44.dp).clickable { showSettings = false; dashboardOpen = true }.graphicsLayer {
                                     scaleX = brandScale
                                     scaleY = brandScale
                                 },
@@ -491,19 +493,19 @@ fun LifelogApp(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("L", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text("✦", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    if (showSettings) "PERSONALIZE YOUR SPACE" else "YOUR PRIVATE SPACE",
+                                    if (showSettings) "PERSONALIZE YOUR SPACE" else "YOUR PERSONAL SPACE",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.headlineSmall)
+                                Text(if (showSettings) "Settings" else "LIFELOG", style = MaterialTheme.typography.titleLarge)
                                 Text(
-                                    if (repository == null) "Preparing your local space…" else if (vaultConfigured) "Private · encrypted · stored on this device" else "Local mode · vault optional",
+                                    if (repository == null) "Preparing your private space…" else if (vaultConfigured) "Encrypted on this device" else "Private local storage",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -744,62 +746,44 @@ fun LifelogApp(
                                 alwaysShowLabel = true
                             )
                             val nav = listOf(
-                                LifelogFeature.JOURNAL,
-                                LifelogFeature.GOALS,
-                                LifelogFeature.MOOD
+                                Triple("Home", "⌂", LifelogFeature.JOURNAL),
+                                Triple("Journal", "✎", LifelogFeature.JOURNAL),
+                                Triple("Goals", "◎", LifelogFeature.GOALS),
+                                Triple("Mood", "♡", LifelogFeature.MOOD)
                             )
-                            val symbols = mapOf(
-                                LifelogFeature.JOURNAL to "✎",
-                                LifelogFeature.GOALS to "✓",
-                                LifelogFeature.MOOD to "♡"
+                            NavigationBarItem(
+                                selected = dashboardOpen && !showSettings,
+                                onClick = { showSettings = false; dashboardOpen = true },
+                                icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
+                                label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
+                                alwaysShowLabel = true
                             )
-                            nav.forEach { feature ->
+                            nav.drop(1).forEach { (label, symbol, feature) ->
                                 val iconScale by animateFloatAsState(
-                                    targetValue = if (motionEnabled && !showSettings && !dashboardOpen && selected == feature) 1.12f else 1f,
+                                    targetValue = if (motionEnabled && !showSettings && !dashboardOpen && selected == feature) 1.10f else 1f,
                                     animationSpec = if (motionEnabled) spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
                                         stiffness = Spring.StiffnessMediumLow
                                     ) else snap(),
-                                    label = "bottom-nav-icon"
+                                    label = "bottom-nav-icon-$label"
                                 )
                                 NavigationBarItem(
                                     selected = !showSettings && !dashboardOpen && selected == feature,
                                     onClick = { showSettings = false; dashboardOpen = false; selected = feature },
                                     icon = {
-                                        Text(
-                                            symbols[feature] ?: "•",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            modifier = Modifier.graphicsLayer {
-                                                scaleX = iconScale
-                                                scaleY = iconScale
-                                            }
-                                        )
+                                        Text(symbol, style = MaterialTheme.typography.titleLarge, modifier = Modifier.graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        })
                                     },
-                                    label = { Text(feature.label.substringBefore(' ').replace("&", ""), style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                                     alwaysShowLabel = true
                                 )
                             }
-                            val moreIconScale by animateFloatAsState(
-                                targetValue = if (motionEnabled && !showSettings && !dashboardOpen && selected !in nav) 1.12f else 1f,
-                                animationSpec = if (motionEnabled) spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ) else snap(),
-                                label = "bottom-nav-more-scale"
-                            )
                             NavigationBarItem(
-                                selected = !dashboardOpen && (showSettings || selected !in nav),
+                                selected = !dashboardOpen && (showSettings || selected !in nav.drop(1).map { it.third }),
                                 onClick = { moreMenuOpen = true },
-                                icon = {
-                                    Text(
-                                        "☰",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        modifier = Modifier.graphicsLayer {
-                                            scaleX = moreIconScale
-                                            scaleY = moreIconScale
-                                        }
-                                    )
-                                },
+                                icon = { Text("•••", style = MaterialTheme.typography.titleMedium) },
                                 label = { Text("More", style = MaterialTheme.typography.labelSmall) },
                                 alwaysShowLabel = true
                             )
