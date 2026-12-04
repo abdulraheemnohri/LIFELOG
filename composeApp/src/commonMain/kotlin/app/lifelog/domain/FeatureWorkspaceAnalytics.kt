@@ -91,6 +91,25 @@ object FeatureWorkspaceAnalytics {
         )
     }
 
+    /** Optional per-habit reminder metadata stored as habit-reminder:HH:mm. */
+    fun habitReminderTime(record: FeatureRecord): String? {
+        if (record.feature != LifelogFeature.GOALS || isHabitCheckIn(record)) return null
+        return record.tags.firstOrNull { it.startsWith("habit-reminder:") }
+            ?.removePrefix("habit-reminder:")
+            ?.takeIf(::isValidReminderTime)
+    }
+
+    /** Replaces only reminder metadata; unrelated tags are preserved. */
+    fun withHabitReminderTime(record: FeatureRecord, time: String?): FeatureRecord {
+        require(record.feature == LifelogFeature.GOALS && !isHabitCheckIn(record)) { "Reminders can only be configured on habit records." }
+        require(time == null || isValidReminderTime(time)) { "Reminder time must use 24-hour HH:mm format." }
+        val tags = record.tags.filterNot { it.startsWith("habit-reminder:") }.toMutableList()
+        if (time != null) tags += "habit-reminder:$time"
+        return record.copy(tags = tags)
+    }
+
+    private fun isValidReminderTime(value: String): Boolean =
+        value.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$"))
     /** Returns a readable weekly schedule stored as a habit-days:MON,TUE,... tag. */
     fun habitScheduleLabel(record: FeatureRecord): String {
         val schedule = record.tags.firstOrNull { it.startsWith("habit-days:") }
