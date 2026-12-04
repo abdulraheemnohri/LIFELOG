@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.lifelog.ocr.DesktopOcrProcessor
+import app.lifelog.notifications.DesktopHabitReminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -20,7 +21,13 @@ fun main() = application {
         var modelDownloadBusy by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
+        DisposableEffect(Unit) {
+            DesktopHabitReminder.restoreAll()
+            onDispose { DesktopHabitReminder.shutdown() }
+        }
+
         LifelogApp(
+            onSyncHabitReminder = { record, removedId -> DesktopHabitReminder.sync(record, removedId) },
             ocrText = ocrText,
             ocrStatus = ocrStatus,
             ocrBusy = ocrBusy,
