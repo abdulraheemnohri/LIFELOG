@@ -20,6 +20,8 @@ import app.lifelog.sync.AndroidAuthenticatedPairingChannel
 import app.lifelog.sync.AndroidAuthenticatedSyncSession
 import app.lifelog.sync.AndroidSyncArchiveService
 import app.lifelog.data.DiaryRepository
+import app.lifelog.domain.FeatureRecord
+import app.lifelog.domain.FeatureWorkspaceAnalytics
 import app.lifelog.sync.AndroidAuthenticatedSyncCoordinator
 import app.lifelog.sync.TrustedSyncDevice
 import java.util.UUID
@@ -121,7 +123,7 @@ class MainActivity : FragmentActivity() {
         notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationPermissionGranted = granted && AndroidDailyReminder.hasNotificationPermission(this)
-            if (notificationPermissionGranted) AndroidDailyReminder.restoreAfterBoot(this)
+            if (notificationPermissionGranted) { AndroidDailyReminder.restoreAfterBoot(this); AndroidHabitReminder.restoreAll(this) }
             else AndroidDailyReminder.cancel(this)
         }
         voicePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -283,6 +285,17 @@ class MainActivity : FragmentActivity() {
                 onRequestNotificationPermission = { requestNotificationPermission() },
                 onOpenNotificationSettings = { openNotificationSettings() },
                 onConfigureDailyReminder = { enabled, time -> configureDailyReminder(enabled, time) },
+                onSyncHabitReminder = { record, removedId ->
+                    if (removedId != null) AndroidHabitReminder.cancel(this@MainActivity, removedId)
+                    if (record != null && record.feature == app.lifelog.domain.LifelogFeature.GOALS) {
+                        val time = FeatureWorkspaceAnalytics.habitReminderTime(record)
+                        if (time == null) AndroidHabitReminder.cancel(this@MainActivity, record.id)
+                        else {
+                            AndroidHabitReminder.schedule(this@MainActivity, record.id, time)
+                            if (!AndroidDailyReminder.hasNotificationPermission(this@MainActivity)) requestNotificationPermission()
+                        }
+                    }
+                },
                 onTestDailyReminder = {
                     if (AndroidDailyReminder.hasNotificationPermission(this@MainActivity)) {
                         AndroidDailyReminder.showNotification(this@MainActivity)
@@ -970,7 +983,7 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         val granted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionGranted = granted
-        if (granted) AndroidDailyReminder.restoreAfterBoot(this)
+        if (granted) { AndroidDailyReminder.restoreAfterBoot(this); AndroidHabitReminder.restoreAll(this) }
     }
 
     override fun onUserInteraction() {
