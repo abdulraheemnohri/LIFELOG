@@ -65,6 +65,10 @@ object LegacyPlanCodec {
         require(normalized.recipientContact.length <= 254) { "Recipient contact must be 254 characters or fewer." }
         require(normalized.relationship.length <= 80) { "Relationship must be 80 characters or fewer." }
         require(normalized.instructions.length <= 2000) { "Instructions must be 2,000 characters or fewer." }
+        require(listOf(normalized.recipientName, normalized.recipientContact, normalized.relationship, normalized.instructions)
+            .none { value -> value.any { it.isISOControl() && it != '\\n' && it != '\\t' } }) {
+            "Legacy plan fields contain unsupported control characters."
+        }
         require(normalized.recipientName.isEmpty() || normalized.recipientContact.isNotEmpty()) {
             "Add a recipient contact when naming a recipient."
         }
