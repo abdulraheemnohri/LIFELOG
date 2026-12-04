@@ -107,6 +107,7 @@ fun LifelogApp(
     onOpenNotificationSettings: () -> Unit = {},
     onConfigureDailyReminder: (Boolean, String) -> Unit = { _, _ -> },
     onSyncHabitReminder: (FeatureRecord?, String?) -> Unit = { _, _ -> },
+    onSyncTaskReminder: (FeatureRecord?, String?) -> Unit = { _, _ -> },
     onTestDailyReminder: () -> Unit = {},
     onSetScreenProtection: (Boolean) -> Unit = {},
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
@@ -858,6 +859,7 @@ fun LifelogApp(
                     )
                     repo.saveFeatureRecord(record)
                     onSyncHabitReminder(record, null)
+                    onSyncTaskReminder(record, null)
                     val index = featureRecords.indexOfFirst { it.id == record.id }
                     if (index >= 0) featureRecords[index] = record else featureRecords.add(0, record)
                     featureEditorOpen = false
