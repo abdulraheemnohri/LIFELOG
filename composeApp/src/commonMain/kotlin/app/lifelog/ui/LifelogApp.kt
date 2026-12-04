@@ -1783,8 +1783,19 @@ private fun FeatureScreen(
                     if (capsuleSealed) {
                         Text("Sealed until ${record.targetDate}. Content is hidden until the unlock date.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     } else if (record.body.isNotBlank()) {
-                        val narrative = if (feature == LifelogFeature.TRAVEL) FeatureWorkspaceAnalytics.travelNarrative(record) else record.body
+                        val narrative = when (feature) {
+                            LifelogFeature.TRAVEL -> FeatureWorkspaceAnalytics.travelNarrative(record)
+                            LifelogFeature.LEGACY -> record.body.substringBefore("[[LIFELOG_LEGACY_PLAN_V1]]").trim()
+                            else -> record.body
+                        }
                         if (narrative.isNotBlank()) Text(narrative, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (feature == LifelogFeature.LEGACY) {
+                        LegacyPlanCodec.read(record)?.let { plan ->
+                            Text(if (plan.recipientName.isBlank()) "Recipient not assigned" else "Prepared for " + plan.recipientName + plan.relationship.takeIf { it.isNotBlank() }?.let { " · " + it }.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            Text(if (plan.recipientConsentRecorded) "Recipient discussion checklist marked" else "Recipient discussion not marked", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (plan.instructions.isNotBlank()) Text("Private instructions saved · " + plan.instructions.length + " characters", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (feature == LifelogFeature.MEMORIES) {
                         MemoryMetadataCodec.read(record)?.let { metadata ->
@@ -1876,7 +1887,7 @@ private fun FeatureScreen(
                             it.startsWith("task-progress:") || it.startsWith("task-priority:") || it.startsWith("task-reminder-time:") ||
             it.startsWith("money-amount-minor:") || it.startsWith("money-currency:") || it.startsWith("money-direction:") || it.startsWith("money-category:") ||
             it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:") ||
-            it.startsWith("memory-person:") || it.startsWith("memory-place:") || it.startsWith("memory-date:") || it.startsWith("memory-collection:")
+            it.startsWith("memory-person:") || it.startsWith("memory-place:") || it.startsWith("memory-date:") || it.startsWith("memory-collection:") || it.startsWith("legacy-plan:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     if (feature == LifelogFeature.DREAMS) {
