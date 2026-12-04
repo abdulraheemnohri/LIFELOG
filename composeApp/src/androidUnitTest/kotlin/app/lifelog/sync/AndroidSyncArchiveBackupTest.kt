@@ -151,6 +151,35 @@ class AndroidSyncArchiveBackupTest {
             archive.fill(0)
         }
     }
+    @Test
+    fun backupVerificationAuthenticatesAndCountsWithoutRestoring() = kotlinx.coroutines.runBlocking {
+        val timestamp = Clock.System.now()
+        val source = MemoryDiaryRepository().apply {
+            entries["verify-entry"] = DiaryEntry(
+                id = "verify-entry", title = "Verification only", body = "Must remain encrypted",
+                createdAt = timestamp
+            )
+            features["verify-goal"] = FeatureRecord(
+                id = "verify-goal", feature = LifelogFeature.GOALS, title = "Goal",
+                body = "Backup preflight", createdAt = timestamp
+            )
+        }
+        val service = AndroidSyncArchiveService()
+        val archive = service.exportEncryptedBackup(source, "verify-backup-pass".toCharArray())
+        val passphrase = "verify-backup-pass".toCharArray()
+        try {
+            val report = service.verifyEncryptedBackup(archive, passphrase)
+            assertEquals(timestamp, report.exportedAt)
+            assertEquals(1, report.diaryEntries)
+            assertEquals(1, report.workspaceRecords)
+            assertEquals(0, report.attachments)
+            assertEquals(0L, report.attachmentBytes)
+            assertTrue(passphrase.all { it == '\u0000' })
+        } finally {
+            archive.fill(0)
+        }
+    }
+
     private class MemoryDiaryRepository : DiaryRepository {
         val entries = linkedMapOf<String, DiaryEntry>()
         val features = linkedMapOf<String, FeatureRecord>()
