@@ -101,7 +101,7 @@ fun summarizeMoney(records: List<FeatureRecord>, currency: String, month: String
         .sumOf { it.amountMinor }
     val monthExpense = if (monthKey == null) 0L else records.filter { it.feature == LifelogFeature.FINANCES }
         .filter { decodeMoneyTransaction(it)?.let { tx -> tx.currency == code && tx.direction == MoneyDirection.EXPENSE } == true }
-        .filter { it.createdAt.toString().take(7) == monthKey }
+        .filter { (it.targetDate?.take(7) ?: it.createdAt.toString().take(7)) == monthKey }
         .sumOf { decodeMoneyTransaction(it)?.amountMinor ?: 0L }
     val count = transactions.count { it.direction != MoneyDirection.BUDGET }
     return MoneySummary(income, expense, income - expense, code, count, monthKey, monthBudget, monthExpense, monthBudget - monthExpense)
