@@ -217,3 +217,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Each workspace remembers its selected sort order independently: Newest, Oldest, or Due date.
 - Sort choices are stored in the local settings database and restored when the app is reopened. Unsupported or malformed stored values fall back to Newest.
 - The Goals workspace also remembers its All, Active, Completed or Overdue status filter across restarts. Each workspace has its own saved sort choice; invalid stored values safely fall back to defaults.
+
+### Goals & habits weekly tracker
+
+- Habit cards show a chronological seven-day strip with weekday, date, completion, scheduled/rest-day and missed scheduled-day states.
+- The weekly consistency bar uses scheduled days as its denominator; rest days do not reduce the rate.
+- The shared domain model returns deterministic day states and excludes future check-ins and check-ins belonging to other habits. This is a visual history only; it does not schedule notifications.
