@@ -54,6 +54,23 @@ class LegacyPlanCodecTest {
     }
 
     @Test
+    fun rejectsMalformedLegacyArchiveInsteadOfSilentlyDroppingFields() {
+        val marker = "[[LIFELOG_LEGACY_PLAN_V1]]"
+        val malformedArchives = listOf(
+            "$marker\\nname=Recipient",
+            "$marker\\nname=One\\nname=Two\\ncontact=a@example.com\\nrelationship=Friend\\ninstructions=\\nconsent=false",
+            "$marker\\nname=\\ncontact=\\nrelationship=\\ninstructions=%QZ\\nconsent=false",
+            "$marker\\nname=\\ncontact=\\nrelationship=\\ninstructions=\\nconsent=maybe",
+            "$marker\\nname=\\ncontact=\\nrelationship=\\ninstructions=\\nconsent=false\\nextra=value"
+        )
+        malformedArchives.forEach { body ->
+            assertFailsWith<IllegalArgumentException> {
+                LegacyPlanCodec.read(record().copy(body = body))
+            }
+        }
+    }
+
+    @Test
     fun rejectsOtherFeaturesAndNeverAllowsAutomaticRelease() {
         assertFailsWith<IllegalArgumentException> {
             LegacyPlanCodec.update(record().copy(feature = LifelogFeature.MEMORIES), LegacyPlan())
