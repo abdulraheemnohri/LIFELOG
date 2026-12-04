@@ -276,3 +276,12 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Reminder preferences are retained in app-private Android preferences and restored after device boot, date/time changes, timezone changes, app replacement and notification permission becoming available. Scheduling uses inexact `setAndAllowWhileIdle`; LIFELOG does not request exact-alarm access.
 - Android 13+ notification permission remains user-controlled. A saved preference is retained when permission is denied; alarms are restored after permission is granted. The daily diary reminder remains independent.
 - Windows reminder presentation, reminder weekday selection, notification action buttons (complete/snooze), and physical-device alarm/Doze testing remain outstanding. Android OEM battery restrictions can delay inexact alarms.
+
+
+### Futuristic dashboard visual system
+
+- The dashboard uses a premium layered hero panel with a restrained gradient, private/on-device status labels, and a primary capture action.
+- Workspace destinations use consistent rounded tiles, symbolic visual anchors, subtle press feedback, and content-size transitions. Section headings now carry supporting context and a consistent action placement.
+- Summary cards use a consistent bordered surface and larger metric hierarchy. Empty states include a clear visual anchor and retain their contextual next action.
+- Motion follows the existing reduced-motion preference for hero accent and workspace press feedback; disabling motion removes the animated accent/scale response. No perpetual shimmer or looping animation is used.
+- Layout remains responsive: two workspace columns on compact/medium windows and three on expanded windows, with adaptive navigation retained.
