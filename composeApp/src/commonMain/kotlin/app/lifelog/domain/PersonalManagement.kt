@@ -38,7 +38,8 @@ fun parseMoneyMinorUnits(value: String): Long {
     val parts = normalized.split('.')
     val whole = parts[0].toLongOrNull() ?: throw IllegalArgumentException("Amount is too large.")
     val fraction = parts.getOrNull(1)?.padEnd(2, '0')?.toLongOrNull() ?: 0L
-    return Math.addExact(Math.multiplyExact(whole, 100L), fraction).also {
+    require(whole <= (Long.MAX_VALUE - fraction) / 100L) { "Amount is too large." }
+    return (whole * 100L + fraction).also {
         require(it > 0L) { "Amount must be greater than zero." }
     }
 }
