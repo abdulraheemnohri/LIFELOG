@@ -87,7 +87,7 @@ object AndroidTaskReminder {
         runCatching { NotificationManagerCompat.from(context).notify(notificationId(taskId), notification) }
     }
 
-    private fun parseTrigger(date: String, time: String): Long? {
+    internal fun parseTrigger(date: String, time: String): Long? {
         if (!date.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return null
         return runCatching {
             val parts = date.split("-").map(String::toInt)
