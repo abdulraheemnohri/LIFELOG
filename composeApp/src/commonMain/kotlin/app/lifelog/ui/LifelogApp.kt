@@ -1181,6 +1181,11 @@ private fun FeatureScreen(
                                     calendarYear = shifted.first; calendarMonth = shifted.second
                                 }) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
                                 Text("${calendarMonth.name.lowercase().replaceFirstChar { it.uppercase() }} ${calendarYear}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    calendarYear = moodToday.year
+                                    calendarMonth = moodToday.month
+                                    selectedMoodDate = moodToday.toString()
+                                }) { Text("Today") }
                                 IconButton(onClick = {
                                     val shifted = MoodCalendarModel.shift(calendarYear, calendarMonth, 1)
                                     calendarYear = shifted.first; calendarMonth = shifted.second
