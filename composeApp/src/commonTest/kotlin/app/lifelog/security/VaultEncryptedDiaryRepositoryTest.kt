@@ -326,6 +326,76 @@ class VaultEncryptedDiaryRepositoryTest {
         assertEquals(original, afterRevocation.listEntries().single())
     }
 
+    @Test
+    fun vaultIntegrityAuditConfirmsMigratedRows() = runTest {
+        val storage = MemoryRepository()
+        storage.saveEntry(
+            DiaryEntry(
+                id = "integrity-entry",
+                title = "Integrity title",
+                body = "Integrity body",
+                createdAt = Instant.parse("2026-12-04T08:00:00Z"),
+                mood = Mood.GOOD
+            )
+        )
+        storage.saveFeatureRecord(
+            FeatureRecord(
+                id = "integrity-feature",
+                feature = LifelogFeature.DREAMS,
+                title = "Integrity dream",
+                body = "Private dream content",
+                createdAt = Instant.parse("2026-12-04T08:30:00Z"),
+                status = "OPEN"
+            )
+        )
+        val vault = VaultEncryptedDiaryRepository(storage) { 1000L }
+        vault.initialize()
+        vault.createVault("integrity audit test passphrase".toCharArray())
+
+        val report = vault.verifyVaultIntegrity()
+        assertTrue(report.isComplete)
+        assertEquals(1, report.totalEntries)
+        assertEquals(1, report.validEncryptedEntries)
+        assertEquals(1, report.totalFeatureRecords)
+        assertEquals(1, report.validEncryptedFeatureRecords)
+        assertEquals(0, report.plaintextEntries + report.plaintextFeatureRecords)
+        assertEquals(0, report.invalidEncryptedEntries + report.invalidEncryptedFeatureRecords)
+    }
+
+    @Test
+    fun vaultIntegrityAuditDetectsPlaintextAndTamperedCiphertext() = runTest {
+        val storage = MemoryRepository()
+        val vault = VaultEncryptedDiaryRepository(storage) { 1000L }
+        vault.initialize()
+        vault.createVault("integrity failure test passphrase".toCharArray())
+        vault.saveEntry(
+            DiaryEntry(
+                id = "tamper-entry",
+                title = "Will be tampered",
+                body = "Ciphertext authentication must fail",
+                createdAt = Instant.parse("2026-12-04T09:00:00Z")
+            )
+        )
+
+        val encrypted = storage.listEntries().single()
+        val damagedHex = encrypted.title.last().let { if (it == '0') '1' else '0' }
+        storage.saveEntry(encrypted.copy(title = encrypted.title.dropLast(1) + damagedHex))
+        storage.saveEntry(
+            DiaryEntry(
+                id = "out-of-band-plaintext",
+                title = "Unexpected plaintext",
+                body = "Must be detected",
+                createdAt = Instant.parse("2026-12-04T09:30:00Z")
+            )
+        )
+
+        val report = vault.verifyVaultIntegrity()
+        assertFalse(report.isComplete)
+        assertEquals(2, report.totalEntries)
+        assertEquals(1, report.invalidEncryptedEntries)
+        assertEquals(1, report.plaintextEntries)
+    }
+
     private class MemoryRepository : ManagedDiaryRepository {
         private val entries = linkedMapOf<String, DiaryEntry>()
         private val features = linkedMapOf<String, FeatureRecord>()
