@@ -251,6 +251,8 @@ fun LifelogApp(
     var motionEnabled by remember { mutableStateOf(true) }
     var compact by remember { mutableStateOf(false) }
     var accentTheme by remember { mutableStateOf("FOREST") }
+    var journalSavedOnly by remember { mutableStateOf(false) }
+    var journalSortOrder by remember { mutableStateOf("newest") }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var ocrEnabled by remember { mutableStateOf(true) }
     var dailyReminderEnabled by remember { mutableStateOf(false) }
@@ -266,6 +268,8 @@ fun LifelogApp(
             motionEnabled = saved["appearance.motion"]?.toBooleanStrictOrNull() ?: motionEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET") } ?: accentTheme
+            journalSavedOnly = saved["journal.savedOnly"]?.toBooleanStrictOrNull() ?: journalSavedOnly
+            journalSortOrder = saved["journal.sortOrder"]?.takeIf { it in setOf("newest", "oldest", "saved") } ?: journalSortOrder
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
             dailyReminderEnabled = saved["reminder.daily.enabled"]?.toBooleanStrictOrNull() ?: false
@@ -611,7 +615,7 @@ fun LifelogApp(
                             },
                             label = "workspace-screen-transition"
                         ) { destination -> when (destination) {
-                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to add attachments." else repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to record voice notes." else repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to capture videos." else repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
+                            LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, journalSavedOnly, { value -> journalSavedOnly = value; persistSetting("journal.savedOnly", value) }, journalSortOrder, { value -> journalSortOrder = value; persistTextSetting("journal.sortOrder", value) }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to add attachments." else repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to record voice notes." else repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to capture videos." else repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
@@ -879,7 +883,10 @@ fun LifelogApp(
 
 @Composable
 private fun JournalScreen(
-    entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit, onCreate: () -> Unit,
+    entries: List<DiaryEntry>, search: String, onSearch: (String) -> Unit,
+    showSavedOnly: Boolean, onSavedOnlyChange: (Boolean) -> Unit,
+    sortOrder: String, onSortOrderChange: (String) -> Unit,
+    onCreate: () -> Unit,
     onEdit: (DiaryEntry) -> Unit, onDelete: (String) -> Unit, onFavorite: (String) -> Unit,
     wide: Boolean, compact: Boolean, storageMessage: String?,
     ocrAvailable: Boolean, urduOcrModelControlsEnabled: Boolean,
@@ -897,8 +904,6 @@ private fun JournalScreen(
     onPreviewAttachment: (String, String) -> Unit
 ) {
     val motionEnabled = LocalLifelogMotion.current
-    var showSavedOnly by remember { mutableStateOf(false) }
-    var sortOrder by remember { mutableStateOf("newest") }
     val matchingEntries = entries.filter { entry ->
         (!showSavedOnly || entry.isFavorite) &&
             (search.isBlank() || entry.title.contains(search, true) || entry.body.contains(search, true) || entry.tags.any { it.contains(search, true) })
@@ -984,12 +989,12 @@ private fun JournalScreen(
             ) {
                 FilterChip(
                     selected = !showSavedOnly,
-                    onClick = { showSavedOnly = false },
+                    onClick = { onSavedOnlyChange(false) },
                     label = { Text("All memories · ${entries.size}") }
                 )
                 FilterChip(
                     selected = showSavedOnly,
-                    onClick = { showSavedOnly = true },
+                    onClick = { onSavedOnlyChange(true) },
                     label = { Text("★ Saved · ${entries.count { it.isFavorite }}") }
                 )
             }
@@ -1000,9 +1005,9 @@ private fun JournalScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilterChip(selected = sortOrder == "newest", onClick = { sortOrder = "newest" }, label = { Text("Newest") })
-                FilterChip(selected = sortOrder == "oldest", onClick = { sortOrder = "oldest" }, label = { Text("Oldest") })
-                FilterChip(selected = sortOrder == "saved", onClick = { sortOrder = "saved" }, label = { Text("Saved first") })
+                FilterChip(selected = sortOrder == "newest", onClick = { onSortOrderChange("newest") }, label = { Text("Newest") })
+                FilterChip(selected = sortOrder == "oldest", onClick = { onSortOrderChange("oldest") }, label = { Text("Oldest") })
+                FilterChip(selected = sortOrder == "saved", onClick = { onSortOrderChange("saved") }, label = { Text("Saved first") })
             }
         }
         item {
