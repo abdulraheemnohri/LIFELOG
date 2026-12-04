@@ -7,7 +7,7 @@ This document distinguishes working local functionality from roadmap items. A na
 ## Working now
 
 ### Journal
-- Vault integrity verification is available through the repository API while unlocked. It checks all diary and workspace rows, distinguishes valid encrypted payloads from unexpected plaintext and authentication/decoding failures, and never mutates data. It is not yet exposed as a Settings screen.
+- Vault integrity verification is available in Settings while the encrypted vault is unlocked. It checks all diary and workspace rows, distinguishes valid encrypted payloads from unexpected plaintext and authentication/decoding failures, and never mutates data. The report remains a point-in-time check; it does not verify attachment files, plaintext settings, database metadata or external backups.
 - Create, edit and delete entries.
 - Diary title, body, mood, tags and favorite state are now encrypted by the local vault before repository persistence; record ID and timestamp remain visible.
 - Store title, body, timestamp, mood, tags and favorite state in the platform database.
