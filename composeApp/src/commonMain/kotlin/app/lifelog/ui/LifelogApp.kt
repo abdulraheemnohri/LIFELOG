@@ -1141,14 +1141,6 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
     var mood by remember(initial?.id) { mutableStateOf(initial?.mood) }
     var error by remember { mutableStateOf<String?>(null) }
-    val captureTemplate = when (feature) {
-        LifelogFeature.DREAMS -> "Dream narrative:\n\nEmotions:\n\nPeople and places:\n\nMemorable details:\n"
-        LifelogFeature.TRAVEL -> "Trip overview:\n\nPlaces visited / planned:\n\nItinerary and dates:\n\nHighlights:\n\nNotes:"
-        LifelogFeature.MEMORIES -> "Memory context:\n\nPeople / place:\n\nWhat happened:\n\nWhy this matters:"
-        LifelogFeature.CAPSULES -> "Message to my future self:\n\nWhat is happening in my life now:\n\nWhat I hope to remember:\n\nA note for the unlock date:"
-        LifelogFeature.LEGACY -> "Personal instructions:\n\nImportant contacts (store only what is necessary):\n\nWhere to find important documents:\n\nRecovery and access notes:\n\nLast reviewed:"
-        else -> null
-    }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1585,6 +1577,14 @@ private fun FeatureRecordDialog(
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
     }
     var error by remember { mutableStateOf<String?>(null) }
+    val captureTemplate = when (feature) {
+        LifelogFeature.DREAMS -> "Dream narrative:\n\nEmotions:\n\nPeople and places:\n\nMemorable details:\n"
+        LifelogFeature.TRAVEL -> "Trip overview:\n\nPlaces visited / planned:\n\nItinerary and dates:\n\nHighlights:\n\nNotes:"
+        LifelogFeature.MEMORIES -> "Memory context:\n\nPeople / place:\n\nWhat happened:\n\nWhy this matters:"
+        LifelogFeature.CAPSULES -> "Message to my future self:\n\nWhat is happening in my life now:\n\nWhat I hope to remember:\n\nA note for the unlock date:"
+        LifelogFeature.LEGACY -> "Personal instructions:\n\nImportant contacts (store only what is necessary):\n\nWhere to find important documents:\n\nRecovery and access notes:\n\nLast reviewed:"
+        else -> null
+    }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
