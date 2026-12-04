@@ -1786,6 +1786,17 @@ private fun FeatureScreen(
                         val narrative = if (feature == LifelogFeature.TRAVEL) FeatureWorkspaceAnalytics.travelNarrative(record) else record.body
                         if (narrative.isNotBlank()) Text(narrative, style = MaterialTheme.typography.bodyMedium)
                     }
+                    if (feature == LifelogFeature.MEMORIES) {
+                        MemoryMetadataCodec.read(record)?.let { metadata ->
+                            val details = listOfNotNull(
+                                metadata.person?.let { "With $it" },
+                                metadata.place,
+                                metadata.rememberedOn,
+                                metadata.collection?.let { "Collection · $it" }
+                            )
+                            if (details.isNotEmpty()) Text(details.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
                     if (feature == LifelogFeature.TRAVEL) {
                         val stops = FeatureWorkspaceAnalytics.travelItinerary(record)
                         if (stops.isNotEmpty()) {
