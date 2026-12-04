@@ -245,6 +245,13 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - The dashboard shows the three most recent journal entries and reuses the shared workspace hero, stat-card and empty-state components.
 
 
+### Adaptive Android navigation and screen layouts
+- The shared Compose shell classifies available width as compact (<600 dp), medium (600–839 dp), or expanded (840 dp and above), so rotation, fold/unfold and multi-window resizing update navigation without an orientation lock.
+- Compact phone layouts use a five-destination bottom bar: Home, Journal, Goals, Mood and More. More opens the complete workspace directory and Settings.
+- Medium and expanded layouts use a navigation rail with Home, primary workspaces, More and Settings. The More destination opens the complete workspace directory.
+- Content padding increases from 20 dp on compact screens to 24 dp on medium and 32 dp on expanded windows. The dashboard workspace directory uses two columns on compact/medium and three on expanded screens.
+- The layout remains responsive to the available Compose window width; it does not force portrait or landscape orientation.
+
 ### Per-habit reminder preferences
 - Goal/habit records can store an optional local reminder time in validated 24-hour HH:mm format.
 - The goal editor exposes the reminder time; blank disables the preference. Editing the reminder preserves the habit weekday schedule, milestones, progress and user tags.
