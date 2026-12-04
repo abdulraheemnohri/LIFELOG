@@ -303,3 +303,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Mood chips scroll horizontally on narrow screens so every mood remains reachable on compact Android displays.
 
 - Journal filtering and sorting are implemented in a shared pure domain helper and covered by common unit tests for mood selection, combined search/favorite filters, ordering, and invalid stored mood values.
+
+### Searchable Settings categories
+- Settings now includes an inline search field that narrows the page to matching categories for privacy/security, OCR, sync, and experience preferences.
+- Search supports common setting terms and synonyms such as passphrase, recovery, biometric, Urdu, pairing, Wi-Fi, reminders, notifications, backup, and accessibility-adjacent display preferences.
+- Clearing the query restores the complete settings page; unmatched queries show a clear empty result message.
+- Search text is transient UI state and is not persisted, so private search terms are not written into the local settings store.
