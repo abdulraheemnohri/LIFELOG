@@ -9,6 +9,7 @@ The Android experience is moving to a calm, editorial personal-space interface r
 - **Surface palette:** warm near-white surfaces in light mode; deep green-black surfaces in dark mode.
 - **Accent:** user-selectable Forest, Ocean, Violet, or Sunset accent remains the single primary color identity.
 - **Shape language:** large 22–30 dp rounded cards for major surfaces; 12–18 dp for controls and icon wells.
+- **Typography:** a shared editorial type scale gives page titles, section titles, body copy and labels consistent weight, line-height and spacing.
 - **Hierarchy:** clear page title, short supporting copy, one primary action, then grouped content.
 - **Motion:** existing motion preference controls animation; transitions remain restrained and non-essential.
 - **Privacy cues:** local storage and encryption status are presented as concise status text, not repeated warning banners.
