@@ -875,6 +875,7 @@ private fun JournalScreen(
     onToggleAttachments: (String) -> Unit,
     onPreviewAttachment: (String, String) -> Unit
 ) {
+    val motionEnabled = LocalLifelogMotion.current
     var showSavedOnly by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf("newest") }
     val matchingEntries = entries.filter { entry ->
