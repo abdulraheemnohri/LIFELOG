@@ -1452,7 +1452,7 @@ private fun FeatureScreen(
             }
         }
         if (feature == LifelogFeature.FINANCES) {
-            val financeSummary = summarizeMoney(currentRecords, "PKR")
+            val financeSummary = summarizeMoney(currentRecords, "PKR", todayText.take(7))
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("RECORDED MONEY TOTALS · PKR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -1461,6 +1461,7 @@ private fun FeatureScreen(
                         InsightStatCard("Expenses", "Rs ${formatMoneyMinorUnits(financeSummary.expenseMinor)}", "Recorded outflow", Modifier.weight(1f))
                     }
                     InsightStatCard("Net balance", "Rs ${formatMoneyMinorUnits(financeSummary.balanceMinor)}", "${financeSummary.transactionCount} transactions · all recorded dates", Modifier.fillMaxWidth())
+                    InsightStatCard("Budget · ${financeSummary.month ?: todayText.take(7)}", "Rs ${formatMoneyMinorUnits(financeSummary.monthlyBudgetMinor)}", "Spent this month: Rs ${formatMoneyMinorUnits(financeSummary.monthExpensesMinor)} · Remaining: Rs ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)}", Modifier.fillMaxWidth())
                     Text("Totals are lifetime totals for PKR entries; other currencies are kept separate.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -1796,7 +1797,7 @@ private fun FeatureScreen(
                     }
                     if (feature == LifelogFeature.FINANCES) {
                         decodeMoneyTransaction(record)?.let { transaction ->
-                            val prefix = if (transaction.direction == MoneyDirection.INCOME) "+" else "−"
+                            val prefix = when (transaction.direction) { MoneyDirection.INCOME -> "+"; MoneyDirection.EXPENSE -> "−"; MoneyDirection.BUDGET -> "Budget" }
                             Text(
                                 "$prefix ${transaction.currency} ${formatMoneyMinorUnits(transaction.amountMinor)} · ${transaction.category}",
                                 style = MaterialTheme.typography.titleMedium,
@@ -2029,10 +2030,12 @@ private fun FeatureRecordDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         FilterChip(selected = moneyDirection == MoneyDirection.INCOME, onClick = { moneyDirection = MoneyDirection.INCOME }, label = { Text("Income") })
                         FilterChip(selected = moneyDirection == MoneyDirection.EXPENSE, onClick = { moneyDirection = MoneyDirection.EXPENSE }, label = { Text("Expense") })
+                        FilterChip(selected = moneyDirection == MoneyDirection.BUDGET, onClick = { moneyDirection = MoneyDirection.BUDGET }, label = { Text("Budget") })
                     }
                     OutlinedTextField(value = moneyAmount, onValueChange = { moneyAmount = it; error = null }, label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(value = moneyCurrency, onValueChange = { moneyCurrency = it.uppercase().take(3); error = null }, label = { Text("Currency code (PKR, USD…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = moneyCategory, onValueChange = { moneyCategory = it; error = null }, label = { Text("Category (food, bills, salary…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = moneyCategory, onValueChange = { moneyCategory = it; error = null }, label = { Text(if (moneyDirection == MoneyDirection.BUDGET) "Budget category (overall, food, bills…)" else "Category (food, bills, salary…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (moneyDirection == MoneyDirection.BUDGET) Text("Add a budget amount for a month. Expenses recorded in that month are compared with this budget.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (feature == LifelogFeature.GOALS) {
                     OutlinedTextField(
