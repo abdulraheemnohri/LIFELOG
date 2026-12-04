@@ -42,6 +42,17 @@ class PersonalManagementTest {
         assertEquals("Groceries", transaction.category)
     }
 
+    @Test fun monthlyBudgetComparesRecordedExpensesInTheSameMonth() {
+        val budget = record("budget", LifelogFeature.FINANCES, targetDate = "2026-12-01", tags = encodeMoneyMetadata("50000", "PKR", MoneyDirection.BUDGET, "Overall"))
+        val decemberExpense = record("dec-expense", LifelogFeature.FINANCES, tags = encodeMoneyMetadata("12000", "PKR", MoneyDirection.EXPENSE, "Bills"))
+        val novemberExpense = record("nov-expense", LifelogFeature.FINANCES, tags = encodeMoneyMetadata("9000", "PKR", MoneyDirection.EXPENSE, "Food")).copy(createdAt = kotlinx.datetime.Instant.parse("2026-11-15T12:00:00Z"))
+        val summary = summarizeMoney(listOf(budget, decemberExpense, novemberExpense), "PKR", "2026-12")
+        assertEquals(5_000_000L, summary.monthlyBudgetMinor)
+        assertEquals(1_200_000L, summary.monthExpensesMinor)
+        assertEquals(3_800_000L, summary.budgetRemainingMinor)
+        assertEquals(2, summary.transactionCount)
+    }
+
     @Test fun taskProgressAndOverdueSummaryAreDeterministic() {
         val done = record("done", LifelogFeature.TASKS, status = "DONE")
         val active = record("active", LifelogFeature.TASKS, targetDate = "2026-12-03", tags = listOf("task-progress:40"))
