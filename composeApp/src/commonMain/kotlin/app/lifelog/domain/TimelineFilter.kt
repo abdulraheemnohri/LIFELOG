@@ -8,7 +8,7 @@ object TimelineFilter {
         source: String = "ALL"
     ): List<TimelineItem> {
         val matching = items.filter { item ->
-            (source == "ALL" || item.source.equals(source, ignoreCase = true)) &&
+            (source == "ALL" || if (source.equals("Workspace", true)) !item.source.equals("Journal", true) else item.source.equals(source, ignoreCase = true)) &&
                 (query.isBlank() ||
                     item.title.contains(query, ignoreCase = true) ||
                     item.body.contains(query, ignoreCase = true) ||
