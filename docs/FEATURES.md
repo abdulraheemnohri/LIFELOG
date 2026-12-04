@@ -285,3 +285,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Summary cards use a consistent bordered surface and larger metric hierarchy. Empty states include a clear visual anchor and retain their contextual next action.
 - Motion follows the existing reduced-motion preference for hero accent and workspace press feedback; disabling motion removes the animated accent/scale response. No perpetual shimmer or looping animation is used.
 - Layout remains responsive: two workspace columns on compact/medium windows and three on expanded windows, with adaptive navigation retained.
+
+
+### Live journal overview metrics
+
+- The Journal workspace shows live totals for all entries, favorited memories, and entries created in the rolling last-seven-day window.
+- Metrics are derived from the already-loaded local diary collection; no additional network request or persisted duplicate counter is introduced.
+- Counts update with the in-memory journal collection after saves, deletes, and favorite changes.
