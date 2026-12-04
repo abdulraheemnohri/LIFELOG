@@ -1896,7 +1896,7 @@ private fun FeatureRecordDialog(
     var travelItineraryText by remember(initial?.id) {
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::travelItineraryEditorText).orEmpty())
     }
-    var targetDate by remember(initial?.id) { mutableStateOf(initial?.targetDate.orEmpty()) }
+    var targetDate by remember(initial?.id) { mutableStateOf(initial?.targetDate ?: if (feature == LifelogFeature.FINANCES) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() else "") }
     var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
     var goalProgress by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("goal-progress:") }?.removePrefix("goal-progress:").orEmpty())
