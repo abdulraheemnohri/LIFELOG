@@ -52,6 +52,7 @@ object AndroidDailyReminder {
             scheduleNext(context, preferences.getString(KEY_TIME, DEFAULT_TIME) ?: DEFAULT_TIME)
         }
         AndroidHabitReminder.restoreAll(context)
+        AndroidTaskReminder.restoreAll(context)
     }
 
     fun cancel(context: Context) {
