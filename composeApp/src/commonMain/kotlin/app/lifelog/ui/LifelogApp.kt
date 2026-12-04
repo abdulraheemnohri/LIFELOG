@@ -698,6 +698,24 @@ fun LifelogApp(
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
                         )
+                        } else if (moreMenuOpen) {
+                            MoreWorkspaceScreen(
+                                wide = wide,
+                                onOpenFeature = { feature ->
+                                    selected = feature
+                                    dashboardOpen = false
+                                    showSettings = false
+                                    moreMenuOpen = false
+                                },
+                                onSyncBackup = {
+                                    moreMenuOpen = false
+                                    syncCenterOpen = true
+                                },
+                                onSettings = {
+                                    moreMenuOpen = false
+                                    showSettings = true
+                                }
+                            )
                         } else if (dashboardOpen) {
                             DashboardScreen(entries.toList(), featureRecords.toList(), wide, motionEnabled,
                                 onOpenJournal = { dashboardOpen = false; selected = LifelogFeature.JOURNAL },
@@ -835,13 +853,6 @@ fun LifelogApp(
             }
         }
     }
-    if (moreMenuOpen) MoreNavigationDialog(
-        currentFeature = selected,
-        onFeature = { feature -> selected = feature; dashboardOpen = false; showSettings = false; moreMenuOpen = false },
-        onHome = { dashboardOpen = true; showSettings = false; moreMenuOpen = false },
-        onSettings = { showSettings = true; moreMenuOpen = false },
-        onDismiss = { moreMenuOpen = false }
-    )
     if (featureEditorOpen) FeatureRecordDialog(
         feature = selected,
         initial = featureEditor,
