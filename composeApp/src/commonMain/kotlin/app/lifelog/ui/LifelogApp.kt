@@ -633,7 +633,7 @@ fun LifelogApp(
                             }
                         )
                         } else if (dashboardOpen) {
-                            DashboardScreen(entries.toList(), featureRecords.toList(), wide,
+                            DashboardScreen(entries.toList(), featureRecords.toList(), wide, motionEnabled,
                                 onOpenJournal = { dashboardOpen = false; selected = LifelogFeature.JOURNAL },
                                 onCreateEntry = { dashboardOpen = false; selected = LifelogFeature.JOURNAL; editing = null; ocrDraftText = ""; editorOpen = true },
                                 onOpenFeature = { feature -> dashboardOpen = false; selected = feature }
@@ -2364,6 +2364,7 @@ private fun DashboardScreen(
     entries: List<DiaryEntry>,
     records: List<FeatureRecord>,
     wide: Boolean,
+    motionEnabled: Boolean,
     onOpenJournal: () -> Unit,
     onCreateEntry: () -> Unit,
     onOpenFeature: (LifelogFeature) -> Unit
@@ -2377,7 +2378,7 @@ private fun DashboardScreen(
         Text("YOUR LIFE, IN ONE PLACE  ·  PRIVATE BY DESIGN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         Text("Welcome to LIFELOG", style = MaterialTheme.typography.headlineLarge)
         Text("A calm command centre for the moments, plans and progress you choose to keep.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        WorkspaceHero(title = "Make today count", subtitle = "Capture a thought, check in with a habit, or revisit a meaningful moment.", itemCount = entries.size + records.size, primaryActionLabel = "＋  Write an entry", onPrimaryAction = onCreateEntry, secondaryActionLabel = "Open journal", onSecondaryAction = onOpenJournal)
+        WorkspaceHero(title = "Make today count", subtitle = "Capture a thought, check in with a habit, or revisit a meaningful moment.", itemCount = entries.size + records.size, primaryActionLabel = "＋  Write an entry", onPrimaryAction = onCreateEntry, secondaryActionLabel = "Open journal", onSecondaryAction = onOpenJournal, motionEnabled = motionEnabled)
         FuturisticSectionHeader("Your overview", "A live snapshot of your personal workspace")
         val overviewStats = listOf(
             Triple("Journal entries", entries.size.toString(), "Saved moments"),
@@ -2401,7 +2402,8 @@ private fun DashboardScreen(
                         subtitle = feature.subtitle,
                         symbol = workspaceSymbol(feature),
                         modifier = Modifier.weight(1f),
-                        onClick = { onOpenFeature(feature) }
+                        onClick = { onOpenFeature(feature) },
+                        motionEnabled = motionEnabled
                     )
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
