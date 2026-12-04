@@ -34,7 +34,7 @@ object AndroidHabitReminder {
             .edit().putString(PREFIX + habitId, time)
             .putString(DAYS_PREFIX + habitId, days.filter { it in WEEKDAYS }.sorted().joinToString(",")).apply()
         cancelAlarm(context, habitId)
-        if (AndroidDailyReminder.hasNotificationPermission(context)) scheduleNext(context, habitId, time)
+        if (AndroidDailyReminder.hasNotificationPermission(context)) scheduleNext(context, habitId, time, days)
     }
 
     fun cancel(context: Context, habitId: String) {
