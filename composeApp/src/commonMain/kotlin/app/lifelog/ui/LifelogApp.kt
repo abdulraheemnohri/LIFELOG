@@ -965,6 +965,10 @@ private fun JournalScreen(
         "saved" -> matchingEntries.sortedWith(compareByDescending<DiaryEntry> { it.isFavorite }.thenByDescending { it.createdAt })
         else -> matchingEntries.sortedByDescending { it.createdAt }
     }
+    val now = Clock.System.now()
+    val recentCutoff = now.epochSeconds - 7L * 24L * 60L * 60L
+    val recentCount = entries.count { it.createdAt.epochSeconds >= recentCutoff }
+    val savedCount = entries.count { it.isFavorite }
     LazyColumn(contentPadding = PaddingValues(horizontal = if (wide) 32.dp else 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         item {
             Card(
@@ -1017,6 +1021,31 @@ private fun JournalScreen(
                         )
                     }
                 }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                InsightStatCard(
+                    title = "Entries",
+                    value = entries.size.toString(),
+                    detail = "Your journal",
+                    modifier = Modifier.weight(1f)
+                )
+                InsightStatCard(
+                    title = "Saved",
+                    value = savedCount.toString(),
+                    detail = "Favorite moments",
+                    modifier = Modifier.weight(1f)
+                )
+                InsightStatCard(
+                    title = "This week",
+                    value = recentCount.toString(),
+                    detail = "Last 7 days",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         item {
