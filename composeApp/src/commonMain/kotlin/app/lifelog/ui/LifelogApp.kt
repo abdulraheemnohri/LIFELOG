@@ -1935,6 +1935,13 @@ private fun SettingsScreen(
     onDisableBiometric: () -> Unit
  ) {
     var confirmRecoveryRemoval by remember { mutableStateOf(false) }
+    var settingsSearch by remember { mutableStateOf("") }
+    fun matchesSettingsSearch(vararg terms: String): Boolean =
+        settingsSearch.isBlank() || terms.any { it.contains(settingsSearch.trim(), ignoreCase = true) }
+    val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection")
+    val showOcr = matchesSettingsSearch("ocr", "recognition", "urdu", "model", "document", "scan", "language script")
+    val showSync = matchesSettingsSearch("sync", "pairing", "wifi", "bluetooth", "usb", "device", "transfer", "automatic sync")
+    val showExperience = matchesSettingsSearch("experience", "reminder", "notification", "motion", "animation", "compact", "layout", "accent", "colour", "color", "appearance", "language", "backup", "restore", "legacy", "analytics")
 
     if (confirmRecoveryRemoval) {
         AlertDialog(
@@ -1976,7 +1983,26 @@ private fun SettingsScreen(
         )
     }
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            OutlinedTextField(
+                value = settingsSearch,
+                onValueChange = { settingsSearch = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search settings") },
+                placeholder = { Text("Try “backup”, “reminder” or “privacy”") },
+                trailingIcon = {
+                    if (settingsSearch.isNotEmpty()) {
+                        TextButton(onClick = { settingsSearch = "" }) { Text("Clear") }
+                    }
+                }
+            )
+        }
+        if (settingsSearch.isNotBlank() && !showPrivacy && !showOcr && !showSync && !showExperience) {
+            item { Text("No settings categories match “$settingsSearch”. Try another keyword.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
+        if (showPrivacy) {
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
         item { SettingToggle("Protect app preview & screenshots", "Block screenshots, screen recording and the recent-apps preview while enabled. Some Android capture and accessibility workflows may be restricted.", screenProtectionEnabled, onScreenProtectionChange) }
         if (vaultConfigured) {
@@ -2017,6 +2043,8 @@ private fun SettingsScreen(
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Enable encrypted vault") } }
             item { SettingRow("Attachments", "Encrypted attachments, voice notes and video imports require the vault to be enabled.") }
         }
+        }
+        if (showOcr) {
         item { Text("OCR models", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item { SettingToggle("Enable OCR", "Turn document recognition on or off. Disabled OCR cannot start image recognition.", ocrEnabled, setOcrEnabled) }
         item { SettingRow("Model availability", if (ocrAvailable) "OCR runtime is available on this device. Android uses bundled offline ML Kit models; Windows uses Xiaomi-OCR-0 through local Ollama." else "OCR runtime is unavailable on this platform.") }
@@ -2048,6 +2076,8 @@ private fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        }
+        if (showSync) {
         item { Text("Sync", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         item {
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
@@ -2062,6 +2092,8 @@ private fun SettingsScreen(
         item { SettingRow("Automatic sync", "Configure sync interval, Wi-Fi/charging conditions and launch checks in Sync options. The scheduler will activate after authenticated pairing is complete.") }
         item { SettingRow("Wi-Fi hotspot", "Experimental Android-to-Android Wi-Fi sync now includes authenticated pairing, two-device approval and encrypted additive archive import. Real-device testing is still required.") }
         item { SettingRow("Bluetooth & USB", "Bluetooth Classic pairing and automatic USB/MTP sync are not integrated yet; current USB support is manual encrypted-archive hand-off only.") }
+        }
+        if (showExperience) {
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
         if (reminderSupported) {
             item { SettingToggle("Daily diary reminder", "Receive one private reminder each day at the selected local time. No diary content is included in the notification.", dailyReminderEnabled, onDailyReminderEnabledChange) }
@@ -2109,6 +2141,7 @@ private fun SettingsScreen(
         item { SettingRow("Digital legacy", "Trusted recipient workflow pending") }
         item { SettingRow("Analytics", "No analytics SDK or telemetry is included in this build.") }
         item { Text("LIFELOG prototype · no advertising SDK · no mandatory subscription · OCR is optional and runs locally.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp)) }
+        }
     }
 }
 
