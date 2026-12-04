@@ -1044,9 +1044,21 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
 @Composable
 private fun InsightsScreen(entries: List<DiaryEntry>) {
     val stats = remember(entries) { LifeInsightsCalculator.calculate(entries) }
+    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val moodTrend = remember(entries, today) { MoodTrendCalculator.calculate(entries, today) }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Your life, in numbers", style = MaterialTheme.typography.headlineSmall) }
         item { Text("Calculated on this device. No AI, no account, no network.", style = MaterialTheme.typography.bodyMedium) }
+        item { Text("Recent mood activity", style = MaterialTheme.typography.titleLarge) }
+        item { StatCard("Last 7 days", moodTrend.entriesLastSevenDays.toString(), "Mood entries · previous week: ${moodTrend.entriesPreviousSevenDays}") }
+        item { StatCard("Week-over-week", (if (moodTrend.weeklyChange > 0) "+" else "") + moodTrend.weeklyChange, "Change in mood-entry count, not mood quality") }
+        item { StatCard("Last 30 days", moodTrend.entriesLastThirtyDays.toString(), "Mood entries in the rolling 30-day window") }
+        item {
+            Text("Mood mix · last 7 days", style = MaterialTheme.typography.titleMedium)
+            Mood.entries.forEach { mood ->
+                Text("${mood.name.lowercase().replaceFirstChar { it.uppercase() }}: ${moodTrend.moodCountsLastSevenDays[mood] ?: 0}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         item { StatCard("Entries", stats.totalEntries.toString(), "Memories written") }
         item { StatCard("Favorites", stats.favoriteEntries.toString(), "Moments marked special") }
         item { StatCard("Days journaled", stats.daysWithEntries.toString(), "Distinct dates with entries") }
