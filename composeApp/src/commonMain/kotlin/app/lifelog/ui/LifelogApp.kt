@@ -1461,7 +1461,12 @@ private fun FeatureScreen(
                         InsightStatCard("Expenses", "Rs ${formatMoneyMinorUnits(financeSummary.expenseMinor)}", "Recorded outflow", Modifier.weight(1f))
                     }
                     InsightStatCard("Net balance", "Rs ${formatMoneyMinorUnits(financeSummary.balanceMinor)}", "${financeSummary.transactionCount} transactions · all recorded dates", Modifier.fillMaxWidth())
-                    InsightStatCard("Budget · ${financeSummary.month ?: todayText.take(7)}", "Rs ${formatMoneyMinorUnits(financeSummary.monthlyBudgetMinor)}", "Spent this month: Rs ${formatMoneyMinorUnits(financeSummary.monthExpensesMinor)} · Remaining: Rs ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)}", Modifier.fillMaxWidth())
+                    InsightStatCard("Budget · ${financeSummary.month ?: todayText.take(7)}", "Rs ${formatMoneyMinorUnits(financeSummary.monthlyBudgetMinor)}", "Spent: Rs ${formatMoneyMinorUnits(financeSummary.monthExpensesMinor)} · Remaining: Rs ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)}", Modifier.fillMaxWidth())
+                    if (financeSummary.monthlyBudgetMinor > 0L) {
+                        val budgetUsage = (financeSummary.monthExpensesMinor.toDouble() / financeSummary.monthlyBudgetMinor.toDouble()).coerceAtLeast(0.0)
+                        Text("Budget used · ${(budgetUsage * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = if (budgetUsage > 1.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        LinearProgressIndicator(progress = { budgetUsage.coerceIn(0.0, 1.0).toFloat() }, modifier = Modifier.fillMaxWidth(), color = if (budgetUsage > 1.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
                     Text("Totals are lifetime totals for PKR entries; other currencies are kept separate.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -2030,7 +2035,7 @@ private fun FeatureRecordDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         FilterChip(selected = moneyDirection == MoneyDirection.INCOME, onClick = { moneyDirection = MoneyDirection.INCOME }, label = { Text("Income") })
                         FilterChip(selected = moneyDirection == MoneyDirection.EXPENSE, onClick = { moneyDirection = MoneyDirection.EXPENSE }, label = { Text("Expense") })
-                        FilterChip(selected = moneyDirection == MoneyDirection.BUDGET, onClick = { moneyDirection = MoneyDirection.BUDGET }, label = { Text("Budget") })
+                        FilterChip(selected = moneyDirection == MoneyDirection.BUDGET, onClick = { moneyDirection = MoneyDirection.BUDGET; if (targetDate.length >= 7) targetDate = "${targetDate.take(7)}-01" }, label = { Text("Budget") })
                     }
                     OutlinedTextField(value = moneyAmount, onValueChange = { moneyAmount = it; error = null }, label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(value = moneyCurrency, onValueChange = { moneyCurrency = it.uppercase().take(3); error = null }, label = { Text("Currency code (PKR, USD…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
