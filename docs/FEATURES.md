@@ -157,7 +157,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Android launcher now uses adaptive icon assets with a separate foreground/background and Android 13 monochrome artwork for themed icons.
 - This is a UI implementation update; accessibility review, screenshots across device sizes, and physical-device visual QA remain required.
 - Bottom-navigation icons use a restrained spring scale on selection, and the dashboard privacy welcome card animates size changes with a low-bounce spring. Motion is decorative only and does not delay navigation or data operations.
-- Settings includes a persisted **Motion & transitions** switch. Turning it off snaps animated elements to their final state and makes animated content-size changes immediate, reducing decorative movement. The brand mark responds subtly to the Settings destination, and settings cards use consistent 20 dp corners.
+- Settings includes a persisted **Motion & transitions** switch. Turning it off snaps animated elements to their final state and makes animated content-size changes immediate, reducing decorative movement. The brand mark responds subtly to the Settings destination, and settings cards use consistent 20 dp corners. Workspace changes use a short fade cross-transition; the same preference disables that transition.
 
 ### Android encrypted attachment open/share
 - Journal attachments now expose image preview plus an Open with… / Share… flow for non-image files.
