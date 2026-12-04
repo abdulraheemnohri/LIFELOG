@@ -68,7 +68,7 @@ class AndroidSyncArchiveService {
                 plain.fill(0)
             }
         } finally {
-            backupPassphrase.fill('\u0000')
+            backupPassphrase.fill(Char.MIN_VALUE)
         }
         try {
             return EncryptedBackupVerificationReport(
@@ -95,7 +95,7 @@ class AndroidSyncArchiveService {
             return SyncArchiveCrypto.encrypt(archive, pairingSecret)
         } finally {
             plain?.fill(0)
-            pairingSecret.fill('\u0000')
+            pairingSecret.fill(Char.MIN_VALUE)
         }
     }
 
@@ -122,7 +122,7 @@ class AndroidSyncArchiveService {
             }
         } finally {
             attachments.forEach { it.bytes.fill(0) }
-            backupPassphrase.fill('\u0000')
+            backupPassphrase.fill(Char.MIN_VALUE)
         }
     }
 
@@ -141,7 +141,7 @@ class AndroidSyncArchiveService {
                 plain.fill(0)
             }
         } finally {
-            backupPassphrase.fill('\u0000')
+            backupPassphrase.fill(Char.MIN_VALUE)
         }
         try {
             require(snapshot.attachments.isEmpty() || attachmentRepository != null) {
@@ -274,7 +274,7 @@ class AndroidSyncArchiveService {
                 plain.fill(0)
             }
         } finally {
-            pairingSecret.fill('\u0000')
+            pairingSecret.fill(Char.MIN_VALUE)
         }
         try {
             val selected = snapshot.filterBySyncSelection(repository.readSettings())
@@ -437,7 +437,7 @@ private object SyncArchiveCrypto {
             val sealed = cipher.doFinal(plain)
             return magic + byteArrayOf(VERSION.toByte()) + saltBytes + nonceBytes + sealed
         } finally {
-            pairingSecret.fill('\u0000')
+            pairingSecret.fill(Char.MIN_VALUE)
             secret?.fill(0)
             key?.fill(0)
             salt?.fill(0)
@@ -477,7 +477,7 @@ private object SyncArchiveCrypto {
             cipher.updateAAD(aad)
             return cipher.doFinal(sealedBytes)
         } finally {
-            pairingSecret.fill('\u0000')
+            pairingSecret.fill(Char.MIN_VALUE)
             secret?.fill(0)
             key?.fill(0)
             salt?.fill(0)
