@@ -49,7 +49,7 @@ class LegacyPlanCodecTest {
         assertEquals("A+B", parsed?.recipientName)
         assertEquals("Line 1\n100% ready", parsed?.instructions)
         assertFailsWith<IllegalArgumentException> {
-            LegacyPlanCodec.encodeBody("Note", LegacyPlan(instructions = "bad\\u0001value"))
+            LegacyPlanCodec.encodeBody("Note", LegacyPlan(instructions = "bad\u0001value"))
         }
     }
 
