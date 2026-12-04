@@ -1691,7 +1691,7 @@ private fun FeatureScreen(
                     }
                     record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
                     val visibleTags = record.tags.filterNot {
-                        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
+                        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
@@ -1734,6 +1734,12 @@ private fun FeatureRecordDialog(
     var habitReminderTime by remember(initial?.id) {
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::habitReminderTime).orEmpty())
     }
+    var dreamSleepQuality by remember(initial?.id) {
+        mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::dreamSleepQuality)?.toString().orEmpty())
+    }
+    var dreamLucidity by remember(initial?.id) {
+        mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::dreamLucidity)?.toString().orEmpty())
+    }
     var error by remember { mutableStateOf<String?>(null) }
     val captureTemplate = when (feature) {
         LifelogFeature.DREAMS -> "Dream narrative:\n\nEmotions:\n\nPeople and places:\n\nMemorable details:\n"
@@ -1752,6 +1758,23 @@ private fun FeatureRecordDialog(
                     TextButton(onClick = { body = captureTemplate }) {
                         Text("Insert ${feature.label.lowercase()} starter prompts")
                     }
+                }
+                if (feature == LifelogFeature.DREAMS) {
+                    Text("Dream context · optional", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(
+                        value = dreamSleepQuality,
+                        onValueChange = { dreamSleepQuality = it.filter(Char::isDigit).take(1); error = null },
+                        label = { Text("Sleep quality (1–5)") },
+                        supportingText = { Text("Your own rating: 1 = poor, 5 = restful. Leave blank if unsure.") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = dreamLucidity,
+                        onValueChange = { dreamLucidity = it.filter(Char::isDigit).take(1); error = null },
+                        label = { Text("Lucidity (1–5)") },
+                        supportingText = { Text("Your own recollection: 1 = not lucid, 5 = highly lucid.") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
                 }
                 OutlinedTextField(
                     value = body,
@@ -1817,18 +1840,22 @@ private fun FeatureRecordDialog(
                             habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
                             habitReminderTime.isNotBlank() && !habitReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour time such as 07:30."
+                            feature == LifelogFeature.DREAMS && dreamSleepQuality.isNotBlank() && dreamSleepQuality.toIntOrNull() !in 1..5 -> error = "Sleep quality must be from 1 to 5."
+                            feature == LifelogFeature.DREAMS && dreamLucidity.isNotBlank() && dreamLucidity.toIntOrNull() !in 1..5 -> error = "Lucidity must be from 1 to 5."
                             else -> {
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
                                     .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
                                 val reminderTag = habitReminderTime.takeIf { it.isNotBlank() }?.let { "habit-reminder:$it" }
                                 val progressTag = goalProgress.toIntOrNull()?.let { "goal-progress:$it" }
+                                val dreamSleepTag = dreamSleepQuality.toIntOrNull()?.let { "dream-sleep-quality:$it" }
+                                val dreamLucidityTag = dreamLucidity.toIntOrNull()?.let { "dream-lucidity:$it" }
                                 val milestoneTag = runCatching {
                                     FeatureWorkspaceAnalytics.encodeGoalMilestones(
                                         FeatureWorkspaceAnalytics.parseGoalMilestoneEditor(milestoneText)
                                     )
                                 }.getOrElse { error = it.message ?: "Check milestone format."; null }
                                 if (milestoneText.isNotBlank() && milestoneTag == null) return@Button
-                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag)).joinToString(", "))
+                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag)).joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
