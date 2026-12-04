@@ -2346,7 +2346,6 @@ private fun moodCalendarColor(mood: Mood): androidx.compose.ui.graphics.Color = 
 }
 
 
-@Composable
 private fun workspaceSymbol(feature: LifelogFeature): String = when (feature) {
     LifelogFeature.GOALS -> "◎"
     LifelogFeature.MOOD -> "☼"
@@ -2360,6 +2359,7 @@ private fun workspaceSymbol(feature: LifelogFeature): String = when (feature) {
     else -> "✦"
 }
 
+@Composable
 private fun DashboardScreen(
     entries: List<DiaryEntry>,
     records: List<FeatureRecord>,
