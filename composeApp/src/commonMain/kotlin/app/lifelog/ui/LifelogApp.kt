@@ -33,6 +33,9 @@ import app.lifelog.data.*
 import app.lifelog.security.VaultEncryptedDiaryRepository
 import app.lifelog.sync.SyncCenterDialog
 import app.lifelog.sync.SyncOptionsDialog
+import app.lifelog.ui.components.InsightStatCard
+import app.lifelog.ui.components.WorkspaceEmptyState
+import app.lifelog.ui.components.WorkspaceHero
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
@@ -1176,33 +1179,23 @@ private fun InsightsScreen(entries: List<DiaryEntry>) {
         item { Text("Your life, in numbers", style = MaterialTheme.typography.headlineSmall) }
         item { Text("Calculated on this device. No AI, no account, no network.", style = MaterialTheme.typography.bodyMedium) }
         item { Text("Recent mood activity", style = MaterialTheme.typography.titleLarge) }
-        item { StatCard("Last 7 days", moodTrend.entriesLastSevenDays.toString(), "Mood entries · previous week: ${moodTrend.entriesPreviousSevenDays}") }
-        item { StatCard("Week-over-week", (if (moodTrend.weeklyChange > 0) "+" else "") + moodTrend.weeklyChange, "Change in mood-entry count, not mood quality") }
-        item { StatCard("Last 30 days", moodTrend.entriesLastThirtyDays.toString(), "Mood entries in the rolling 30-day window") }
+        item { InsightStatCard("Last 7 days", moodTrend.entriesLastSevenDays.toString(), "Mood entries · previous week: ${moodTrend.entriesPreviousSevenDays}") }
+        item { InsightStatCard("Week-over-week", (if (moodTrend.weeklyChange > 0) "+" else "") + moodTrend.weeklyChange, "Change in mood-entry count, not mood quality") }
+        item { InsightStatCard("Last 30 days", moodTrend.entriesLastThirtyDays.toString(), "Mood entries in the rolling 30-day window") }
         item {
             Text("Mood mix · last 7 days", style = MaterialTheme.typography.titleMedium)
             Mood.entries.forEach { mood ->
                 Text("${mood.name.lowercase().replaceFirstChar { it.uppercase() }}: ${moodTrend.moodCountsLastSevenDays[mood] ?: 0}", style = MaterialTheme.typography.bodySmall)
             }
         }
-        item { StatCard("Entries", stats.totalEntries.toString(), "Memories written") }
-        item { StatCard("Favorites", stats.favoriteEntries.toString(), "Moments marked special") }
-        item { StatCard("Days journaled", stats.daysWithEntries.toString(), "Distinct dates with entries") }
+        item { InsightStatCard("Entries", stats.totalEntries.toString(), "Memories written") }
+        item { InsightStatCard("Favorites", stats.favoriteEntries.toString(), "Moments marked special") }
+        item { InsightStatCard("Days journaled", stats.daysWithEntries.toString(), "Distinct dates with entries") }
         item { Text("Mood distribution", style = MaterialTheme.typography.titleLarge) }
-        Mood.entries.forEach { mood -> item { StatCard(mood.name.lowercase().replaceFirstChar { it.uppercase() }, (stats.moodCounts[mood] ?: 0).toString(), "Entries with this mood") } }
+        Mood.entries.forEach { mood -> item { InsightStatCard(mood.name.lowercase().replaceFirstChar { it.uppercase() }, (stats.moodCounts[mood] ?: 0).toString(), "Entries with this mood") } }
         item { Text("Common tags", style = MaterialTheme.typography.titleLarge) }
         if (stats.topTags.isEmpty()) item { Text("Tags will appear here after you add them to entries.") }
-        stats.topTags.forEach { (tag, count) -> item { StatCard("#$tag", count.toString(), "Tagged entries") } }
-    }
-}
-
-@Composable
-private fun StatCard(title: String, value: String, detail: String) {
-    Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodySmall) }
-            Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-        }
+        stats.topTags.forEach { (tag, count) -> item { InsightStatCard("#$tag", count.toString(), "Tagged entries") } }
     }
 }
 
@@ -1259,8 +1252,17 @@ private fun FeatureScreen(
         MoodCalendarModel.build(entries, calendarYear, calendarMonth)
     }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text(feature.label, style = MaterialTheme.typography.headlineLarge) }
-        item { Text(feature.subtitle, style = MaterialTheme.typography.bodyLarge) }
+        item {
+            WorkspaceHero(
+                title = feature.label,
+                subtitle = feature.subtitle,
+                itemCount = currentRecords.size,
+                primaryActionLabel = "＋ Add item",
+                onPrimaryAction = onCreate,
+                secondaryActionLabel = "Open journal",
+                onSecondaryAction = onJournal
+            )
+        }
         item {
             OutlinedTextField(
                 value = workspaceSearch,
@@ -1374,13 +1376,13 @@ private fun FeatureScreen(
                     }
                 }
                 val days = FeatureWorkspaceAnalytics.moodCalendar(entries)
-                item { StatCard("Mood days", days.size.toString(), "Days with recorded journal moods") }
-                item { StatCard("Mood entries", days.sumOf { it.entryCount }.toString(), "Total mood-tagged entries") }
+                item { InsightStatCard("Mood days", days.size.toString(), "Days with recorded journal moods") }
+                item { InsightStatCard("Mood entries", days.sumOf { it.entryCount }.toString(), "Total mood-tagged entries") }
             }
             LifelogFeature.TIMELINE -> {
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
                 val timeline = FeatureWorkspaceAnalytics.timeline(entries, records, today)
-                item { StatCard("Timeline events", timeline.size.toString(), "Journal and workspace records combined") }
+                item { InsightStatCard("Timeline events", timeline.size.toString(), "Journal and workspace records combined") }
                 timeline.take(30).forEach { event ->
                     item {
                         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1396,9 +1398,9 @@ private fun FeatureScreen(
             LifelogFeature.GOALS -> {
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
                 val summary = FeatureWorkspaceAnalytics.goalSummary(records, today)
-                item { StatCard("Completion", summary.completionPercent.toString() + "%", summary.completed.toString() + " of " + summary.total + " goals completed") }
-                item { StatCard("Active", summary.active.toString(), "Goals not marked complete") }
-                item { StatCard("Overdue", summary.overdue.toString(), "Past target date and not completed") }
+                item { InsightStatCard("Completion", summary.completionPercent.toString() + "%", summary.completed.toString() + " of " + summary.total + " goals completed") }
+                item { InsightStatCard("Active", summary.active.toString(), "Goals not marked complete") }
+                item { InsightStatCard("Overdue", summary.overdue.toString(), "Past target date and not completed") }
                 currentRecords.forEach { habit ->
                     val progress = FeatureWorkspaceAnalytics.habitProgress(records, habit.id, today)
                     item {
@@ -1465,35 +1467,19 @@ private fun FeatureScreen(
             LifelogFeature.CAPSULES -> {
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
                 val availability = FeatureWorkspaceAnalytics.capsules(records, today)
-                item { StatCard("Available", availability.available.size.toString(), "Capsules whose unlock date has arrived") }
-                item { StatCard("Sealed", availability.sealed.size.toString(), "Future-dated capsules") }
+                item { InsightStatCard("Available", availability.available.size.toString(), "Capsules whose unlock date has arrived") }
+                item { InsightStatCard("Sealed", availability.sealed.size.toString(), "Future-dated capsules") }
             }
             else -> Unit
         }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${currentRecords.size} saved items", style = MaterialTheme.typography.titleLarge)
-                    Text("Workspace records are stored locally and protected by the LIFELOG vault while it is unlocked.")
-                    Button(onClick = onCreate) { Text("＋ Add to ${feature.label}") }
-                    OutlinedButton(onClick = onJournal) { Text("Open journal") }
-                }
-            }
-        }
         if (currentRecords.isEmpty() || visibleRecords.isEmpty()) item {
-            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text(
-                        if (currentRecords.isEmpty()) "Nothing here yet" else "No matching items",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        if (currentRecords.isEmpty()) "Add your first item to start building this part of your life archive."
-                        else "Try a different title, note or tag."
-                    )
-                    if (currentRecords.isEmpty()) OutlinedButton(onClick = onCreate) { Text("Add first item") }
-                }
-            }
+            WorkspaceEmptyState(
+                title = if (currentRecords.isEmpty()) "Nothing here yet" else "No matching items",
+                detail = if (currentRecords.isEmpty()) "Add your first item to start building this part of your life archive."
+                    else "Try a different title, note or tag, or clear your search.",
+                actionLabel = if (currentRecords.isEmpty()) "Add first item" else null,
+                onAction = if (currentRecords.isEmpty()) onCreate else null
+            )
         }
         items(visibleRecords, key = { it.id }) { record ->
             Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
