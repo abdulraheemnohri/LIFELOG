@@ -187,4 +187,56 @@ class HabitProgressTest {
         assertTrue(FeatureWorkspaceAnalytics.habitWeek(emptyList(), "walk", "not-a-date").isEmpty())
     }
 
+    @Test
+    fun storesAndReplacesValidHabitReminderWithoutTouchingOtherTags() {
+        val habit = FeatureRecord(
+            id = "reminder-habit",
+            feature = LifelogFeature.GOALS,
+            title = "Walk",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z"),
+            tags = listOf("habit-days:MON+WED+FRI", "custom:keep")
+        )
+        val configured = FeatureWorkspaceAnalytics.withHabitReminderTime(habit, "07:05")
+        assertEquals("07:05", FeatureWorkspaceAnalytics.habitReminderTime(configured))
+        assertTrue(configured.tags.contains("habit-days:MON+WED+FRI"))
+        assertTrue(configured.tags.contains("custom:keep"))
+        val changed = FeatureWorkspaceAnalytics.withHabitReminderTime(configured, "21:45")
+        assertEquals("21:45", FeatureWorkspaceAnalytics.habitReminderTime(changed))
+        assertEquals(1, changed.tags.count { it.startsWith("habit-reminder:") })
+        val cleared = FeatureWorkspaceAnalytics.withHabitReminderTime(changed, null)
+        assertEquals(null, FeatureWorkspaceAnalytics.habitReminderTime(cleared))
+        assertFalse(cleared.tags.any { it.startsWith("habit-reminder:") })
+    }
+
+    @Test
+    fun rejectsInvalidReminderTimesAndNonHabitRecords() {
+        val habit = FeatureRecord(
+            id = "reminder-habit",
+            feature = LifelogFeature.GOALS,
+            title = "Read",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z")
+        )
+        listOf("24:00", "12:60", "7:05", "noon", "09:15:00").forEach { invalid ->
+            kotlin.test.assertFailsWith<IllegalArgumentException> {
+                FeatureWorkspaceAnalytics.withHabitReminderTime(habit, invalid)
+            }
+        }
+        val journalLike = habit.copy(feature = LifelogFeature.MEMORIES)
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            FeatureWorkspaceAnalytics.withHabitReminderTime(journalLike, "08:00")
+        }
+    }
+
+    @Test
+    fun ignoresMalformedStoredReminderMetadata() {
+        val habit = FeatureRecord(
+            id = "malformed-reminder",
+            feature = LifelogFeature.GOALS,
+            title = "Stretch",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z"),
+            tags = listOf("habit-reminder:25:99")
+        )
+        assertEquals(null, FeatureWorkspaceAnalytics.habitReminderTime(habit))
+    }
+
 }
