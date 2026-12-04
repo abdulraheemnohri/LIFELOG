@@ -407,10 +407,21 @@ fun LifelogApp(
                             Modifier.fillMaxWidth().padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val brandScale by animateFloatAsState(
+                                targetValue = if (showSettings) 0.96f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                label = "brand-mark-scale"
+                            )
                             Surface(
-                                modifier = Modifier.size(46.dp),
+                                modifier = Modifier.size(46.dp).graphicsLayer {
+                                    scaleX = brandScale
+                                    scaleY = brandScale
+                                },
                                 shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                                color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text("L", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
