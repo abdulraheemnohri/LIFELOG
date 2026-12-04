@@ -58,6 +58,12 @@ This document distinguishes working local functionality from roadmap items. A na
 - Extracted text is shown for review and can prefill a new encrypted diary entry. Nothing is saved until the user confirms in the diary editor.
 - Model weights are not bundled; Ollama and the optional model must be installed separately. Urdu OCR, camera capture and Android Xiaomi native inference remain pending. See `docs/XIAOMI_OCR_0.md`.
 
+### Android navigation
+- Compact Android layouts use a persistent five-item bottom bar for Journal, Goals, Mood and Timeline, plus More.
+- More opens a scrollable workspace directory for every LIFELOG feature, including Memories, Insights, Capsules, Dreams, Travel and Digital Legacy, and provides a direct Settings entry.
+- Selecting a workspace closes Settings and routes to that feature. The bottom bar is hidden while Settings is open; the app header's close/settings control remains available.
+- Wide layouts continue to use the navigation rail.
+
 ### Settings
 - Light/dark appearance and compact journal layout are persisted locally.
 - Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
