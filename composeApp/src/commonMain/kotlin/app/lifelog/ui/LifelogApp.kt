@@ -1455,7 +1455,7 @@ private fun FeatureScreen(
             val financeSummary = summarizeMoney(currentRecords, "PKR")
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("MONTHLY MONEY OVERVIEW · PKR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("RECORDED MONEY TOTALS · PKR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         InsightStatCard("Income", "Rs ${formatMoneyMinorUnits(financeSummary.incomeMinor)}", "Recorded inflow", Modifier.weight(1f))
                         InsightStatCard("Expenses", "Rs ${formatMoneyMinorUnits(financeSummary.expenseMinor)}", "Recorded outflow", Modifier.weight(1f))
