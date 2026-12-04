@@ -4,6 +4,8 @@ import app.lifelog.data.DiaryRepository
 import app.lifelog.domain.DiaryEntry
 import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.LifelogFeature
+import app.lifelog.security.AndroidAttachmentBackupItem
+import app.lifelog.security.AndroidBackupRestoreRepository
 import kotlinx.datetime.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -151,6 +153,59 @@ class AndroidSyncArchiveBackupTest {
             archive.fill(0)
         }
     }
+    @Test
+    fun attachmentRestoreFailureRollsBackNewDiaryAndWorkspaceRecords() = kotlinx.coroutines.runBlocking {
+        val now = Clock.System.now()
+        val snapshot = SyncArchiveSnapshot(
+            exportedAt = now,
+            entries = listOf(
+                DiaryEntry(id = "atomic-entry", title = "Atomic restore", body = "Must be rolled back", createdAt = now)
+            ),
+            featureRecords = listOf(
+                FeatureRecord(
+                    id = "atomic-feature", feature = LifelogFeature.GOALS, title = "Atomic goal",
+                    body = "Must be rolled back", createdAt = now
+                )
+            ),
+            attachments = listOf(
+                AndroidAttachmentBackupItem(
+                    id = "atomic-attachment", diaryEntryId = "atomic-entry",
+                    displayName = "photo.jpg", mimeType = "image/jpeg",
+                    createdAtEpochMillis = now.toEpochMilliseconds(), bytes = byteArrayOf(1, 2, 3)
+                )
+            )
+        )
+        val plain = SyncArchiveCodec.encode(snapshot)
+        val archive = try {
+            SyncArchiveCrypto.encrypt(plain, "atomic-restore-passphrase".toCharArray())
+        } finally {
+            plain.fill(0)
+            snapshot.attachments.forEach { it.bytes.fill(0) }
+        }
+        val target = MemoryDiaryRepository()
+        val attachmentStore = object : AndroidBackupRestoreRepository {
+            override suspend fun restoreFromBackup(item: AndroidAttachmentBackupItem): Boolean {
+                error("Simulated media storage failure")
+            }
+            override suspend fun delete(attachmentId: String) = Unit
+        }
+        try {
+            var failure: Exception? = null
+            try {
+                AndroidSyncArchiveService().importEncryptedBackup(
+                    target, archive, "atomic-restore-passphrase".toCharArray(), attachmentStore
+                )
+            } catch (error: Exception) {
+                failure = error
+            }
+            assertTrue(failure?.message?.contains("newly imported records and attachments were rolled back") == true)
+            assertTrue(target.entries.isEmpty(), "Diary records from a failed restore must not remain")
+            assertTrue(target.features.isEmpty(), "Workspace records from a failed restore must not remain")
+        } finally {
+            archive.fill(0)
+        }
+    }
+
     @Test
     fun backupVerificationAuthenticatesAndCountsWithoutRestoring() = kotlinx.coroutines.runBlocking {
         val timestamp = Clock.System.now()
