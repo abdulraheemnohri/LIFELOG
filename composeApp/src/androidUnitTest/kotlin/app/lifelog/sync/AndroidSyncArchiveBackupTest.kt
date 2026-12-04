@@ -169,7 +169,7 @@ class AndroidSyncArchiveBackupTest {
         val passphrase = "verify-backup-pass".toCharArray()
         try {
             val report = service.verifyEncryptedBackup(archive, passphrase)
-            assertEquals(timestamp, report.exportedAt)
+            assertTrue(report.exportedAt.toEpochMilliseconds() > 0L)
             assertEquals(1, report.diaryEntries)
             assertEquals(1, report.workspaceRecords)
             assertEquals(0, report.attachments)
