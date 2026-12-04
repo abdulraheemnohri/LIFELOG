@@ -27,7 +27,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Calculate total, completed, active, overdue and completion percentage from saved records.
 - Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses.
 - Habit records support a configurable weekly schedule (Mon–Sun), unique daily check-ins, current and longest streaks, and seven-day consistency against scheduled days. Rest days do not break a streak; a missed scheduled day does. Legacy daily habits preserve yesterday's streak while the current day is still unchecked.
-- Future-dated check-ins are excluded from totals and streak calculations. Android schedules a separate local daily alarm for each habit with a valid `habit-reminder:HH:mm` value; editing replaces the alarm, clearing/deleting cancels it, and notifications use generic private wording. Windows now persists per-habit reminder times and selected weekdays, schedules private system-tray notifications while the desktop app is running, restores schedules on launch, and cancels them on edit/delete. Legacy saved daily times remain readable. The desktop scheduler is process-local and does not run after LIFELOG exits or before it launches. Windows startup/background scheduling, weekday-specific alarm behavior and complete notification actions remain pending.
+- Future-dated check-ins are excluded from totals and streak calculations. Android schedules a separate local alarm for each habit with a valid `habit-reminder:HH:mm` value and honors its `habit-days:` weekday schedule; editing replaces the alarm, clearing/deleting cancels it, and notifications use generic private wording. Windows persists per-habit reminder times and selected weekdays, schedules private system-tray notifications while the desktop app is running, restores schedules on launch, and cancels them on edit/delete. Legacy saved daily times remain readable. The desktop scheduler is process-local and does not run after LIFELOG exits or before it launches. Windows startup/background scheduling and complete notification actions remain pending.
 
 ### Mood tracker
 - Journal moods are grouped by recorded calendar date.
@@ -89,7 +89,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Full settings encryption and remaining media workflows. Android already has encrypted attachment storage, picker/list/image preview/deletion, and encrypted backup/restore; non-image document open/share and authenticated device-sync transfer remain pending.
 - Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
 - Biometric unlock, proactive background/inactivity locking and recovery key flow.
-- Windows per-habit reminder scheduling and presentation, weekday-specific alarms, richer notification actions (complete/snooze), and physical-device alarm/Doze/OEM battery testing remain outstanding. Android individual daily habit alarms are implemented.
+- Windows startup/background reminder delivery, richer notification actions (complete/snooze), and physical-device alarm/Doze/OEM battery testing remain outstanding. Android and Windows now honor configured habit weekdays.
 - Android now has a Room v1→v2 migration for attachment metadata and a repository that stores display name/MIME/size metadata encrypted under the vault key, linked to a diary-entry ID. The repository supports bounded document-provider URI import (maximum 25 MiB), without retaining the source URI or writing plaintext to disk; reads verify decrypted content length against authenticated metadata. The Android picker, listing, image preview, deletion cleanup and encrypted backup/restore are implemented; device sync transfer and Windows support remain pending.
 - Mood calendar heatmap and local activity trends are implemented. Dedicated mood-only records, mood-specific notes and reminders remain pending.
 - Time capsule encryption and authenticated unlock.
@@ -257,7 +257,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Goal/habit records can store an optional local reminder time in validated 24-hour HH:mm format.
 - The goal editor exposes the reminder time; blank disables the preference. Editing the reminder preserves the habit weekday schedule, milestones, progress and user tags.
 - Domain helpers validate, read, replace and clear the reminder metadata, and malformed stored values are ignored.
-- Per-habit reminder time is persisted separately from the daily journal reminder. Android alarm scheduling is wired to habit create/edit/delete; Windows reminder presentation and advanced notification actions remain outstanding.
+- Per-habit reminder time is persisted separately from the daily journal reminder. Android and Windows schedulers honor the habit's configured weekdays and are wired to habit create/edit/delete; Windows background delivery and advanced notification actions remain outstanding.
 
 ## Adaptive Android navigation and responsive layouts
 
@@ -276,7 +276,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Alarm identities are derived from stable habit IDs, so multiple habits can have different reminder times without overwriting one another. Notifications use generic wording and do not reveal the habit title on a locked screen.
 - Reminder preferences are retained in app-private Android preferences and restored after device boot, date/time changes, timezone changes, app replacement and notification permission becoming available. Scheduling uses inexact `setAndAllowWhileIdle`; LIFELOG does not request exact-alarm access.
 - Android 13+ notification permission remains user-controlled. A saved preference is retained when permission is denied; alarms are restored after permission is granted. The daily diary reminder remains independent.
-- Windows reminder presentation, reminder weekday selection, notification action buttons (complete/snooze), and physical-device alarm/Doze testing remain outstanding. Android OEM battery restrictions can delay inexact alarms.
+- Windows startup/background delivery, notification action buttons (complete/snooze), and physical-device alarm/Doze testing remain outstanding. Android OEM battery restrictions can delay inexact alarms.
 
 
 ### Futuristic dashboard visual system
