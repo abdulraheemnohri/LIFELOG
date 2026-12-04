@@ -309,3 +309,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Search supports common setting terms and synonyms such as passphrase, recovery, biometric, Urdu, pairing, Wi-Fi, reminders, notifications, backup, and accessibility-adjacent display preferences.
 - Clearing the query restores the complete settings page; unmatched queries show a clear empty result message.
 - Search text is transient UI state and is not persisted, so private search terms are not written into the local settings store.
+
+### Shared workspace tag filters
+- Record-based workspaces expose horizontally scrollable tag chips when user tags exist, with an All tags reset.
+- Tag selection combines with the existing workspace text search, goal status filters, and sort order; it does not modify record content or persisted tags.
+- Reserved application metadata tags (habit schedules/reminders, goal progress/milestones, capsule, legacy and sync metadata) are excluded from the user-facing tag list.
+- Tag matching is case-insensitive. If a selected tag disappears after a record edit or delete, the view safely falls back to All tags.
+- The shared tag helper is covered by common tests for deduplication, metadata exclusion, case-insensitive matching, and the unfiltered state.
