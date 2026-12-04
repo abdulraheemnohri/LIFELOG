@@ -29,7 +29,7 @@ The repository has meaningful working functionality; remaining work is concentra
 
 - **Android ↔ Windows sync:** Windows authenticated pairing/session/archive implementation, schema compatibility, attachment interoperability, import preview, conflict resolution, deletion tombstones, interrupted transfer recovery and end-to-end tests.
 - **Specialized Memories:** collections, people/place/date metadata, media gallery, search/filter and durable export.
-- **Travel:** itinerary editor, date/time zone handling, location/place metadata, map/route integration and travel-specific attachments. Current generic record/template is not a travel planner.
+- **Travel:** a validated structured itinerary editor is now implemented (up to 100 dated stops, optional local time, place and note) with chronological ordering and a card summary. Map/geocoding and route integration, explicit time-zone-aware scheduling, destination links and travel-specific attachment organization remain unfinished; it is not yet a map-enabled trip planner.
 - **Digital Legacy:** recipient designation, encrypted release package, explicit consent, delivery/release policy, recovery and legal/privacy guidance. No automated release should be enabled without a robust threat model.
 - **Mood:** optional dedicated mood-only entries, context notes and reminder controls. Current mood data is primarily journal-entry based.
 - **Time capsules:** encrypted content and a trustworthy unlock/release design. A local-only clock can be bypassed by an owner with filesystem/database access; do not describe it as a cryptographic time lock.
