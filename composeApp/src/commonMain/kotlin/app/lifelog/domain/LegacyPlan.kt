@@ -51,7 +51,24 @@ object LegacyPlanCodec {
         require(normalized.recipientName.isEmpty() || normalized.recipientContact.isNotEmpty()) {
             "Add a recipient contact when naming a recipient."
         }
-        val narrative = record.body.substringBefore(MARKER).trimEnd()
+        return record.copy(body = encodeBody(record.body, normalized))
+    }
+
+    fun encodeBody(narrativeText: String, plan: LegacyPlan): String {
+        val normalized = plan.copy(
+            recipientName = plan.recipientName.trim(),
+            recipientContact = plan.recipientContact.trim(),
+            relationship = plan.relationship.trim(),
+            instructions = plan.instructions.trim()
+        )
+        require(normalized.recipientName.length <= 100) { "Recipient name must be 100 characters or fewer." }
+        require(normalized.recipientContact.length <= 254) { "Recipient contact must be 254 characters or fewer." }
+        require(normalized.relationship.length <= 80) { "Relationship must be 80 characters or fewer." }
+        require(normalized.instructions.length <= 2000) { "Instructions must be 2,000 characters or fewer." }
+        require(normalized.recipientName.isEmpty() || normalized.recipientContact.isNotEmpty()) {
+            "Add a recipient contact when naming a recipient."
+        }
+        val narrative = narrativeText.substringBefore(MARKER).trimEnd()
         val block = listOf(
             "name=${encode(normalized.recipientName)}",
             "contact=${encode(normalized.recipientContact)}",
@@ -59,7 +76,7 @@ object LegacyPlanCodec {
             "instructions=${encode(normalized.instructions)}",
             "consent=${normalized.recipientConsentRecorded}"
         ).joinToString("\n")
-        return record.copy(body = listOf(narrative, MARKER, block).filter { it.isNotBlank() }.joinToString("\n\n"))
+        return listOf(narrative, MARKER, block).filter { it.isNotBlank() }.joinToString("\n\n")
     }
 
     /** This codec never authorizes release; it only records a user's consent checklist state. */
