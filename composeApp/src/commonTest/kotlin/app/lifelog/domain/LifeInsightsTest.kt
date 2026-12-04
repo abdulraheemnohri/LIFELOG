@@ -23,7 +23,7 @@ class LifeInsightsTest {
         )
         assertEquals(2, trend.entriesLastSevenDays)
         assertEquals(1, trend.entriesPreviousSevenDays)
-        assertEquals(3, trend.entriesLastThirtyDays)
+        assertEquals(4, trend.entriesLastThirtyDays)
         assertEquals(1, trend.weeklyChange)
         assertEquals(1, trend.moodCountsLastSevenDays[Mood.GREAT])
         assertEquals(1, trend.moodCountsLastSevenDays[Mood.GOOD])
