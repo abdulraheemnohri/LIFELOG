@@ -136,4 +136,55 @@ class HabitProgressTest {
         assertEquals(2, progress.longestStreak)
     }
 
+    @Test
+    fun habitWeekShowsScheduledCompletedAndRestDaysChronologically() {
+        val habit = FeatureRecord(
+            id = "week-habit",
+            feature = LifelogFeature.GOALS,
+            title = "Exercise",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z"),
+            tags = listOf("habit-days:MON+WED+FRI")
+        )
+        val records = listOf(
+            habit,
+            checkIn("mon", "2026-11-30", "week-habit"),
+            checkIn("wed", "2026-12-02", "week-habit"),
+            checkIn("future", "2026-12-04", "week-habit")
+        )
+        val week = FeatureWorkspaceAnalytics.habitWeek(records, "week-habit", "2026-12-03")
+        assertEquals(7, week.size)
+        assertEquals("2026-11-27", week.first().date)
+        assertEquals("2026-12-03", week.last().date)
+        assertTrue(week.first().scheduled)
+        assertFalse(week.first().completed)
+        assertTrue(week[3].completed)
+        assertTrue(week[5].completed)
+        assertTrue(week.last().isToday)
+        assertFalse(week.last().scheduled)
+        assertFalse(week.any { it.date == "2026-12-04" })
+    }
+
+    @Test
+    fun habitWeekUsesEveryDayWhenNoScheduleExistsAndIgnoresOtherHabits() {
+        val habit = FeatureRecord(
+            id = "daily-habit",
+            feature = LifelogFeature.GOALS,
+            title = "Read",
+            createdAt = Instant.parse("2026-12-01T12:00:00Z")
+        )
+        val week = FeatureWorkspaceAnalytics.habitWeek(
+            listOf(habit, checkIn("other", "2026-12-03", "different-habit")),
+            "daily-habit",
+            "2026-12-03"
+        )
+        assertEquals(7, week.size)
+        assertTrue(week.all { it.scheduled })
+        assertFalse(week.last().completed)
+    }
+
+    @Test
+    fun habitWeekReturnsEmptyForInvalidDate() {
+        assertTrue(FeatureWorkspaceAnalytics.habitWeek(emptyList(), "walk", "not-a-date").isEmpty())
+    }
+
 }
