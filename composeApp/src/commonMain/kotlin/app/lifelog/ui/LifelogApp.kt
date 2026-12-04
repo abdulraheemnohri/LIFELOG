@@ -1648,7 +1648,24 @@ private fun FeatureScreen(
                     val capsuleSealed = FeatureWorkspaceAnalytics.isCapsuleSealed(record, today)
                     if (capsuleSealed) {
                         Text("Sealed until ${record.targetDate}. Content is hidden until the unlock date.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    } else if (record.body.isNotBlank()) Text(record.body, style = MaterialTheme.typography.bodyMedium)
+                    } else if (record.body.isNotBlank()) {
+                        val narrative = if (feature == LifelogFeature.TRAVEL) FeatureWorkspaceAnalytics.travelNarrative(record) else record.body
+                        if (narrative.isNotBlank()) Text(narrative, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (feature == LifelogFeature.TRAVEL) {
+                        val stops = FeatureWorkspaceAnalytics.travelItinerary(record)
+                        if (stops.isNotEmpty()) {
+                            Text("ITINERARY · ${stops.size} stops", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            stops.take(3).forEach { stop ->
+                                Text(
+                                    listOfNotNull(stop.date, stop.time, stop.place).joinToString(" · ") +
+                                        stop.note.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            if (stops.size > 3) Text("+ ${stops.size - 3} more stops", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     if (feature == LifelogFeature.GOALS) {
                         FeatureWorkspaceAnalytics.goalProgressPercent(record)?.let { percent ->
                             Text("Progress · $percent%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
