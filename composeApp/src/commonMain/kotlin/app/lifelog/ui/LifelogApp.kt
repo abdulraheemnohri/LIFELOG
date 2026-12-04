@@ -1801,7 +1801,7 @@ private fun FeatureScreen(
                             Text(
                                 "$prefix ${transaction.currency} ${formatMoneyMinorUnits(transaction.amountMinor)} · ${transaction.category}",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (transaction.direction == MoneyDirection.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                color = when (transaction.direction) { MoneyDirection.INCOME -> MaterialTheme.colorScheme.primary; MoneyDirection.EXPENSE -> MaterialTheme.colorScheme.error; MoneyDirection.BUDGET -> MaterialTheme.colorScheme.tertiary }
                             )
                         }
                     }
