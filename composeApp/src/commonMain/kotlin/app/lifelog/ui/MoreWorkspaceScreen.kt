@@ -169,7 +169,7 @@ internal fun MoreWorkspaceScreen(
                         }
                     }
                 }
-                if (rowDestinations.size == 1) Spacer(Modifier.weight(1f))
+                if (wide && rowDestinations.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
