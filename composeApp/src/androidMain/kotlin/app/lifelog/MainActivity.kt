@@ -20,7 +20,6 @@ import app.lifelog.sync.AndroidAuthenticatedPairingChannel
 import app.lifelog.sync.AndroidAuthenticatedSyncSession
 import app.lifelog.sync.AndroidSyncArchiveService
 import app.lifelog.data.DiaryRepository
-import app.lifelog.domain.FeatureRecord
 import app.lifelog.domain.FeatureWorkspaceAnalytics
 import app.lifelog.sync.AndroidAuthenticatedSyncCoordinator
 import app.lifelog.sync.TrustedSyncDevice
@@ -123,7 +122,7 @@ class MainActivity : FragmentActivity() {
         notificationPermissionGranted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationPermissionGranted = granted && AndroidDailyReminder.hasNotificationPermission(this)
-            if (notificationPermissionGranted) { AndroidDailyReminder.restoreAfterBoot(this); AndroidHabitReminder.restoreAll(this) }
+            if (notificationPermissionGranted) AndroidDailyReminder.restoreAfterBoot(this)
             else AndroidDailyReminder.cancel(this)
         }
         voicePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -983,7 +982,7 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         val granted = AndroidDailyReminder.hasNotificationPermission(this)
         notificationPermissionGranted = granted
-        if (granted) { AndroidDailyReminder.restoreAfterBoot(this); AndroidHabitReminder.restoreAll(this) }
+        if (granted) AndroidDailyReminder.restoreAfterBoot(this)
     }
 
     override fun onUserInteraction() {
