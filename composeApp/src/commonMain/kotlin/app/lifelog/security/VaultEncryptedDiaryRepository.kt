@@ -214,6 +214,56 @@ class VaultEncryptedDiaryRepository(
         delegate.close()
     }
 
+    /**
+     * Performs a read-only integrity audit of every persisted diary/workspace payload.
+     * It detects plaintext rows left by interrupted or out-of-band writes and ciphertext
+     * that cannot be authenticated/decrypted. It never rewrites or deletes user data.
+     */
+    suspend fun verifyVaultIntegrity(): VaultIntegrityReport {
+        requireUnlocked()
+        val entries = delegate.listEntries()
+        val features = delegate.listFeatureRecords()
+        var validEntries = 0
+        var plaintextEntries = 0
+        var invalidEntries = 0
+        var validFeatures = 0
+        var plaintextFeatures = 0
+        var invalidFeatures = 0
+
+        entries.forEach { row ->
+            if (!isEncryptedEntry(row)) {
+                plaintextEntries++
+            } else {
+                try {
+                    decryptEntry(row)
+                    validEntries++
+                } catch (_: Exception) {
+                    invalidEntries++
+                }
+            }
+        }
+        features.forEach { row ->
+            if (!isEncryptedFeature(row)) {
+                plaintextFeatures++
+            } else {
+                try {
+                    decryptFeatureRecord(row)
+                    validFeatures++
+                } catch (_: Exception) {
+                    invalidFeatures++
+                }
+            }
+        }
+        return VaultIntegrityReport(
+            validEncryptedEntries = validEntries,
+            plaintextEntries = plaintextEntries,
+            invalidEncryptedEntries = invalidEntries,
+            validEncryptedFeatureRecords = validFeatures,
+            plaintextFeatureRecords = plaintextFeatures,
+            invalidEncryptedFeatureRecords = invalidFeatures
+        )
+    }
+
     private suspend fun migratePlaintextRows() {
         // Save operations are upserts. Rows already marked as encrypted are skipped.
         delegate.listEntries().forEach { row ->
