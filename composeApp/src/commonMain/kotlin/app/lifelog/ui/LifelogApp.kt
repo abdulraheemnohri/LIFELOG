@@ -1408,6 +1408,52 @@ private fun FeatureScreen(
                                 Text("Schedule: ${FeatureWorkspaceAnalytics.habitScheduleLabel(habit)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Text("${progress.currentStreak} day streak · best ${progress.longestStreak} · ${progress.totalCheckIns} total check-ins", style = MaterialTheme.typography.bodyMedium)
                                 Text("Last 7 days: ${progress.checkInsLastSevenDays}/${progress.scheduledDaysLastSevenDays} scheduled days completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                val habitWeek = FeatureWorkspaceAnalytics.habitWeek(records, habit.id, today)
+                                Text("WEEKLY TRACKER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    habitWeek.forEach { day ->
+                                        val dayColor = when {
+                                            day.completed -> MaterialTheme.colorScheme.primaryContainer
+                                            day.isToday -> MaterialTheme.colorScheme.secondaryContainer
+                                            day.scheduled && day.date < today -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+                                            day.scheduled -> MaterialTheme.colorScheme.surfaceVariant
+                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        }
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = dayColor
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(vertical = 7.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(day.weekday, style = MaterialTheme.typography.labelSmall)
+                                                Text(
+                                                    when {
+                                                        day.completed -> "✓"
+                                                        !day.scheduled -> "–"
+                                                        day.isToday -> "•"
+                                                        else -> "○"
+                                                    },
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = if (day.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(day.date.takeLast(2), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                                val weeklyRate = if (progress.scheduledDaysLastSevenDays == 0) 0f
+                                    else progress.checkInsLastSevenDays.toFloat() / progress.scheduledDaysLastSevenDays.toFloat()
+                                LinearProgressIndicator(
+                                    progress = { weeklyRate.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 Button(onClick = { onCheckIn(habit) }, enabled = !progress.completedToday) {
                                     Text(if (progress.completedToday) "Done today ✓" else "Mark today done")
                                 }
