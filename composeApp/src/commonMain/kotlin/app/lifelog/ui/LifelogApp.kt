@@ -254,6 +254,7 @@ fun LifelogApp(
     var journalSavedOnly by remember { mutableStateOf(false) }
     var journalSortOrder by remember { mutableStateOf("newest") }
     var workspaceSorts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var workspaceGoalFilters by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var ocrEnabled by remember { mutableStateOf(true) }
     var dailyReminderEnabled by remember { mutableStateOf(false) }
@@ -273,6 +274,8 @@ fun LifelogApp(
             journalSortOrder = saved["journal.sortOrder"]?.takeIf { it in setOf("newest", "oldest", "saved") } ?: journalSortOrder
             workspaceSorts = saved.filterKeys { it.startsWith("workspace.sort.") }
                 .mapValues { (_, value) -> value.takeIf { it in setOf("newest", "oldest", "due") } ?: "newest" }
+            workspaceGoalFilters = saved.filterKeys { it.startsWith("workspace.goalFilter.") }
+                .mapValues { (_, value) -> value.takeIf { it in setOf("all", "active", "completed", "overdue") } ?: "all" }
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
             dailyReminderEnabled = saved["reminder.daily.enabled"]?.toBooleanStrictOrNull() ?: false
@@ -627,6 +630,12 @@ fun LifelogApp(
                                     val safeValue = value.takeIf { it in setOf("newest", "oldest", "due") } ?: "newest"
                                     workspaceSorts = workspaceSorts + (selected.name to safeValue)
                                     persistTextSetting("workspace.sort.${selected.name}", safeValue)
+                                },
+                                workspaceGoalFilters[selected.name] ?: "all",
+                                { value ->
+                                    val safeValue = value.takeIf { it in setOf("all", "active", "completed", "overdue") } ?: "all"
+                                    workspaceGoalFilters = workspaceGoalFilters + (selected.name to safeValue)
+                                    persistTextSetting("workspace.goalFilter.${selected.name}", safeValue)
                                 },
                                 { selected = LifelogFeature.JOURNAL },
                                 { featureEditor = null; featureEditorOpen = true },
@@ -1204,6 +1213,8 @@ private fun FeatureScreen(
     records: List<FeatureRecord>,
     sortOrder: String,
     onSortOrderChange: (String) -> Unit,
+    goalStatusFilter: String,
+    onGoalStatusFilterChange: (String) -> Unit,
     onJournal: () -> Unit,
     onCreate: () -> Unit,
     onEdit: (FeatureRecord) -> Unit,
@@ -1214,7 +1225,6 @@ private fun FeatureScreen(
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     val workspaceSort = sortOrder
-    var goalStatusFilter by remember(feature) { mutableStateOf("all") }
     val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     val todayText = moodToday.toString()
     fun isGoalComplete(record: FeatureRecord): Boolean =
@@ -1291,12 +1301,12 @@ private fun FeatureScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(selected = goalStatusFilter == "all", onClick = { goalStatusFilter = "all" }, label = { Text("All · ${currentRecords.size}") })
-                    FilterChip(selected = goalStatusFilter == "active", onClick = { goalStatusFilter = "active" }, label = { Text("Active · ${currentRecords.count { !isGoalComplete(it) && !isGoalOverdue(it) }}") })
+                    FilterChip(selected = goalStatusFilter == "all", onClick = { onGoalStatusFilterChange("all") }, label = { Text("All · ${currentRecords.size}") })
+                    FilterChip(selected = goalStatusFilter == "active", onClick = { onGoalStatusFilterChange("active") }, label = { Text("Active · ${currentRecords.count { !isGoalComplete(it) && !isGoalOverdue(it) }}") })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilterChip(selected = goalStatusFilter == "completed", onClick = { goalStatusFilter = "completed" }, label = { Text("Completed · ${currentRecords.count { isGoalComplete(it) }}") })
-                    FilterChip(selected = goalStatusFilter == "overdue", onClick = { goalStatusFilter = "overdue" }, label = { Text("Overdue · ${currentRecords.count { isGoalOverdue(it) }}") })
+                    FilterChip(selected = goalStatusFilter == "completed", onClick = { onGoalStatusFilterChange("completed") }, label = { Text("Completed · ${currentRecords.count { isGoalComplete(it) }}") })
+                    FilterChip(selected = goalStatusFilter == "overdue", onClick = { onGoalStatusFilterChange("overdue") }, label = { Text("Overdue · ${currentRecords.count { isGoalOverdue(it) }}") })
                 }
             }
         }
