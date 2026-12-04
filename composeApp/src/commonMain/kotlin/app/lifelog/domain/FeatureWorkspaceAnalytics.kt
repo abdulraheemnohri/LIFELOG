@@ -108,6 +108,30 @@ object FeatureWorkspaceAnalytics {
         return record.copy(tags = tags)
     }
 
+    /** Optional user-entered dream capture metadata; ratings use a 1–5 scale. */
+    fun dreamSleepQuality(record: FeatureRecord): Int? =
+        record.takeIf { it.feature == LifelogFeature.DREAMS }?.tags
+            ?.firstOrNull { it.startsWith("dream-sleep-quality:") }
+            ?.removePrefix("dream-sleep-quality:")?.toIntOrNull()?.takeIf { it in 1..5 }
+
+    fun dreamLucidity(record: FeatureRecord): Int? =
+        record.takeIf { it.feature == LifelogFeature.DREAMS }?.tags
+            ?.firstOrNull { it.startsWith("dream-lucidity:") }
+            ?.removePrefix("dream-lucidity:")?.toIntOrNull()?.takeIf { it in 1..5 }
+
+    /** Replace dream ratings while preserving custom tags and unrelated metadata. */
+    fun withDreamCaptureMetadata(record: FeatureRecord, sleepQuality: Int?, lucidity: Int?): FeatureRecord {
+        require(record.feature == LifelogFeature.DREAMS) { "Dream metadata belongs to dream records." }
+        require(sleepQuality == null || sleepQuality in 1..5) { "Sleep quality must be from 1 to 5." }
+        require(lucidity == null || lucidity in 1..5) { "Lucidity must be from 1 to 5." }
+        val tags = record.tags.filterNot {
+            it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
+        }.toMutableList()
+        sleepQuality?.let { tags += "dream-sleep-quality:$it" }
+        lucidity?.let { tags += "dream-lucidity:$it" }
+        return record.copy(tags = tags)
+    }
+
     private fun isValidReminderTime(value: String): Boolean =
         value.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$"))
     /** Returns a readable weekly schedule stored as a habit-days:MON,TUE,... tag. */
