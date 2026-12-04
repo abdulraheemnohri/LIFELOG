@@ -959,9 +959,7 @@ private fun JournalScreen(
     onPreviewAttachment: (String, String) -> Unit
 ) {
     val motionEnabled = LocalLifelogMotion.current
-    val filtered = remember(entries.toList(), search, showSavedOnly, moodFilter, sortOrder) {
-        JournalFilter.apply(entries, search, showSavedOnly, moodFilter, sortOrder)
-    }
+    val filtered = JournalFilter.apply(entries, search, showSavedOnly, moodFilter, sortOrder)
     val now = Clock.System.now()
     val recentCutoff = now.epochSeconds - 7L * 24L * 60L * 60L
     val recentCount = entries.count { it.createdAt.epochSeconds >= recentCutoff }
