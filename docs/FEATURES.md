@@ -294,3 +294,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Counts update with the in-memory journal collection after saves, deletes, and favorite changes.
 
 - The journal editor displays a live word and character count while writing, without changing the saved entry format.
+
+
+### Persistent journal mood filters
+
+- Journal entries can be filtered by any mood or an individual mood category, alongside the existing text search, saved-only filter, and sort order.
+- The selected mood filter is persisted in local app settings and restored on the next launch; invalid stored values safely fall back to all moods.
+- Mood chips scroll horizontally on narrow screens so every mood remains reachable on compact Android displays.
