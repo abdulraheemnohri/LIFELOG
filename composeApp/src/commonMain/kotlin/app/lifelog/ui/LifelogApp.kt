@@ -1433,6 +1433,37 @@ private fun FeatureScreen(
                 onSecondaryAction = onJournal
             )
         }
+        if (feature == LifelogFeature.TASKS) {
+            val progress = taskProgressSummary(currentRecords, todayText)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        InsightStatCard("Completed", "${progress.completed}", "of ${progress.total} tasks", Modifier.weight(1f))
+                        InsightStatCard("Active", "${progress.active}", "Still in progress", Modifier.weight(1f))
+                        InsightStatCard("Overdue", "${progress.overdue}", "Past their due date", Modifier.weight(1f))
+                    }
+                    Text("Overall progress · ${progress.completionPercent}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    LinearProgressIndicator(progress = { progress.completionPercent / 100f }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        if (feature == LifelogFeature.FINANCES) {
+            val financeSummary = summarizeMoney(currentRecords, "PKR")
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("MONTHLY MONEY OVERVIEW · PKR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        InsightStatCard("Income", "Rs ${formatMoneyMinorUnits(financeSummary.incomeMinor)}", "Recorded inflow", Modifier.weight(1f))
+                        InsightStatCard("Expenses", "Rs ${formatMoneyMinorUnits(financeSummary.expenseMinor)}", "Recorded outflow", Modifier.weight(1f))
+                    }
+                    InsightStatCard("Net balance", "Rs ${formatMoneyMinorUnits(financeSummary.balanceMinor)}", "${financeSummary.transactionCount} transactions · all recorded dates", Modifier.fillMaxWidth())
+                    Text("Totals are lifetime totals for PKR entries; other currencies are kept separate.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (feature == LifelogFeature.NOTES) {
+            item { InsightStatCard("Saved notes", currentRecords.size.toString(), "Private notes stored in your LIFELOG workspace") }
+        }
         item {
             OutlinedTextField(
                 value = workspaceSearch,
@@ -1751,6 +1782,24 @@ private fun FeatureScreen(
                             if (stops.size > 3) Text("+ ${stops.size - 3} more stops", style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                    if (feature == LifelogFeature.TASKS) {
+                        val percent = taskProgressPercent(record)
+                        val priority = record.tags.firstOrNull { it.startsWith("task-priority:") }?.removePrefix("task-priority:")
+                        val reminder = record.tags.firstOrNull { it.startsWith("task-reminder-time:") }?.removePrefix("task-reminder-time:")
+                        Text("${priority?.let { "Priority · $it" } ?: "Priority · Normal"}${reminder?.let { "  ·  Reminder preference $it" }.orEmpty()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                        Text("Progress · $percent%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (feature == LifelogFeature.FINANCES) {
+                        decodeMoneyTransaction(record)?.let { transaction ->
+                            val prefix = if (transaction.direction == MoneyDirection.INCOME) "+" else "−"
+                            Text(
+                                "$prefix ${transaction.currency} ${formatMoneyMinorUnits(transaction.amountMinor)} · ${transaction.category}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (transaction.direction == MoneyDirection.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     if (feature == LifelogFeature.GOALS) {
                         FeatureWorkspaceAnalytics.goalProgressPercent(record)?.let { percent ->
                             Text("Progress · $percent%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -1793,7 +1842,11 @@ private fun FeatureScreen(
                     }
                     record.targetDate?.let { Text("Target date: $it", style = MaterialTheme.typography.labelMedium) }
                     val visibleTags = record.tags.filterNot {
-                        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
+                        it.startsWith("task-progress:") || it.startsWith("task-priority:") || it.startsWith("task-reminder-time:") ||
+                            it.startsWith("money-amount-minor:") || it.startsWith("money-currency:") || it.startsWith("money-direction:") || it.startsWith("money-category:") ||
+                            it.startsWith("task-progress:") || it.startsWith("task-priority:") || it.startsWith("task-reminder-time:") ||
+            it.startsWith("money-amount-minor:") || it.startsWith("money-currency:") || it.startsWith("money-direction:") || it.startsWith("money-category:") ||
+            it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     if (feature == LifelogFeature.DREAMS) {
@@ -1839,6 +1892,27 @@ private fun FeatureRecordDialog(
     var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
     var goalProgress by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("goal-progress:") }?.removePrefix("goal-progress:").orEmpty())
+    }
+    var taskProgress by remember(initial?.id) {
+        mutableStateOf(initial?.let(::taskProgressPercent)?.toString() ?: "0")
+    }
+    var taskPriority by remember(initial?.id) {
+        mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("task-priority:") }?.removePrefix("task-priority:") ?: "Normal")
+    }
+    var taskReminderTime by remember(initial?.id) {
+        mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("task-reminder-time:") }?.removePrefix("task-reminder-time:").orEmpty())
+    }
+    var moneyAmount by remember(initial?.id) {
+        mutableStateOf(initial?.let(::decodeMoneyTransaction)?.let { formatMoneyMinorUnits(it.amountMinor) }.orEmpty())
+    }
+    var moneyCurrency by remember(initial?.id) {
+        mutableStateOf(initial?.let(::decodeMoneyTransaction)?.currency ?: "PKR")
+    }
+    var moneyDirection by remember(initial?.id) {
+        mutableStateOf(initial?.let(::decodeMoneyTransaction)?.direction ?: MoneyDirection.EXPENSE)
+    }
+    var moneyCategory by remember(initial?.id) {
+        mutableStateOf(initial?.let(::decodeMoneyTransaction)?.category ?: "Other")
     }
     var milestoneText by remember(initial?.id) {
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::goalMilestoneEditorText).orEmpty())
@@ -1922,6 +1996,37 @@ private fun FeatureRecordDialog(
                 }
                 OutlinedTextField(targetDate, { targetDate = it; error = null }, label = { Text("Target date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(status, { status = it }, label = { Text("Status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (feature == LifelogFeature.TASKS) {
+                    Text("TASK DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Priority")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf("Low", "Normal", "High", "Urgent").forEach { priority ->
+                            FilterChip(selected = taskPriority == priority, onClick = { taskPriority = priority }, label = { Text(priority) })
+                        }
+                    }
+                    OutlinedTextField(
+                        value = taskProgress,
+                        onValueChange = { taskProgress = it.filter(Char::isDigit).take(3); error = null },
+                        label = { Text("Progress (0–100%)") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = taskReminderTime,
+                        onValueChange = { taskReminderTime = it.take(5); error = null },
+                        label = { Text("Reminder time (HH:mm, optional)") },
+                        supportingText = { Text("Stores your preferred local reminder time. Notification scheduling requires platform permission and is being integrated separately.") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                }
+                if (feature == LifelogFeature.FINANCES) {
+                    Text("TRANSACTION DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(selected = moneyDirection == MoneyDirection.INCOME, onClick = { moneyDirection = MoneyDirection.INCOME }, label = { Text("Income") })
+                        FilterChip(selected = moneyDirection == MoneyDirection.EXPENSE, onClick = { moneyDirection = MoneyDirection.EXPENSE }, label = { Text("Expense") })
+                    }
+                    OutlinedTextField(value = moneyAmount, onValueChange = { moneyAmount = it; error = null }, label = { Text("Amount") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = moneyCurrency, onValueChange = { moneyCurrency = it.uppercase().take(3); error = null }, label = { Text("Currency code (PKR, USD…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = moneyCategory, onValueChange = { moneyCategory = it; error = null }, label = { Text("Category (food, bills, salary…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
                 if (feature == LifelogFeature.GOALS) {
                     OutlinedTextField(
                         value = goalProgress,
@@ -1965,7 +2070,12 @@ private fun FeatureRecordDialog(
                         when {
                             title.isBlank() -> error = "Enter a title."
                             status.isBlank() -> error = "Enter a status."
-                            goalProgress.isNotBlank() && (goalProgress.toIntOrNull() == null || goalProgress.toInt() !in 0..100) -> error = "Goal progress must be between 0 and 100."
+                            feature == LifelogFeature.TASKS && (taskProgress.toIntOrNull() == null || taskProgress.toInt() !in 0..100) -> error = "Task progress must be between 0 and 100."
+                            feature == LifelogFeature.TASKS && taskReminderTime.isNotBlank() && !taskReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour reminder time such as 08:30."
+                            feature == LifelogFeature.FINANCES && runCatching { parseMoneyMinorUnits(moneyAmount) }.isFailure -> error = runCatching { parseMoneyMinorUnits(moneyAmount) }.exceptionOrNull()?.message ?: "Enter a valid amount."
+                            feature == LifelogFeature.FINANCES && !moneyCurrency.matches(Regex("^[A-Z]{3}$")) -> error = "Currency must be a three-letter code."
+                            feature == LifelogFeature.FINANCES && moneyCategory.isBlank() -> error = "Enter a transaction category."
+                            $validationAnchor
                             targetDate.isNotBlank() && !targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> error = "Use YYYY-MM-DD for the target date."
                             habitDays.isNotBlank() && habitDays.split(',').any { it.trim().uppercase() !in setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") } ->
                                 error = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun."
@@ -1973,6 +2083,12 @@ private fun FeatureRecordDialog(
                             feature == LifelogFeature.DREAMS && dreamSleepQuality.isNotBlank() && dreamSleepQuality !in listOf("1", "2", "3", "4", "5") -> error = "Sleep quality must be from 1 to 5."
                             feature == LifelogFeature.DREAMS && dreamLucidity.isNotBlank() && dreamLucidity !in listOf("1", "2", "3", "4", "5") -> error = "Lucidity must be from 1 to 5."
                             else -> {
+                                val taskProgressTag = if (feature == LifelogFeature.TASKS && taskProgress.toIntOrNull() in 1..99) "task-progress:${taskProgress.toInt()}" else null
+                                val taskPriorityTag = if (feature == LifelogFeature.TASKS) "task-priority:$taskPriority" else null
+                                val taskReminderTag = taskReminderTime.takeIf { feature == LifelogFeature.TASKS && it.isNotBlank() }?.let { "task-reminder-time:$it" }
+                                val moneyTags = if (feature == LifelogFeature.FINANCES) runCatching {
+                                    encodeMoneyMetadata(moneyAmount, moneyCurrency, moneyDirection, moneyCategory)
+                                }.getOrElse { error = it.message ?: "Check transaction details."; return@Button } else emptyList()
                                 val scheduleTag = habitDays.split(',').map { it.trim().uppercase() }.filter { it.isNotBlank() }.distinct()
                                     .takeIf { it.isNotEmpty() }?.joinToString("+", prefix = "habit-days:")
                                 val reminderTag = habitReminderTime.takeIf { it.isNotBlank() }?.let { "habit-reminder:$it" }
@@ -1985,7 +2101,8 @@ private fun FeatureRecordDialog(
                                     )
                                 }.getOrElse { error = it.message ?: "Check milestone format."; null }
                                 if (milestoneText.isNotBlank() && milestoneTag == null) return@Button
-                                val reservedTags = listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag)
+                                val reservedTags = listOfNotNull(taskProgressTag, taskPriorityTag, taskReminderTag) + moneyTags +
+                                    listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag)
                                 val userTags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                                 // Keep validated feature metadata ahead of free-form tags so the 30-tag limit cannot silently drop settings.
                                 val savedTags = (reservedTags + userTags).distinct().take(30)
