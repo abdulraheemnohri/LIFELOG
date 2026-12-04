@@ -174,7 +174,7 @@ class AndroidSyncArchiveBackupTest {
             assertEquals(1, report.workspaceRecords)
             assertEquals(0, report.attachments)
             assertEquals(0L, report.attachmentBytes)
-            assertTrue(passphrase.all { it == '\u0000' })
+            assertTrue(passphrase.all { it == Char.MIN_VALUE })
         } finally {
             archive.fill(0)
         }
