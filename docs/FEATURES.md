@@ -73,7 +73,8 @@ This document distinguishes working local functionality from roadmap items. A na
 - Wide layouts continue to use the navigation rail.
 
 ### Settings
-- Light/dark appearance and compact journal layout are persisted locally.
+- Light/dark appearance, compact journal layout, and accent theme (Forest, Ocean, Violet or Sunset) are persisted locally. Accent palettes adapt to light and dark Material 3 schemes.
+- Journal collection filter (All / Saved) and sort order (Newest / Oldest / Saved first) are persisted locally and restored after app restart; changing either control writes the preference to the platform settings store.
 - Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
 - Android biometric unlock is optional and implemented using a strong-biometric-bound Keystore wrapper; physical-device validation is outstanding. Android daily reminders now use an inexact AlarmManager schedule, a runtime notification-permission request on Android 13+, a private notification channel, and reboot rescheduling. Settings includes a permission-gated “Send test reminder” action that posts the same private reminder notification immediately without changing the daily schedule. Background sync is not implemented. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
 
