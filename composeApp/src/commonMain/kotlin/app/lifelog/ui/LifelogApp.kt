@@ -1462,7 +1462,7 @@ private fun FeatureScreen(
                                             shape = RoundedCornerShape(10.dp),
                                             color = when {
                                                 isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                                mood != null -> moodCalendarColor(mood)
+                                                mood != null -> moodCalendarHeatColor(mood, cell.entryCount)
                                                 else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                                             }
                                         ) {
@@ -1479,6 +1479,7 @@ private fun FeatureScreen(
                                 }
                             }
                             Text("${calendar.moodDays} mood days · ${calendar.entriesWithMood} entries this month", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Heat tint reflects daily mood-entry intensity: 1 · 2 · 3+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             selectedDay?.let { day ->
                                 Text(selectedMoodDate, style = MaterialTheme.typography.titleMedium)
                                 if (day.entryCount == 0) Text("No mood recorded for this day.")
@@ -2494,6 +2495,17 @@ private fun MoreNavigationDialog(
 }
 
 @Composable
+private fun moodCalendarHeatColor(mood: Mood, entryCount: Int): androidx.compose.ui.graphics.Color {
+    val intensity = MoodCalendarModel.intensityLevel(entryCount)
+    val alpha = when (intensity) {
+        1 -> 0.48f
+        2 -> 0.72f
+        3 -> 1f
+        else -> 0.20f
+    }
+    return moodCalendarColor(mood).copy(alpha = alpha)
+}
+
 private fun moodCalendarColor(mood: Mood): androidx.compose.ui.graphics.Color = when (mood) {
     Mood.GREAT -> androidx.compose.ui.graphics.Color(0xFFD8EEDC)
     Mood.GOOD -> androidx.compose.ui.graphics.Color(0xFFE5F0D9)
