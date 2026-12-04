@@ -1424,6 +1424,9 @@ private fun FeatureScreen(
         when (feature) {
             LifelogFeature.MOOD -> {
                 val selectedDay = calendar.cells.firstOrNull { it.date?.toString() == selectedMoodDate }
+                val selectedDateEntries = entries.filter {
+                    it.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() == selectedMoodDate
+                }.sortedByDescending { it.createdAt }
                 item {
                     Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1480,6 +1483,23 @@ private fun FeatureScreen(
                                 Text(selectedMoodDate, style = MaterialTheme.typography.titleMedium)
                                 if (day.entryCount == 0) Text("No mood recorded for this day.")
                                 else Text(day.moodCounts.filterValues { it > 0 }.entries.joinToString(" · ") { it.key.name.lowercase().replaceFirstChar { ch -> ch.uppercase() } + ": " + it.value })
+                                if (selectedDateEntries.isEmpty()) {
+                                    Text("No journal entries on this date.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    Text("JOURNAL ENTRIES · ${selectedDateEntries.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    selectedDateEntries.forEach { entry ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(entry.title.ifBlank { "Untitled entry" }, style = MaterialTheme.typography.titleSmall)
+                                            if (entry.body.isNotBlank()) {
+                                                Text(entry.body, maxLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            entry.mood?.let { mood ->
+                                                Text(mood.name.lowercase().replaceFirstChar { ch -> ch.uppercase() }, style = MaterialTheme.typography.labelSmall, color = moodCalendarColor(mood))
+                                            }
+                                        }
+                                        if (entry != selectedDateEntries.last()) Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                    }
+                                }
                             }
                         }
                     }
