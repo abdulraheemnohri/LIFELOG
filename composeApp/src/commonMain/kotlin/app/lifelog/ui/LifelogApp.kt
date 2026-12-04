@@ -1727,7 +1727,12 @@ private fun FeatureRecordDialog(
     onSave: (title: String, body: String, targetDate: String, status: String, tags: String) -> Unit
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
-    var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
+    var body by remember(initial?.id) {
+        mutableStateOf(initial?.let { if (feature == LifelogFeature.TRAVEL) FeatureWorkspaceAnalytics.travelNarrative(it) else it.body }.orEmpty())
+    }
+    var travelItineraryText by remember(initial?.id) {
+        mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::travelItineraryEditorText).orEmpty())
+    }
     var targetDate by remember(initial?.id) { mutableStateOf(initial?.targetDate.orEmpty()) }
     var status by remember(initial?.id) { mutableStateOf(initial?.status ?: "OPEN") }
     var goalProgress by remember(initial?.id) {
@@ -1802,6 +1807,17 @@ private fun FeatureRecordDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4
                 )
+                if (feature == LifelogFeature.TRAVEL) {
+                    OutlinedTextField(
+                        value = travelItineraryText,
+                        onValueChange = { travelItineraryText = it; error = null },
+                        label = { Text("Trip itinerary (optional)") },
+                        supportingText = { Text("One stop per line: YYYY-MM-DD | HH:mm (optional) | place | note. Maximum 100 stops; sorted by date/time.") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        maxLines = 7
+                    )
+                }
                 OutlinedTextField(targetDate, { targetDate = it; error = null }, label = { Text("Target date (YYYY-MM-DD, optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(status, { status = it }, label = { Text("Status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (feature == LifelogFeature.GOALS) {
@@ -1871,7 +1887,15 @@ private fun FeatureRecordDialog(
                                 val userTags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                                 // Keep validated feature metadata ahead of free-form tags so the 30-tag limit cannot silently drop settings.
                                 val savedTags = (reservedTags + userTags).distinct().take(30)
-                                onSave(title.trim(), body, targetDate.trim(), status.trim(), savedTags.joinToString(", "))
+                                val savedBody = if (feature == LifelogFeature.TRAVEL) {
+                                    runCatching {
+                                        FeatureWorkspaceAnalytics.travelBodyWithItinerary(
+                                            body,
+                                            FeatureWorkspaceAnalytics.parseTravelItineraryEditor(travelItineraryText)
+                                        )
+                                    }.getOrElse { error = it.message ?: "Check itinerary format."; return@Button }
+                                } else body
+                                onSave(title.trim(), savedBody, targetDate.trim(), status.trim(), savedTags.joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
