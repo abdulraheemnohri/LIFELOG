@@ -211,3 +211,8 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Generating a replacement invalidates the previous recovery credential. The passphrase remains valid.
 - The recovery envelope currently stays in this device's local settings and is not included in encrypted backup archives. This is a same-device passphrase recovery path, not a device-loss recovery feature.
 - Store the displayed credential offline. Anyone who obtains both the credential and its envelope can unlock the vault.
+
+### Workspace view preferences
+
+- Each workspace remembers its selected sort order independently: Newest, Oldest, or Due date.
+- Sort choices are stored in the local settings database and restored when the app is reopened. Unsupported or malformed stored values fall back to Newest.
