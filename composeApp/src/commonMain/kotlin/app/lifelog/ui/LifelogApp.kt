@@ -383,6 +383,11 @@ fun LifelogApp(
                 val mediumWindow = maxWidth >= 600.dp && maxWidth < 840.dp
                 val expandedWindow = maxWidth >= 840.dp
                 val useNavigationRail = !compactWindow
+                val contentHorizontalPadding = when {
+                    expandedWindow -> 32.dp
+                    mediumWindow -> 24.dp
+                    else -> 20.dp
+                }
                 val wide = expandedWindow
                 if (!vaultUnlocked && (vaultConfigured || vaultSetupRequested)) {
                     VaultGate(
@@ -457,7 +462,7 @@ fun LifelogApp(
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 14.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = contentHorizontalPadding, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val brandScale by animateFloatAsState(
@@ -2354,10 +2359,18 @@ private fun DashboardScreen(
         Text("A private overview of the moments, plans and progress you choose to keep.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         WorkspaceHero(title = "Make today count", subtitle = "Capture a thought, check in with a habit, or revisit a meaningful moment.", itemCount = entries.size + records.size, primaryActionLabel = "Write an entry", onPrimaryAction = onCreateEntry, secondaryActionLabel = "Open journal", onSecondaryAction = onOpenJournal)
         Text("YOUR OVERVIEW", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            InsightStatCard("Journal entries", entries.size.toString(), "Saved moments", Modifier.weight(1f))
-            InsightStatCard("Today", todayEntries.toString(), "Entries written", Modifier.weight(1f))
-            InsightStatCard("Active goals", activeGoals.toString(), "Still in progress", Modifier.weight(1f))
+        val overviewStats = listOf(
+            Triple("Journal entries", entries.size.toString(), "Saved moments"),
+            Triple("Today", todayEntries.toString(), "Entries written"),
+            Triple("Active goals", activeGoals.toString(), "Still in progress")
+        )
+        overviewStats.chunked(if (wide) 3 else 2).forEach { statRow ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                statRow.forEach { (title, value, detail) ->
+                    InsightStatCard(title, value, detail, Modifier.weight(1f))
+                }
+                if (statRow.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
         Text("EXPLORE YOUR WORKSPACES", style = MaterialTheme.typography.labelLarge)
         workspaces.chunked(2).forEach { pair ->
