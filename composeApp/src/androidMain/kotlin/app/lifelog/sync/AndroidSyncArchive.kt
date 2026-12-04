@@ -42,7 +42,47 @@ data class SyncImportResult(
  * The pairing secret is used only to derive a one-time archive key; the vault master key
  * is never exported. Windows must implement this exact binary format before cross-platform sync.
  */
+data class EncryptedBackupVerificationReport(
+    val exportedAt: Instant,
+    val diaryEntries: Int,
+    val workspaceRecords: Int,
+    val attachments: Int,
+    val attachmentBytes: Long
+)
+
+/**
+ * Authenticates and fully parses an encrypted backup without writing to the destination.
+ * A successful report means the envelope and archive structure were verified; it does not
+ * prove that a future restore will fit available storage or that platform attachment I/O will succeed.
+ */
 class AndroidSyncArchiveService {
+    suspend fun verifyEncryptedBackup(
+        encryptedBackup: ByteArray,
+        backupPassphrase: CharArray
+    ): EncryptedBackupVerificationReport {
+        val snapshot = try {
+            val plain = SyncArchiveCrypto.decrypt(encryptedBackup, backupPassphrase)
+            try {
+                SyncArchiveCodec.decode(plain)
+            } finally {
+                plain.fill(0)
+            }
+        } finally {
+            backupPassphrase.fill('\\u0000')
+        }
+        try {
+            return EncryptedBackupVerificationReport(
+                exportedAt = snapshot.exportedAt,
+                diaryEntries = snapshot.entries.size,
+                workspaceRecords = snapshot.featureRecords.size,
+                attachments = snapshot.attachments.size,
+                attachmentBytes = snapshot.attachments.sumOf { it.bytes.size.toLong() }
+            )
+        } finally {
+            snapshot.attachments.forEach { it.bytes.fill(0) }
+        }
+    }
+
     suspend fun exportEncryptedArchive(
         repository: DiaryRepository,
         pairingSecret: CharArray,
