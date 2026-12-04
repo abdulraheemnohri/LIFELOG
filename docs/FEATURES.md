@@ -255,7 +255,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 
 - Android and shared Compose UI now classify available width using compact (<600 dp), medium (600–839 dp) and expanded (≥840 dp) breakpoints.
 - Compact phones use a persistent five-destination bottom bar: Home, Journal, Goals, Mood and More. More opens the full workspace directory and Settings.
-- Medium and expanded windows use a navigation rail, keeping navigation available on tablets and foldables without consuming the bottom content area.
+- Medium and expanded windows use a navigation rail, keeping navigation available on tablets and foldables without consuming the bottom content area. The rail also exposes More for the complete workspace directory.
 - The compact bottom bar remains visible while Settings is open; More remains the route to the full workspace directory and Settings.
 - Header horizontal spacing adapts by width class (20 dp compact, 24 dp medium, 32 dp expanded).
 - Dashboard statistics use two columns on compact/medium layouts and three columns on expanded layouts to avoid squeezing labels on phones.
