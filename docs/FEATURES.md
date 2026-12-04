@@ -243,3 +243,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Quick actions provide a direct path to create a journal entry or open a workspace.
 - Workspace shortcuts cover Goals, Mood, Memories, Dreams, Travel, Time Capsules, Timeline, Insights and Digital Legacy.
 - The dashboard shows the three most recent journal entries and reuses the shared workspace hero, stat-card and empty-state components.
+
+
+### Per-habit reminder preferences
+- Goal/habit records can store an optional local reminder time in validated 24-hour HH:mm format.
+- The goal editor exposes the reminder time; blank disables the preference. Editing the reminder preserves the habit weekday schedule, milestones, progress and user tags.
+- Domain helpers validate, read, replace and clear the reminder metadata, and malformed stored values are ignored.
+- This increment persists the per-habit preference only. Android alarm scheduling, notification actions and Windows reminder presentation are not yet wired to these per-habit values; the existing daily journal reminder remains separate.
