@@ -267,3 +267,12 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Header horizontal spacing adapts by width class (20 dp compact, 24 dp medium, 32 dp expanded).
 - Dashboard statistics use two columns on compact/medium layouts and three columns on expanded layouts to avoid squeezing labels on phones.
 - These are responsive layout and navigation changes; device QA is still required on narrow phones, landscape, split-screen, foldables and tablets. No emulator or physical-device screenshot audit is claimed by the source change alone.
+
+
+### Android per-habit reminder scheduling
+
+- Goal/habit records with a validated `habit-reminder:HH:mm` preference now schedule an independent local Android daily alarm. Editing the time replaces that habit alarm; clearing the preference or deleting the habit cancels its alarm and any displayed notification.
+- Alarm identities are derived from stable habit IDs, so multiple habits can have different reminder times without overwriting one another. Notifications use generic wording and do not reveal the habit title on a locked screen.
+- Reminder preferences are retained in app-private Android preferences and restored after device boot, date/time changes, timezone changes, app replacement and notification permission becoming available. Scheduling uses inexact `setAndAllowWhileIdle`; LIFELOG does not request exact-alarm access.
+- Android 13+ notification permission remains user-controlled. A saved preference is retained when permission is denied; alarms are restored after permission is granted. The daily diary reminder remains independent.
+- Windows reminder presentation, reminder weekday selection, notification action buttons (complete/snooze), and physical-device alarm/Doze testing remain outstanding. Android OEM battery restrictions can delay inexact alarms.
