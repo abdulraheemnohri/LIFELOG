@@ -2648,57 +2648,153 @@ private fun DashboardScreen(
     onOpenFeature: (LifelogFeature) -> Unit
 ) {
     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
-    val todayEntries = entries.count { it.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() == today }
-    val activeGoals = records.count { it.feature == LifelogFeature.GOALS && it.status !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED") }
+    val todayEntries = entries.count {
+        it.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString() == today
+    }
+    val activeGoals = records.count {
+        it.feature == LifelogFeature.GOALS &&
+            it.status !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")
+    }
     val recentEntries = entries.sortedByDescending { it.createdAt }.take(3)
-    val workspaces = listOf(LifelogFeature.GOALS, LifelogFeature.MOOD, LifelogFeature.MEMORIES, LifelogFeature.DREAMS, LifelogFeature.TRAVEL, LifelogFeature.CAPSULES, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS, LifelogFeature.LEGACY)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (wide) 32.dp else 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("YOUR LIFE, IN ONE PLACE  ·  PRIVATE BY DESIGN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        Text("Welcome to LIFELOG", style = MaterialTheme.typography.headlineLarge)
-        Text("A calm command centre for the moments, plans and progress you choose to keep.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        WorkspaceHero(title = "Make today count", subtitle = "Capture a thought, check in with a habit, or revisit a meaningful moment.", itemCount = entries.size + records.size, primaryActionLabel = "＋  Write an entry", onPrimaryAction = onCreateEntry, secondaryActionLabel = "Open journal", onSecondaryAction = onOpenJournal, motionEnabled = motionEnabled)
-        FuturisticSectionHeader("Your overview", "A live snapshot of your personal workspace")
-        val overviewStats = listOf(
-            Triple("Journal entries", entries.size.toString(), "Saved moments"),
-            Triple("Today", todayEntries.toString(), "Entries written"),
-            Triple("Active goals", activeGoals.toString(), "Still in progress")
+    val workspaces = listOf(
+        LifelogFeature.GOALS,
+        LifelogFeature.MOOD,
+        LifelogFeature.MEMORIES,
+        LifelogFeature.DREAMS,
+        LifelogFeature.TRAVEL,
+        LifelogFeature.CAPSULES,
+        LifelogFeature.TIMELINE,
+        LifelogFeature.INSIGHTS,
+        LifelogFeature.LEGACY
+    )
+    Column(
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = if (wide) 34.dp else 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                today,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text("A little space for you.", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Keep the moments, ideas and progress that matter.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        WorkspaceHero(
+            title = "Make today count",
+            subtitle = "Capture a thought, check in with a habit, or revisit a meaningful moment.",
+            itemCount = entries.size + records.size,
+            primaryActionLabel = "＋  New journal entry",
+            onPrimaryAction = onCreateEntry,
+            secondaryActionLabel = "Open journal",
+            onSecondaryAction = onOpenJournal,
+            motionEnabled = motionEnabled
         )
-        overviewStats.chunked(if (wide) 3 else 2).forEach { statRow ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                statRow.forEach { (title, value, detail) ->
-                    InsightStatCard(title, value, detail, Modifier.weight(1f))
-                }
-                if (statRow.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        FuturisticSectionHeader("Explore your workspaces", "Switch between the different chapters of your life")
-        workspaces.chunked(if (wide) 3 else 2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                pair.forEach { feature ->
-                    FuturisticWorkspaceTile(
-                        title = feature.label,
-                        subtitle = feature.subtitle,
-                        symbol = workspaceSymbol(feature),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onOpenFeature(feature) },
-                        motionEnabled = motionEnabled
-                    )
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        FuturisticSectionHeader("Recent journal", "Your latest saved moments", actionLabel = "View all", onAction = onOpenJournal)
-        if (recentEntries.isEmpty()) {
-            WorkspaceEmptyState("Your story starts here", "Write your first entry. It stays on this device unless you choose to sync or export it.", "Create first entry", onCreateEntry)
-        } else recentEntries.forEach { entry ->
-            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenJournal)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(entry.title.ifBlank { "Untitled entry" }, style = MaterialTheme.typography.titleMedium)
-                    Text(entry.body.take(140), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(entry.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FuturisticSectionHeader("Your overview", "A quiet snapshot of your life so far")
+            val overviewStats = listOf(
+                Triple("All entries", entries.size.toString(), "Moments you've saved"),
+                Triple("Today", todayEntries.toString(), "Entries captured"),
+                Triple("Active goals", activeGoals.toString(), "Things in progress")
+            )
+            overviewStats.chunked(if (wide) 3 else 2).forEach { statRow ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    statRow.forEach { (title, value, detail) ->
+                        InsightStatCard(title, value, detail, Modifier.weight(1f))
+                    }
+                    if (statRow.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FuturisticSectionHeader(
+                "Your spaces",
+                "Every part of your life, thoughtfully organized"
+            )
+            workspaces.chunked(if (wide) 3 else 2).forEach { rowFeatures ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    rowFeatures.forEach { feature ->
+                        FuturisticWorkspaceTile(
+                            title = feature.label,
+                            subtitle = feature.subtitle,
+                            symbol = workspaceSymbol(feature),
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenFeature(feature) },
+                            motionEnabled = motionEnabled
+                        )
+                    }
+                    if (rowFeatures.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FuturisticSectionHeader(
+                "Recently written",
+                "Pick up where you left off",
+                actionLabel = "See journal",
+                onAction = onOpenJournal
+            )
+            if (recentEntries.isEmpty()) {
+                WorkspaceEmptyState(
+                    "Your story starts here",
+                    "Your journal is private and stays on this device unless you choose to export or sync it.",
+                    "Write your first entry",
+                    onCreateEntry
+                )
+            } else {
+                recentEntries.forEach { entry ->
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                        ),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenJournal)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(17.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                entry.createdAt.toLocalDateTime(TimeZone.currentSystemDefault()).date.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                entry.title.ifBlank { "Untitled entry" },
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            if (entry.body.isNotBlank()) {
+                                Text(
+                                    entry.body.take(160),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
