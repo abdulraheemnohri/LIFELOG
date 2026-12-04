@@ -1297,6 +1297,7 @@ private fun FeatureScreen(
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
+    var timelineSourceFilter by remember(feature) { mutableStateOf("ALL") }
     val availableWorkspaceTags = WorkspaceTagFilter.availableTags(currentRecords)
     val activeWorkspaceTag = selectedWorkspaceTag.takeIf { selected ->
         selected == "ALL" || availableWorkspaceTags.any { it.equals(selected, ignoreCase = true) }
@@ -1489,12 +1490,38 @@ private fun FeatureScreen(
             }
             LifelogFeature.TIMELINE -> {
                 val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
-                val timeline = FeatureWorkspaceAnalytics.timeline(entries, records, today)
-                item { InsightStatCard("Timeline events", timeline.size.toString(), "Journal and workspace records combined") }
-                timeline.take(30).forEach { event ->
+                val timeline = TimelineFilter.apply(
+                    FeatureWorkspaceAnalytics.timeline(entries, records, today),
+                    query = workspaceSearch,
+                    source = timelineSourceFilter
+                )
+                item {
+                    Text("TIMELINE SOURCE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("ALL" to "All", "Journal" to "Journal", "Workspace" to "Workspace").forEach { (source, label) ->
+                            FilterChip(
+                                selected = timelineSourceFilter == source,
+                                onClick = { timelineSourceFilter = source },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Text(
+                        "${timeline.size} matching events",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (timeline.isEmpty()) {
+                    item { WorkspaceEmptyState("No timeline events", "Try a different search or source filter.") }
+                }
+                timeline.forEach { event ->
                     item {
                         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(event.title, style = MaterialTheme.typography.titleMedium)
                                 Text(event.source + " · " + event.date.substringBefore('T'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 if (event.body.isNotBlank()) Text(event.body, maxLines = 3)
