@@ -117,6 +117,22 @@ object FeatureWorkspaceAnalytics {
         }.take(100).sortedWith(compareBy<TravelStop> { it.date }.thenBy { it.time ?: "99:99" })
     }
 
+    fun travelItineraryEditorText(record: FeatureRecord): String =
+        travelItinerary(record).joinToString("\n") {
+            "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}"
+        }
+
+    /** Encodes a validated itinerary while preserving the separately edited narrative. */
+    fun travelBodyWithItinerary(narrative: String, stops: List<TravelStop>): String {
+        require(stops.size <= 100) { "Use no more than 100 itinerary stops." }
+        val validated = parseTravelItineraryEditor(stops.joinToString("\n") {
+            "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}"
+        })
+        val block = if (validated.isEmpty()) "" else TRAVEL_ITINERARY_MARKER + "\n" +
+            validated.joinToString("\n") { "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}" }
+        return listOf(narrative.trimEnd(), block).filter { it.isNotBlank() }.joinToString("\n\n")
+    }
+
     /** Removes the machine-readable itinerary block, leaving the user's narrative intact. */
     fun travelNarrative(record: FeatureRecord): String =
         if (record.feature != LifelogFeature.TRAVEL) record.body
@@ -146,14 +162,7 @@ object FeatureWorkspaceAnalytics {
     /** Replaces only the structured itinerary block and preserves the narrative. */
     fun withTravelItinerary(record: FeatureRecord, stops: List<TravelStop>): FeatureRecord {
         require(record.feature == LifelogFeature.TRAVEL) { "Itinerary data belongs to Travel records." }
-        require(stops.size <= 100) { "Use no more than 100 itinerary stops." }
-        val validated = parseTravelItineraryEditor(stops.joinToString("\n") {
-            "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}"
-        })
-        val narrative = travelNarrative(record)
-        val block = if (validated.isEmpty()) "" else TRAVEL_ITINERARY_MARKER + "\n" +
-            validated.joinToString("\n") { "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}" }
-        return record.copy(body = listOf(narrative, block).filter { it.isNotBlank() }.joinToString("\n\n"))
+        return record.copy(body = travelBodyWithItinerary(travelNarrative(record), stops))
     }
 
     /** Optional per-habit reminder metadata stored as habit-reminder:HH:mm. */
