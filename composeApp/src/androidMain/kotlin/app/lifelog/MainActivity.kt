@@ -291,7 +291,7 @@ class MainActivity : FragmentActivity() {
                         val time = FeatureWorkspaceAnalytics.habitReminderTime(record)
                         if (time == null) AndroidHabitReminder.cancel(this@MainActivity, record.id)
                         else {
-                            AndroidHabitReminder.schedule(this@MainActivity, record.id, time)
+                            AndroidHabitReminder.schedule(this@MainActivity, record.id, time, FeatureWorkspaceAnalytics.habitReminderDays(record))
                             if (!AndroidDailyReminder.hasNotificationPermission(this@MainActivity)) requestNotificationPermission()
                         }
                     }
