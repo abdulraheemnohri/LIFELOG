@@ -378,7 +378,12 @@ fun LifelogApp(
     MaterialTheme(colorScheme = scheme, shapes = appShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints {
-                val wide = maxWidth >= 760.dp
+                // Material adaptive breakpoints for compact phones, medium tablets/foldables and expanded layouts.
+                val compactWindow = maxWidth < 600.dp
+                val mediumWindow = maxWidth >= 600.dp && maxWidth < 840.dp
+                val expandedWindow = maxWidth >= 840.dp
+                val useNavigationRail = !compactWindow
+                val wide = expandedWindow
                 if (!vaultUnlocked && (vaultConfigured || vaultSetupRequested)) {
                     VaultGate(
                         configured = vaultConfigured,
@@ -436,7 +441,7 @@ fun LifelogApp(
                     )
                 } else {
                 Row(Modifier.fillMaxSize()) {
-                    if (wide) {
+                    if (useNavigationRail) {
                         NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                             Spacer(Modifier.height(12.dp))
                             NavigationRailItem(selected = dashboardOpen && !showSettings, onClick = { showSettings = false; dashboardOpen = true }, icon = { Text("⌂") }, label = { Text("Home") }, alwaysShowLabel = false)
@@ -690,22 +695,27 @@ fun LifelogApp(
                             )
                         }
                     }
-                        if (!wide && !showSettings) NavigationBar(
+                        if (!useNavigationRail) NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             tonalElevation = 6.dp
                         ) {
+                            NavigationBarItem(
+                                selected = dashboardOpen && !showSettings,
+                                onClick = { showSettings = false; dashboardOpen = true },
+                                icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
+                                label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
+                                alwaysShowLabel = true
+                            )
                             val nav = listOf(
                                 LifelogFeature.JOURNAL,
                                 LifelogFeature.GOALS,
-                                LifelogFeature.MOOD,
-                                LifelogFeature.TIMELINE
+                                LifelogFeature.MOOD
                             )
                             val symbols = mapOf(
                                 LifelogFeature.JOURNAL to "✎",
                                 LifelogFeature.GOALS to "✓",
-                                LifelogFeature.MOOD to "♡",
-                                LifelogFeature.TIMELINE to "◷"
+                                LifelogFeature.MOOD to "♡"
                             )
                             nav.forEach { feature ->
                                 val iconScale by animateFloatAsState(
@@ -742,7 +752,7 @@ fun LifelogApp(
                                 label = "bottom-nav-more-scale"
                             )
                             NavigationBarItem(
-                                selected = !showSettings && !dashboardOpen && selected !in nav,
+                                selected = !dashboardOpen && (showSettings || selected !in nav),
                                 onClick = { moreMenuOpen = true },
                                 icon = {
                                     Text(
