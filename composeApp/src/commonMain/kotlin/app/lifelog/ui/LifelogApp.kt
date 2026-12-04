@@ -1867,7 +1867,11 @@ private fun FeatureRecordDialog(
                                     )
                                 }.getOrElse { error = it.message ?: "Check milestone format."; null }
                                 if (milestoneText.isNotBlank() && milestoneTag == null) return@Button
-                                onSave(title.trim(), body, targetDate.trim(), status.trim(), (tags.split(',').map { it.trim() }.filter { it.isNotEmpty() } + listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag)).joinToString(", "))
+                                val reservedTags = listOfNotNull(scheduleTag, reminderTag, progressTag, milestoneTag, dreamSleepTag, dreamLucidityTag)
+                                val userTags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                                // Keep validated feature metadata ahead of free-form tags so the 30-tag limit cannot silently drop settings.
+                                val savedTags = (reservedTags + userTags).distinct().take(30)
+                                onSave(title.trim(), body, targetDate.trim(), status.trim(), savedTags.joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
