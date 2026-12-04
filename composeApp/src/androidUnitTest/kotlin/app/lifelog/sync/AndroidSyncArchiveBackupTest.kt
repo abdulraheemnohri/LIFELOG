@@ -198,7 +198,7 @@ class AndroidSyncArchiveBackupTest {
             } catch (error: Exception) {
                 failure = error
             }
-            assertTrue(failure?.message?.contains("newly imported records and attachments were rolled back") == true)
+            assertTrue(failure?.message?.contains("Newly imported records and attachments were rolled back") == true)
             assertTrue(target.entries.isEmpty(), "Diary records from a failed restore must not remain")
             assertTrue(target.features.isEmpty(), "Workspace records from a failed restore must not remain")
         } finally {
