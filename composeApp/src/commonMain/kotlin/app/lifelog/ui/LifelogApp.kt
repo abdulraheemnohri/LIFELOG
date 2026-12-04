@@ -1258,42 +1258,82 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.joinToString(", ").orEmpty()) }
     var mood by remember(initial?.id) { mutableStateOf(initial?.mood) }
     var error by remember { mutableStateOf<String?>(null) }
+    val wordCount = body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (initial == null) "New memory" else "Edit memory", style = MaterialTheme.typography.headlineSmall)
-                OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(body, { body = it; error = null }, label = { Text("Your memory") }, modifier = Modifier.fillMaxWidth().heightIn(min = 130.dp), minLines = 4)
-                val wordCount = body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-                Text(
-                    "$wordCount words · ${body.length} characters",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.End)
+        Surface(
+            shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text("✦", modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.headlineSmall)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (initial == null) "Capture a moment" else "Refine this memory", style = MaterialTheme.typography.headlineSmall)
+                        Text("A private note, saved on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("LOCAL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                OutlinedTextField(
+                    value = title, onValueChange = { title = it; error = null },
+                    label = { Text("Give this moment a title") },
+                    placeholder = { Text("A day worth remembering…") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp)
                 )
-                OutlinedTextField(tags, { tags = it }, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Text("How did it feel?", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    Mood.entries.forEach { item ->
-                        FilterChip(selected = mood == item, onClick = { mood = if (mood == item) null else item }, label = { Text(item.name.take(3)) })
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("YOUR STORY", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(
+                        value = body, onValueChange = { body = it; error = null },
+                        placeholder = { Text("Start writing. The little details matter…") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 190.dp),
+                        minLines = 6, shape = RoundedCornerShape(20.dp)
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("$wordCount words", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${body.length} characters", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                OutlinedTextField(
+                    value = tags, onValueChange = { tags = it }, label = { Text("Tags") },
+                    placeholder = { Text("work, family, ideas") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("HOW DID IT FEEL?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Mood.entries.forEach { item ->
+                            FilterChip(
+                                selected = mood == item,
+                                onClick = { mood = if (mood == item) null else item },
+                                label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                            )
+                        }
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(onClick = {
-                        val draft = EntryDraft(title, body, mood, tags)
-                        when (val result = draft.validate()) {
-                            DraftValidation.Valid -> onSave(draft)
-                            is DraftValidation.Invalid -> error = result.message
-                        }
-                    }) { Text("Save entry") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            val draft = EntryDraft(title, body, mood, tags)
+                            when (val result = draft.validate()) {
+                                DraftValidation.Valid -> onSave(draft)
+                                is DraftValidation.Invalid -> error = result.message
+                            }
+                        },
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)
+                    ) { Text("Save memory  →") }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun InsightsScreen(entries: List<DiaryEntry>) {
     val stats = remember(entries) { LifeInsightsCalculator.calculate(entries) }
@@ -2012,19 +2052,40 @@ private fun VaultGate(
     var recoveryKey by remember(configured) { mutableStateOf("") }
     var useRecoveryKey by remember(configured) { mutableStateOf(false) }
     var confirmation by remember(configured) { mutableStateOf("") }
-    Column(
-        Modifier.fillMaxSize().padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text("LIFELOG", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-        Text(if (configured) "Unlock your private space" else "Create your private vault", style = MaterialTheme.typography.titleLarge)
-        Text(
-            if (configured) "Your records are encrypted on this device. Enter your vault passphrase to continue."
-            else "Choose a strong passphrase of at least 12 characters. It cannot be recovered if you lose it.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Spacer(Modifier.height(16.dp))
+        Surface(
+            shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text("✦", modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.headlineLarge)
+                }
+                Text("LIFELOG", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+                Text(if (configured) "Welcome back to your space" else "Create your private space", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    if (configured) "Your memories are encrypted on this device. Unlock your vault to continue."
+                    else "Set a strong passphrase to protect your journal and personal workspaces.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(shape = RoundedCornerShape(50.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(
+                        if (configured) "●  ENCRYPTED VAULT" else "●  PRIVATE · ON THIS DEVICE",
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
         if (configured && useRecoveryKey && hasRecoveryCredential) {
             OutlinedTextField(
                 value = recoveryKey,
