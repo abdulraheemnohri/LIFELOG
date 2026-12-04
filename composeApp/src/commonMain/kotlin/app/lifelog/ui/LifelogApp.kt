@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -237,6 +238,7 @@ fun LifelogApp(
     DisposableEffect(repository) {
         onDispose { repository?.close() }
     }
+    var motionEnabled by remember { mutableStateOf(true) }
     var compact by remember { mutableStateOf(false) }
     var autoLockMinutes by remember { mutableStateOf(5) }
     var ocrEnabled by remember { mutableStateOf(true) }
@@ -250,6 +252,7 @@ fun LifelogApp(
         try {
             val saved = repo.readSettings()
             dark = saved["appearance.dark"]?.toBooleanStrictOrNull() ?: dark
+            motionEnabled = saved["appearance.motion"]?.toBooleanStrictOrNull() ?: motionEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             autoLockMinutes = saved["security.autoLockMinutes"]?.toIntOrNull()?.coerceIn(1, 60) ?: autoLockMinutes
             ocrEnabled = saved["ocr.enabled"]?.toBooleanStrictOrNull() ?: true
@@ -408,11 +411,11 @@ fun LifelogApp(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val brandScale by animateFloatAsState(
-                                targetValue = if (showSettings) 0.96f else 1f,
-                                animationSpec = spring(
+                                targetValue = if (motionEnabled && showSettings) 0.96f else 1f,
+                                animationSpec = if (motionEnabled) spring(
                                     dampingRatio = Spring.DampingRatioNoBouncy,
                                     stiffness = Spring.StiffnessMediumLow
-                                ),
+                                ) else snap(),
                                 label = "brand-mark-scale"
                             )
                             Surface(
@@ -461,6 +464,7 @@ fun LifelogApp(
                             }
                         }
                         if (showSettings) SettingsScreen(
+                            motionEnabled, { enabled -> motionEnabled = enabled; persistSetting("appearance.motion", enabled) },
                             compact, { compact = it; persistSetting("appearance.compact", it) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
@@ -631,11 +635,11 @@ fun LifelogApp(
                             )
                             nav.forEach { feature ->
                                 val iconScale by animateFloatAsState(
-                                    targetValue = if (!showSettings && selected == feature) 1.12f else 1f,
-                                    animationSpec = spring(
+                                    targetValue = if (motionEnabled && !showSettings && selected == feature) 1.12f else 1f,
+                                    animationSpec = if (motionEnabled) spring(
                                         dampingRatio = Spring.DampingRatioMediumBouncy,
                                         stiffness = Spring.StiffnessMediumLow
-                                    ),
+                                    ) else snap(),
                                     label = "bottom-nav-icon"
                                 )
                                 NavigationBarItem(
@@ -656,11 +660,11 @@ fun LifelogApp(
                                 )
                             }
                             val moreIconScale by animateFloatAsState(
-                                targetValue = if (!showSettings && selected !in nav) 1.12f else 1f,
-                                animationSpec = spring(
+                                targetValue = if (motionEnabled && !showSettings && selected !in nav) 1.12f else 1f,
+                                animationSpec = if (motionEnabled) spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
                                     stiffness = Spring.StiffnessMediumLow
-                                ),
+                                ) else snap(),
                                 label = "bottom-nav-more-scale"
                             )
                             NavigationBarItem(
@@ -868,10 +872,10 @@ private fun JournalScreen(
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 modifier = Modifier.fillMaxWidth().animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
+                    animationSpec = if (motionEnabled) spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ) else snap()
                 )
             ) {
                 Column(Modifier.padding(if (wide) 28.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1674,6 +1678,7 @@ private fun VaultGate(
 
 @Composable
 private fun SettingsScreen(
+    motionEnabled: Boolean, setMotionEnabled: (Boolean) -> Unit,
     compact: Boolean, setCompact: (Boolean) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     ocrEnabled: Boolean, setOcrEnabled: (Boolean) -> Unit,
@@ -1866,6 +1871,7 @@ private fun SettingsScreen(
                 item { SettingRow("Notification permission", "Allowed. LIFELOG schedules an inexact daily reminder and restores it after device restart.") }
             }
         }
+        item { SettingToggle("Motion & transitions", "Spring animations and animated layout changes", motionEnabled, setMotionEnabled) }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
         item { SettingRow("Appearance", "Use the Light / Dark control in the header") }
         item { SettingRow("Language", "System language • localization pending") }
@@ -1891,10 +1897,10 @@ private fun SettingToggle(title: String, detail: String, checked: Boolean, onCha
     Card(
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.animateContentSize(
-            animationSpec = spring(
+            animationSpec = if (motionEnabled) spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow
-            )
+            ) else snap()
         )
     ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1948,10 +1954,10 @@ private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (St
     Card(
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.animateContentSize(
-            animationSpec = spring(
+            animationSpec = if (motionEnabled) spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow
-            )
+            ) else snap()
         )
     ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2017,10 +2023,10 @@ private fun SettingRow(title: String, detail: String) {
     Card(
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.animateContentSize(
-            animationSpec = spring(
+            animationSpec = if (motionEnabled) spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow
-            )
+            ) else snap()
         )
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
