@@ -4,7 +4,7 @@ package app.lifelog.domain
  * Deterministic helpers for task tracking and personal finance.
  * Monetary values are parsed into minor units to avoid floating-point rounding.
  */
-enum class MoneyDirection { INCOME, EXPENSE }
+enum class MoneyDirection { INCOME, EXPENSE, BUDGET }
 
 data class MoneyTransaction(
     val amountMinor: Long,
@@ -18,7 +18,11 @@ data class MoneySummary(
     val expenseMinor: Long,
     val balanceMinor: Long,
     val currency: String,
-    val transactionCount: Int
+    val transactionCount: Int,
+    val month: String? = null,
+    val monthlyBudgetMinor: Long = 0L,
+    val monthExpensesMinor: Long = 0L,
+    val budgetRemainingMinor: Long = 0L
 )
 
 data class TaskProgressSummary(
@@ -83,13 +87,23 @@ fun decodeMoneyTransaction(record: FeatureRecord): MoneyTransaction? {
 }
 
 /** Summarizes only the requested currency; unlike-currency amounts are never added together. */
-fun summarizeMoney(records: List<FeatureRecord>, currency: String): MoneySummary {
+fun summarizeMoney(records: List<FeatureRecord>, currency: String, month: String? = null): MoneySummary {
     val code = currency.trim().uppercase()
     require(code.matches(Regex("^[A-Z]{3}$"))) { "Currency must be a three-letter code." }
     val transactions = records.mapNotNull(::decodeMoneyTransaction).filter { it.currency == code }
     val income = transactions.filter { it.direction == MoneyDirection.INCOME }.sumOf { it.amountMinor }
     val expense = transactions.filter { it.direction == MoneyDirection.EXPENSE }.sumOf { it.amountMinor }
-    return MoneySummary(income, expense, income - expense, code, transactions.size)
+    val monthKey = month?.takeIf { it.matches(Regex("^\\d{4}-\\d{2}$")) }
+    val monthBudget = if (monthKey == null) 0L else records.mapNotNull(::decodeMoneyTransaction)
+        .filter { it.currency == code && it.direction == MoneyDirection.BUDGET }
+        .filter { record -> records.firstOrNull { it.feature == LifelogFeature.FINANCES && decodeMoneyTransaction(it) == record }?.targetDate?.take(7) == monthKey }
+        .sumOf { it.amountMinor }
+    val monthExpense = if (monthKey == null) 0L else records.filter { it.feature == LifelogFeature.FINANCES }
+        .filter { decodeMoneyTransaction(it)?.let { tx -> tx.currency == code && tx.direction == MoneyDirection.EXPENSE } == true }
+        .filter { it.createdAt.toString().take(7) == monthKey }
+        .sumOf { decodeMoneyTransaction(it)?.amountMinor ?: 0L }
+    val count = transactions.count { it.direction != MoneyDirection.BUDGET }
+    return MoneySummary(income, expense, income - expense, code, count, monthKey, monthBudget, monthExpense, monthBudget - monthExpense)
 }
 
 fun taskProgressSummary(records: List<FeatureRecord>, today: String): TaskProgressSummary {
