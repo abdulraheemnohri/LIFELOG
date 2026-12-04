@@ -140,6 +140,22 @@ class FeatureWorkspaceAnalyticsTest {
         assertEquals(3, result.available.size)
     }
 
+    @Test fun capsuleUnlockBoundaryAndMalformedDatesFailClosed() {
+        val future = capsule("future", "2026-12-03")
+        val dueToday = capsule("today", "2026-12-02")
+        val past = capsule("past", "2026-12-01")
+        val malformed = capsule("bad", "2026-02-31")
+        val undated = capsule("undated", null)
+        assertEquals(true, FeatureWorkspaceAnalytics.isCapsuleSealed(future, "2026-12-02"))
+        assertEquals(false, FeatureWorkspaceAnalytics.isCapsuleSealed(dueToday, "2026-12-02"))
+        assertEquals(false, FeatureWorkspaceAnalytics.isCapsuleSealed(past, "2026-12-02"))
+        assertEquals(true, FeatureWorkspaceAnalytics.isCapsuleSealed(malformed, "2026-12-02"))
+        assertEquals(true, FeatureWorkspaceAnalytics.isCapsuleSealed(future, "not-a-date"))
+        assertEquals(false, FeatureWorkspaceAnalytics.isCapsuleSealed(undated, "2026-12-02"))
+        val notCapsule = goal("goal", "OPEN", "2026-12-03")
+        assertEquals(false, FeatureWorkspaceAnalytics.isCapsuleSealed(notCapsule, "2026-12-02"))
+    }
+
     @Test fun combinesJournalAndWorkspaceItemsIntoNewestFirstTimeline() {
         val entry = DiaryEntry("entry", "Journal", "", now)
         val record = FeatureRecord(
