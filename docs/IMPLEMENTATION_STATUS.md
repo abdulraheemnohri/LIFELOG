@@ -1,6 +1,6 @@
 # Implementation status
 
-## Implemented foundations
+## Personal management workspaces\n\n- Added shared Tasks, Income & Expenses, and Quick Notes workspaces using the existing encrypted feature-record repository.\n- Task progress is stored as bounded integer metadata; task completion updates the persisted status. The overview derives active/completed/overdue counts locally. Android schedules one-time local due-date reminders with private generic notifications and reboot/time-change restoration.\n- Finance values are stored as integer minor units with currency/category metadata. Lifetime totals are calculated per currency; monthly budgets are separate records keyed to the month start and compare against same-month expenses. Bank import, recurring entries and currency conversion remain out of scope.\n- New workspaces are excluded from sync by default and have separate opt-in toggles in Sync options.\n\n## Implemented foundations
 
 - Kotlin Multiplatform Android + JVM desktop project and shared Compose UI. Android now uses a native Room database/repository; Windows uses its own SQLite JDBC/SQLDelight repository and retains `%USERPROFILE%/.lifelog/lifelog.db`.
 - Adaptive navigation and diary editor with create/edit/delete/search, mood, tags and favorites.
