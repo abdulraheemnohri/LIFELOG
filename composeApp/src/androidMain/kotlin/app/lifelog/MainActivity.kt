@@ -283,6 +283,14 @@ class MainActivity : FragmentActivity() {
                 onRequestNotificationPermission = { requestNotificationPermission() },
                 onOpenNotificationSettings = { openNotificationSettings() },
                 onConfigureDailyReminder = { enabled, time -> configureDailyReminder(enabled, time) },
+                onTestDailyReminder = {
+                    if (AndroidDailyReminder.hasNotificationPermission(this@MainActivity)) {
+                        AndroidDailyReminder.showNotification(this@MainActivity)
+                        Toast.makeText(this@MainActivity, "Test reminder sent.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@MainActivity, "Allow notifications to test reminders.", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onSetScreenProtection = { enabled ->
                     if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
