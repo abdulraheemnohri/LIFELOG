@@ -1298,9 +1298,9 @@ private fun FeatureScreen(
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
     val availableWorkspaceTags = WorkspaceTagFilter.availableTags(currentRecords)
-    if (selectedWorkspaceTag != "ALL" && availableWorkspaceTags.none { it.equals(selectedWorkspaceTag, true) }) {
-        selectedWorkspaceTag = "ALL"
-    }
+    val activeWorkspaceTag = selectedWorkspaceTag.takeIf { selected ->
+        selected == "ALL" || availableWorkspaceTags.any { it.equals(selected, ignoreCase = true) }
+    } ?: "ALL"
     val workspaceSort = sortOrder
     val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     val todayText = moodToday.toString()
@@ -1319,7 +1319,7 @@ private fun FeatureScreen(
             "overdue" -> isGoalOverdue(record)
             else -> true
         }
-        matchesSearch && matchesGoalStatus && WorkspaceTagFilter.matches(record, selectedWorkspaceTag)
+        matchesSearch && matchesGoalStatus && WorkspaceTagFilter.matches(record, activeWorkspaceTag)
     }
     val visibleRecords = when (workspaceSort) {
         "oldest" -> matchingRecords.sortedBy { it.createdAt }
@@ -1372,13 +1372,13 @@ private fun FeatureScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
-                            selected = selectedWorkspaceTag == "ALL",
+                            selected = activeWorkspaceTag == "ALL",
                             onClick = { selectedWorkspaceTag = "ALL" },
                             label = { Text("All tags") }
                         )
                         availableWorkspaceTags.forEach { tag ->
                             FilterChip(
-                                selected = selectedWorkspaceTag.equals(tag, ignoreCase = true),
+                                selected = activeWorkspaceTag.equals(tag, ignoreCase = true),
                                 onClick = { selectedWorkspaceTag = if (selectedWorkspaceTag.equals(tag, true)) "ALL" else tag },
                                 label = { Text(tag) }
                             )
