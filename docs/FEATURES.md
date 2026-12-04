@@ -2,6 +2,8 @@
 
 This document distinguishes working local functionality from roadmap items. A navigation destination or generic record form does not mean the full feature is production-complete.
 
+**Review date: 2026-12-04.** The current implementation includes Android per-habit daily alarms, structured dream ratings and mood-calendar intensity tint. The release-readiness review in `docs/ENGINEERING_REVIEW_2026-12-04.md` lists remaining gaps and verification status.
+
 ## Working now
 
 ### Journal
@@ -25,13 +27,13 @@ This document distinguishes working local functionality from roadmap items. A na
 - Calculate total, completed, active, overdue and completion percentage from saved records.
 - Completion is recognized for DONE, COMPLETED, COMPLETE and ACHIEVED statuses.
 - Habit records support a configurable weekly schedule (Mon–Sun), unique daily check-ins, current and longest streaks, and seven-day consistency against scheduled days. Rest days do not break a streak; a missed scheduled day does. Legacy daily habits preserve yesterday's streak while the current day is still unchecked.
-- Future-dated check-ins are excluded from totals and streak calculations. Check-ins remain local; no background reminder scheduler is attached to each habit yet.
+- Future-dated check-ins are excluded from totals and streak calculations. Android schedules a separate local daily alarm for each habit with a valid `habit-reminder:HH:mm` value; editing replaces the alarm, clearing/deleting cancels it, and notifications use generic private wording. Windows reminder scheduling, weekday-specific alarm behavior and complete notification actions remain pending.
 
 ### Mood tracker
 - Journal moods are grouped by recorded calendar date.
 - Per-day entry counts and mood distributions are shown locally.
 - Month navigation supports previous/next and a one-tap Today shortcut that resets the month and selected date to the current local day.
-- Month shifts support multi-month deltas and year boundaries; unit tests cover year rollover and leap-February navigation.
+- Month shifts support multi-month deltas and year boundaries; unit tests cover year rollover and leap-February navigation. Calendar cells now use a three-tier intensity tint based on one, two, or three-plus mood entries while preserving the dominant mood color.
 - This is not yet a dedicated mood-only record or reminder system.
 
 ### Local mood trends
@@ -54,8 +56,7 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Other workspaces
 - Workspace record feature, title, body, target date, status and tags are encrypted by the local vault before repository persistence.
-- Media memories, dreams, travel and digital legacy currently have generic local record CRUD only.
-- They do not yet provide photo/video/voice attachment handling, maps, dream-specific prompts, archive export or recipient workflows.
+- Memories, Dreams, Travel and Digital Legacy have shared local record CRUD and feature-specific capture templates. Dreams now support optional validated user ratings for sleep quality and lucidity (1–5); these are personal notes, not analysis. Full media organization, map/itinerary tools, dedicated memory collections, archive export and digital-legacy recipient/release workflows remain incomplete.
 
 ### Image OCR
 - Android Journal can select an image through the system photo picker or capture a full-resolution photo through the system camera app, then extract Latin, Devanagari, Chinese, Japanese or Korean script text with bundled ML Kit Text Recognition v2. The selected script is remembered locally. These bundled script engines add roughly 16 MB total to the APK (about 4 MB per script architecture for each of four additional scripts). Arabic-script languages including Urdu are not supported by this ML Kit API.
@@ -88,9 +89,9 @@ This document distinguishes working local functionality from roadmap items. A na
 - Full settings encryption and remaining media workflows. Android already has encrypted attachment storage, picker/list/image preview/deletion, and encrypted backup/restore; non-image document open/share and authenticated device-sync transfer remain pending.
 - Android Keystore and Windows DPAPI/CNG integration; the current vault is passphrase-unlocked.
 - Biometric unlock, proactive background/inactivity locking and recovery key flow.
-- Per-habit reminder scheduling and notification actions; weekly schedule, check-in history and streak calculations are implemented, but do not yet create individual reminder alarms.
+- Windows per-habit reminder scheduling and presentation, weekday-specific alarms, richer notification actions (complete/snooze), and physical-device alarm/Doze/OEM battery testing remain outstanding. Android individual daily habit alarms are implemented.
 - Android now has a Room v1→v2 migration for attachment metadata and a repository that stores display name/MIME/size metadata encrypted under the vault key, linked to a diary-entry ID. The repository supports bounded document-provider URI import (maximum 25 MiB), without retaining the source URI or writing plaintext to disk; reads verify decrypted content length against authenticated metadata. The Android picker, listing, image preview, deletion cleanup and encrypted backup/restore are implemented; device sync transfer and Windows support remain pending.
-- Mood calendar heatmap, trends and mood-specific notes.
+- Mood calendar heatmap and local activity trends are implemented. Dedicated mood-only records, mood-specific notes and reminders remain pending.
 - Time capsule encryption and authenticated unlock.
 - Physical-device encrypted backup/restore verification and recovery UX.
 - Production-ready cross-platform sync, media sync, Bluetooth pairing, USB automation, conflict resolution, tombstones and Windows sync. Experimental Android Wi-Fi pairing and encrypted archive sync are implemented but require physical-device validation.
@@ -256,7 +257,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Goal/habit records can store an optional local reminder time in validated 24-hour HH:mm format.
 - The goal editor exposes the reminder time; blank disables the preference. Editing the reminder preserves the habit weekday schedule, milestones, progress and user tags.
 - Domain helpers validate, read, replace and clear the reminder metadata, and malformed stored values are ignored.
-- This increment persists the per-habit preference only. Android alarm scheduling, notification actions and Windows reminder presentation are not yet wired to these per-habit values; the existing daily journal reminder remains separate.
+- Per-habit reminder time is persisted separately from the daily journal reminder. Android alarm scheduling is wired to habit create/edit/delete; Windows reminder presentation and advanced notification actions remain outstanding.
 
 ## Adaptive Android navigation and responsive layouts
 
