@@ -270,6 +270,8 @@ fun LifelogApp(
     var dailyReminderTime by remember { mutableStateOf("20:30") }
     var screenProtectionEnabled by remember { mutableStateOf(false) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
+    var vaultIntegrityReport by remember { mutableStateOf<app.lifelog.security.VaultIntegrityReport?>(null) }
+    var vaultIntegrityBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(repository) {
         val repo = repository ?: return@LaunchedEffect
@@ -576,6 +578,26 @@ fun LifelogApp(
                                             settingsMessage = "Recovery key removed from this device. Your vault passphrase still works."
                                         } catch (error: Exception) {
                                             settingsMessage = "Recovery key could not be removed: ${error.message ?: "storage error"}"
+                                        }
+                                    }
+                                }
+                            },
+                            vaultIntegrityReport = vaultIntegrityReport,
+                            vaultIntegrityBusy = vaultIntegrityBusy,
+                            onRunVaultIntegrityAudit = {
+                                val activeVault = repository
+                                if (activeVault == null || !vaultUnlocked) {
+                                    settingsMessage = "Unlock the vault before checking record integrity."
+                                } else if (!vaultIntegrityBusy) {
+                                    vaultIntegrityBusy = true
+                                    scope.launch {
+                                        try {
+                                            vaultIntegrityReport = activeVault.verifyVaultIntegrity()
+                                            settingsMessage = null
+                                        } catch (error: Exception) {
+                                            settingsMessage = "Vault integrity audit failed: ${error.message ?: "storage error"}"
+                                        } finally {
+                                            vaultIntegrityBusy = false
                                         }
                                     }
                                 }
@@ -2073,6 +2095,9 @@ private fun SettingsScreen(
     onCreateRecoveryCredential: () -> Unit,
     onDismissRecoveryCredential: () -> Unit,
     onRemoveRecoveryCredential: () -> Unit,
+    vaultIntegrityReport: app.lifelog.security.VaultIntegrityReport?,
+    vaultIntegrityBusy: Boolean,
+    onRunVaultIntegrityAudit: () -> Unit,
     backupStatus: String,
     attachmentStorageStatus: String?,
     attachmentStorageAvailable: Boolean,
@@ -2099,7 +2124,7 @@ private fun SettingsScreen(
     var settingsSearch by remember { mutableStateOf("") }
     fun matchesSettingsSearch(vararg terms: String): Boolean =
         settingsSearch.isBlank() || terms.any { it.contains(settingsSearch.trim(), ignoreCase = true) }
-    val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection")
+    val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection", "integrity", "audit")
     val showOcr = matchesSettingsSearch("ocr", "recognition", "urdu", "model", "document", "scan", "language script")
     val showSync = matchesSettingsSearch("sync", "pairing", "wifi", "bluetooth", "usb", "device", "transfer", "automatic sync")
     val showExperience = matchesSettingsSearch("experience", "reminder", "notification", "motion", "animation", "compact", "layout", "accent", "colour", "color", "appearance", "language", "backup", "restore", "legacy", "analytics")
@@ -2184,6 +2209,22 @@ private fun SettingsScreen(
         }
         if (vaultConfigured) {
             item { SettingRow("Encrypted vault", "Active: diary and workspace record payloads use AES-256-GCM. Record IDs and timestamps remain visible.") }
+            item {
+                Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Vault integrity check", style = MaterialTheme.typography.titleMedium)
+                        Text("Read-only check of every stored diary and workspace payload. It detects plaintext rows and encrypted records that fail authentication or decoding. It never repairs or deletes data.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        vaultIntegrityReport?.let { report ->
+                            Text(if (report.isComplete) "All ${report.totalEntries + report.totalFeatureRecords} records passed the encrypted-payload check." else "Attention required: the audit found records that are plaintext or could not be authenticated.", color = if (report.isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            Text("Diary: ${report.validEncryptedEntries} valid · ${report.plaintextEntries} plaintext · ${report.invalidEncryptedEntries} invalid", style = MaterialTheme.typography.bodySmall)
+                            Text("Workspace: ${report.validEncryptedFeatureRecords} valid · ${report.plaintextFeatureRecords} plaintext · ${report.invalidEncryptedFeatureRecords} invalid", style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedButton(onClick = onRunVaultIntegrityAudit, enabled = attachmentStorageAvailable && !vaultIntegrityBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (vaultIntegrityBusy) "Checking records…" else if (vaultIntegrityReport == null) "Run integrity check" else "Run check again")
+                        }
+                    }
+                }
+            }
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
             item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
             item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
