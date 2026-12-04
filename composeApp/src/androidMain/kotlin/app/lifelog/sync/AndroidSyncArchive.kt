@@ -68,7 +68,7 @@ class AndroidSyncArchiveService {
                 plain.fill(0)
             }
         } finally {
-            backupPassphrase.fill('\\u0000')
+            backupPassphrase.fill('\u0000')
         }
         try {
             return EncryptedBackupVerificationReport(
