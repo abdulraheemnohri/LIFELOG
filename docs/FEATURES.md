@@ -316,3 +316,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Reserved application metadata tags (habit schedules/reminders, goal progress/milestones, capsule, legacy and sync metadata) are excluded from the user-facing tag list.
 - Tag matching is case-insensitive. If a selected tag disappears after a record edit or delete, the view safely falls back to All tags.
 - The shared tag helper is covered by common tests for deduplication, metadata exclusion, case-insensitive matching, and the unfiltered state.
+
+### Searchable unified timeline
+- The Timeline workspace supports source filters for all events, journal-only entries, and non-journal workspace records.
+- Timeline search matches title, body, source label, and date, case-insensitively; source and search filters combine.
+- The timeline now displays every matching event rather than silently truncating the view to the first 30 items.
+- An empty-state message explains that the search or source filter can be changed.
+- Pure common-domain filtering is covered by tests for source matching, text/date search, combined filters, and newest-first ordering.
