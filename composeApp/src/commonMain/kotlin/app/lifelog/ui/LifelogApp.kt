@@ -1454,14 +1454,14 @@ private fun FeatureScreen(
         }
         if (feature == LifelogFeature.FINANCES) {
             val availableCurrencies = (listOf("PKR") + currentRecords.mapNotNull(::decodeMoneyTransaction).map { it.currency }).distinct().sorted()
-            if (financeCurrency !in availableCurrencies) financeCurrency = availableCurrencies.firstOrNull() ?: "PKR"
-            val financeSummary = summarizeMoney(currentRecords, financeCurrency, todayText.take(7))
+            val selectedFinanceCurrency = financeCurrency.takeIf { it in availableCurrencies } ?: availableCurrencies.firstOrNull() ?: "PKR"
+            val financeSummary = summarizeMoney(currentRecords, selectedFinanceCurrency, todayText.take(7))
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("RECORDED MONEY TOTALS · $financeCurrency", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("RECORDED MONEY TOTALS · $selectedFinanceCurrency", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         availableCurrencies.forEach { currency ->
-                            FilterChip(selected = financeCurrency == currency, onClick = { financeCurrency = currency }, label = { Text(currency) })
+                            FilterChip(selected = selectedFinanceCurrency == currency, onClick = { financeCurrency = currency }, label = { Text(currency) })
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1475,7 +1475,7 @@ private fun FeatureScreen(
                         Text("Budget used · ${(budgetUsage * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = if (budgetUsage > 1.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                         LinearProgressIndicator(progress = { budgetUsage.coerceIn(0.0, 1.0).toFloat() }, modifier = Modifier.fillMaxWidth(), color = if (budgetUsage > 1.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
-                    Text("Totals are lifetime totals for $financeCurrency entries; other currencies are kept separate.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Totals are lifetime totals for $selectedFinanceCurrency entries; other currencies are kept separate.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
