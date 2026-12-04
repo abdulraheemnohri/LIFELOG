@@ -2903,6 +2903,9 @@ private fun DashboardScreen(
     }
     val recentEntries = entries.sortedByDescending { it.createdAt }.take(3)
     val workspaces = listOf(
+        LifelogFeature.TASKS,
+        LifelogFeature.FINANCES,
+        LifelogFeature.NOTES,
         LifelogFeature.GOALS,
         LifelogFeature.MOOD,
         LifelogFeature.MEMORIES,
