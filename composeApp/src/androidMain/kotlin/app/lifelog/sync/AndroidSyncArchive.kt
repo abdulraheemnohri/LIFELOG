@@ -754,7 +754,9 @@ private fun FeatureRecord.isSelectedForSync(settings: Map<String, String>): Bool
                 settings.syncEnabled("sync.content.videos", false) ||
                 settings.syncEnabled("sync.content.voice", false)
         LifelogFeature.LEGACY -> false
-        LifelogFeature.TASKS, LifelogFeature.FINANCES, LifelogFeature.NOTES -> false
+        LifelogFeature.TASKS -> settings.syncEnabled("sync.content.tasks", false)
+        LifelogFeature.FINANCES -> settings.syncEnabled("sync.content.finances", false)
+        LifelogFeature.NOTES -> settings.syncEnabled("sync.content.notes", false)
         LifelogFeature.JOURNAL, LifelogFeature.INSIGHTS -> false
     }
 
