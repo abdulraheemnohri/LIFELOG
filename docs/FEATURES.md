@@ -156,6 +156,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Journal screen now has a privacy-first welcome panel, clearer offline/encryption messaging, image-capture OCR controls, searchable memories with a clear action and result count, and cleaner entry cards with visible mood, tags, save, edit, delete and attachment actions.
 - Android launcher now uses adaptive icon assets with a separate foreground/background and Android 13 monochrome artwork for themed icons.
 - This is a UI implementation update; accessibility review, screenshots across device sizes, and physical-device visual QA remain required.
+- Bottom-navigation icons use a restrained spring scale on selection, and the dashboard privacy welcome card animates size changes with a low-bounce spring. Motion is decorative only and does not delay navigation or data operations.
 
 ### Android encrypted attachment open/share
 - Journal attachments now expose image preview plus an Open with… / Share… flow for non-image files.
