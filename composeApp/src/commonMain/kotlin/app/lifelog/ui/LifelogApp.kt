@@ -2,10 +2,17 @@ package app.lifelog
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -570,7 +577,14 @@ fun LifelogApp(
                                 biometricEnabled = false
                                 settingsMessage = "Biometric unlock disabled. Your vault passphrase is unchanged."
                             }
-                        ) else when (selected) {
+                        ) else AnimatedContent(
+                            targetState = selected,
+                            transitionSpec = {
+                                if (motionEnabled) fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                                else EnterTransition.None togetherWith ExitTransition.None
+                            },
+                            label = "workspace-screen-transition"
+                        ) { destination -> when (destination) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to add attachments." else repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to record voice notes." else repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to capture videos." else repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
                             LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
                             else -> FeatureScreen(
@@ -616,6 +630,7 @@ fun LifelogApp(
                                 } }
                             )
                         }
+                    }
                         if (!wide && !showSettings) NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
