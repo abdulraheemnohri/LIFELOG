@@ -2896,6 +2896,9 @@ private fun moodCalendarColor(mood: Mood): androidx.compose.ui.graphics.Color = 
 
 
 private fun workspaceSymbol(feature: LifelogFeature): String = when (feature) {
+    LifelogFeature.TASKS -> "✓"
+    LifelogFeature.FINANCES -> "¤"
+    LifelogFeature.NOTES -> "✎"
     LifelogFeature.GOALS -> "◎"
     LifelogFeature.MOOD -> "☼"
     LifelogFeature.MEMORIES -> "✧"
