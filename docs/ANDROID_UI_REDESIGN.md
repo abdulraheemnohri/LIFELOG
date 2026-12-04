@@ -28,15 +28,16 @@ The Android experience is moving to a calm, editorial personal-space interface r
 - Reworked compact bottom navigation into Home, Journal, Goals, Mood and More destinations.
 - Reworked dashboard hierarchy, overview metrics, workspace grid and recent-entry cards.
 - Added a settings landing heading and refined settings toggle/information cards.
-- Made journal metrics responsive on compact widths.
+- Made journal metrics responsive on compact widths and converted attachment actions to a horizontally scrollable action strip.
+- Rebuilt the journal editor as a scrollable, adaptive writing surface with a clear title/body hierarchy, word and character counts, tag input, mood chips and explicit local-storage cue.
+- Rebuilt the vault setup/unlock gate as a centered, width-constrained privacy card with encrypted/local status, scroll-safe controls and preserved passphrase, biometric and recovery-key flows.
 
 ## Next redesign phases
 
-1. Apply the same component language to journal entry cards, editors and attachment previews.
-2. Redesign workspace-specific layouts (Mood, Goals, Memories, Dreams, Travel, Timeline, Insights and Legacy) with feature-appropriate summaries and empty states.
-3. Rework vault setup/unlock and backup dialogs with clearer recovery guidance.
-4. Add accessibility pass: semantic labels, focus order, contrast, scalable typography and large-font layouts.
-5. Add Compose UI tests and screenshot-based regression coverage for compact, medium, expanded, light and dark modes.
+1. Redesign workspace-specific layouts (Mood, Goals, Memories, Dreams, Travel, Timeline, Insights and Legacy) with feature-appropriate summaries and empty states.
+2. Rework backup, restore, recovery-key and attachment-preview dialogs with clearer recovery guidance and consistent adaptive surfaces.
+3. Add an accessibility pass: semantic labels, focus order, contrast, scalable typography and large-font layouts.
+4. Add Compose UI tests and screenshot-based regression coverage for compact, medium, expanded, light and dark modes.
 
 ## Non-goals
 
