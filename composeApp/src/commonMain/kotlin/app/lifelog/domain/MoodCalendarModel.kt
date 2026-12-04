@@ -25,6 +25,14 @@ data class MoodCalendarMonth(
 
 /** Month-grid and mood summaries computed entirely from the user's local diary data. */
 object MoodCalendarModel {
+    /** Density tier used by the mood calendar heatmap: 0 = empty, 1 = one, 2 = two, 3 = three or more. */
+    fun intensityLevel(entryCount: Int): Int = when {
+        entryCount <= 0 -> 0
+        entryCount == 1 -> 1
+        entryCount == 2 -> 2
+        else -> 3
+    }
+
     fun build(entries: List<DiaryEntry>, year: Int, month: Month): MoodCalendarMonth {
         val first = LocalDate(year, month, 1)
         val nextMonth = first.plus(DatePeriod(months = 1))
