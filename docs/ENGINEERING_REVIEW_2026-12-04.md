@@ -54,7 +54,7 @@ The repository has meaningful working functionality; remaining work is concentra
 
 1. Close and verify the current Dream metadata CI runs; fix any Android/desktop failures before more feature commits.
 2. Complete Android reminder permission/cancellation/time-change and timezone/DST QA; validate Windows system-tray behavior on Windows 10/11 and decide whether an opt-in startup task is warranted.
-3. Surface the new read-only vault integrity audit in Settings, then build a release-gate suite for migration/backup/restore/recovery with interruption, low-storage and corrupted-archive cases.
+3. The read-only vault integrity audit is now surfaced in Settings. Next, build a release-gate suite for migration/backup/restore/recovery with interruption, low-storage and corrupted-archive cases.
 4. Implement Windows authenticated sync interoperability and a clear conflict/recovery UI before adding automatic sync.
 5. Deliver one complete specialized workflow at a time (Memories first, then Travel, then Legacy), including tests, accessibility and documentation.
 6. Run a formal accessibility/localization and physical-device QA pass; only then prepare signed release artifacts.
