@@ -8,6 +8,7 @@ import java.awt.TrayIcon
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.Base64
@@ -26,6 +27,7 @@ import java.util.prefs.Preferences
  */
 object DesktopHabitReminder {
     private const val PREF_PREFIX = "habit-time-"
+    private const val DAYS_PREFIX = "habit-days-"
     private val preferences = Preferences.userNodeForPackage(DesktopHabitReminder::class.java)
     private val executor = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "lifelog-habit-reminders").apply { isDaemon = true }
@@ -39,8 +41,9 @@ object DesktopHabitReminder {
             val encodedId = key.removePrefix(PREF_PREFIX)
             val habitId = decodeId(encodedId) ?: return@forEach
             val time = preferences.get(key, null) ?: return@forEach
-            if (isValidTime(time)) schedule(habitId, time)
-            else preferences.remove(key)
+            val days = preferences.get(DAYS_PREFIX + encodedId, "").split(",").filter { it in WEEKDAYS }.toSet()
+            if (isValidTime(time)) schedule(habitId, time, days)
+            else { preferences.remove(key); preferences.remove(DAYS_PREFIX + encodedId) }
         }
     }
 
@@ -51,7 +54,8 @@ object DesktopHabitReminder {
         }
         if (record == null || record.feature != LifelogFeature.GOALS) return
         val time = FeatureWorkspaceAnalytics.habitReminderTime(record)
-        if (time == null) cancel(record.id) else schedule(record.id, time)
+        if (time == null) cancel(record.id)
+        else schedule(record.id, time, FeatureWorkspaceAnalytics.habitReminderDays(record))
     }
 
     fun shutdown() {
@@ -64,24 +68,28 @@ object DesktopHabitReminder {
         trayIcon = null
     }
 
-    private fun schedule(habitId: String, time: String) {
+    private fun schedule(habitId: String, time: String, days: Set<String>) {
         if (!isValidTime(time)) return
         val key = preferenceKey(habitId)
         preferences.put(key, time)
+        val encodedId = key.removePrefix(PREF_PREFIX)
+        preferences.put(DAYS_PREFIX + encodedId, days.sorted().joinToString(","))
         scheduled.remove(habitId)?.cancel(false)
-        val delay = millisUntilNext(time)
+        val delay = millisUntilNext(time, days)
         scheduled[habitId] = executor.schedule({
             showPrivateReminder()
-            scheduleNext(habitId, time)
+            scheduleNext(habitId, time, days)
         }, delay, TimeUnit.MILLISECONDS)
     }
 
-    private fun scheduleNext(habitId: String, time: String) {
+    private fun scheduleNext(habitId: String, time: String, days: Set<String>) {
         if (preferences.get(preferenceKey(habitId), null) != time) return
+        val encodedId = preferenceKey(habitId).removePrefix(PREF_PREFIX)
+        if (preferences.get(DAYS_PREFIX + encodedId, "") != days.sorted().joinToString(",")) return
         scheduled[habitId] = executor.schedule({
             showPrivateReminder()
-            scheduleNext(habitId, time)
-        }, millisUntilNext(time), TimeUnit.MILLISECONDS)
+            scheduleNext(habitId, time, days)
+        }, millisUntilNext(time, days), TimeUnit.MILLISECONDS)
     }
 
     private fun cancel(habitId: String) {
@@ -89,12 +97,17 @@ object DesktopHabitReminder {
         preferences.remove(preferenceKey(habitId))
     }
 
-    private fun millisUntilNext(time: String): Long {
+    private fun millisUntilNext(time: String, configuredDays: Set<String>): Long {
         val target = LocalTime.parse(time)
         val now = LocalDateTime.now()
-        var next = now.toLocalDate().atTime(target)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        return Duration.between(now, next).toMillis().coerceAtLeast(1L)
+        val allowedDays = configuredDays.ifEmpty { WEEKDAYS }
+        for (offset in 0..7) {
+            val candidateDate = LocalDate.now().plusDays(offset.toLong())
+            if (candidateDate.dayOfWeek.name.take(3) !in allowedDays) continue
+            val candidate = candidateDate.atTime(target)
+            if (candidate.isAfter(now)) return Duration.between(now, candidate).toMillis().coerceAtLeast(1L)
+        }
+        return Duration.ofDays(1).toMillis()
     }
 
     private fun showPrivateReminder() {
@@ -129,6 +142,8 @@ object DesktopHabitReminder {
     private fun decodeId(encoded: String): String? = runCatching {
         String(Base64.getUrlDecoder().decode(encoded), Charsets.UTF_8).takeIf { it.isNotBlank() }
     }.getOrNull()
+
+    private val WEEKDAYS = setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 
     private fun isValidTime(value: String): Boolean =
         value.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$"))
