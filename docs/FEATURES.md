@@ -342,3 +342,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Android exposes a non-destructive service operation to verify an encrypted backup before restore. It authenticates the passphrase-encrypted envelope and parses the entire archive using restore's version, size, duplicate-ID and attachment-reference validation.
 - The report includes archive export time, diary-entry count, workspace-record count, attachment count and total attachment bytes. Verification does not write to the local database or attachment store.
 - The supplied passphrase and decoded attachment buffers are cleared after verification. A successful check cannot predict free storage, filesystem errors, process termination or device-specific restore behavior; it is not a substitute for a tested second backup.
+
+
+## Backup restore rollback
+
+- Android encrypted backup restore remains additive and never overwrites existing diary, workspace or attachment IDs.
+- If attachment restoration fails after records were imported, the restore flow attempts compensating rollback of newly restored media, workspace records and diary entries. It continues cleanup after individual failures and reports incomplete rollback with suppressed cleanup errors.
+- This is not an atomic cross-store transaction: process termination, device shutdown, storage failure or concurrent writes can still interrupt recovery. Keep independent backups and test restore on a spare device.
