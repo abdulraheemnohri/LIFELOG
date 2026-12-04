@@ -1599,7 +1599,7 @@ private fun FeatureRecordDialog(
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::goalMilestoneEditorText).orEmpty())
     }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot {
-        it.startsWith("habit-days:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
+        it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:")
     }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
