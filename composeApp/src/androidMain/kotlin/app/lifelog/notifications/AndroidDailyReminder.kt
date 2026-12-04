@@ -51,6 +51,7 @@ object AndroidDailyReminder {
         if (preferences.getBoolean(KEY_ENABLED, false) && hasNotificationPermission(context)) {
             scheduleNext(context, preferences.getString(KEY_TIME, DEFAULT_TIME) ?: DEFAULT_TIME)
         }
+        AndroidHabitReminder.restoreAll(context)
     }
 
     fun cancel(context: Context) {
