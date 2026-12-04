@@ -1026,28 +1026,21 @@ private fun JournalScreen(
             }
         }
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                InsightStatCard(
-                    title = "Entries",
-                    value = entries.size.toString(),
-                    detail = "Your journal",
-                    modifier = Modifier.weight(1f)
-                )
-                InsightStatCard(
-                    title = "Saved",
-                    value = savedCount.toString(),
-                    detail = "Favorite moments",
-                    modifier = Modifier.weight(1f)
-                )
-                InsightStatCard(
-                    title = "This week",
-                    value = recentCount.toString(),
-                    detail = "Last 7 days",
-                    modifier = Modifier.weight(1f)
-                )
+            val journalStats = listOf(
+                Triple("Entries", entries.size.toString(), "Your journal"),
+                Triple("Saved", savedCount.toString(), "Favorite moments"),
+                Triple("This week", recentCount.toString(), "Last 7 days")
+            )
+            journalStats.chunked(if (wide) 3 else 2).forEach { statRow ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    statRow.forEach { (title, value, detail) ->
+                        InsightStatCard(title, value, detail, Modifier.weight(1f))
+                    }
+                    if (statRow.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
         item {
@@ -2152,7 +2145,17 @@ private fun SettingsScreen(
             }
         )
     }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Make LIFELOG yours", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "Privacy, appearance and the way your spaces work.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         item {
             OutlinedTextField(
                 value = settingsSearch,
