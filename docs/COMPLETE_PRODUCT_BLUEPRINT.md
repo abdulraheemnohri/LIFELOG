@@ -9,7 +9,7 @@ This document is the canonical target for completing the existing project. It is
 
 ## 1. Product direction
 
-LIFELOG is a personal life-recording workspace. It combines a private journal with structured memories, habits, mood, goals, dreams, travel, time capsules, insights and digital-legacy preparation.
+LIFELOG is a personal life-recording workspace. It combines a private journal with tasks and reminders, income and expenses, quick notes, structured memories, habits, mood, goals, dreams, travel, time capsules, insights and digital-legacy preparation.
 
 ### Non-negotiable principles
 
