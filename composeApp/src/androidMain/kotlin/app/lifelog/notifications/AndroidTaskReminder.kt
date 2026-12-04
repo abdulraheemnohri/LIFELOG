@@ -88,21 +88,23 @@ object AndroidTaskReminder {
         runCatching { NotificationManagerCompat.from(context).notify(notificationId(taskId), notification) }
     }
 
-    private fun parseTrigger(date: String, time: String): Long? = runCatching {
+    private fun parseTrigger(date: String, time: String): Long? {
         if (!date.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return null
-        val parts = date.split("-").map(String::toInt)
-        val clock = time.split(":").map(String::toInt)
-        Calendar.getInstance().apply {
-            isLenient = false
-            set(Calendar.YEAR, parts[0])
-            set(Calendar.MONTH, parts[1] - 1)
-            set(Calendar.DAY_OF_MONTH, parts[2])
-            set(Calendar.HOUR_OF_DAY, clock[0])
-            set(Calendar.MINUTE, clock[1])
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }.getOrNull()
+        return runCatching {
+            val parts = date.split("-").map(String::toInt)
+            val clock = time.split(":").map(String::toInt)
+            Calendar.getInstance().apply {
+                isLenient = false
+                set(Calendar.YEAR, parts[0])
+                set(Calendar.MONTH, parts[1] - 1)
+                set(Calendar.DAY_OF_MONTH, parts[2])
+                set(Calendar.HOUR_OF_DAY, clock[0])
+                set(Calendar.MINUTE, clock[1])
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }.getOrNull()
+    }
 
     private fun schedule(context: Context, taskId: String, trigger: Long) {
         context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
