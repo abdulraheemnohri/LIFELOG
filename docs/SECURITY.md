@@ -99,3 +99,8 @@ The Android Activity forwards user interaction and `onStop` events to the shared
 - Android `AndroidEncryptedAttachmentStore` writes encrypted bytes only to app-private files, uses opaque SHA-256 filenames, validates file size before reads, syncs a temporary ciphertext file and atomically replaces the target. Attachment display name, MIME type and size metadata are encrypted under the vault key; the Room row still exposes the diary-entry relationship, opaque ID and creation timestamp. It does not write decrypted temporary media to disk.
 - The attachment store is currently a platform storage primitive, not a complete user-facing feature. Attachment metadata/relations, import picker, previews, lifecycle cleanup, backup inclusion, and sync transfer remain outstanding.
 - The media primitive CI initially failed due to missing size/schema constants; a follow-up commit corrected the constants. Verify the latest Android and Windows Actions runs before treating the fix as passed.
+
+
+## Read-only vault integrity audit
+
+`VaultEncryptedDiaryRepository.verifyVaultIntegrity()` is a read-only audit available while the vault is unlocked. It attempts authenticated decryption of every encrypted diary and workspace payload and separately counts valid encrypted rows, unexpected plaintext rows, and encrypted rows that fail authentication or decoding. `isComplete` is true only when every persisted row is valid ciphertext and no plaintext row remains. The audit does not repair, rewrite, delete, or recover damaged data; keep an independent encrypted backup and investigate any non-zero plaintext or invalid counts. It is a code-level capability and is not yet surfaced as a dedicated Settings screen.
