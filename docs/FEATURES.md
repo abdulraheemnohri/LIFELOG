@@ -335,3 +335,10 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 ### Structured dream capture
 - Dream records support optional user-entered sleep-quality and lucidity ratings on a 1–5 scale. Ratings are validated and stored as reserved local metadata tags; blank values are omitted.
 - Editing ratings replaces only the corresponding metadata and preserves custom tags. Invalid legacy values are ignored. These are personal capture notes, not sleep analysis or medical advice.
+
+
+## Encrypted backup preflight verification
+
+- Android exposes a non-destructive service operation to verify an encrypted backup before restore. It authenticates the passphrase-encrypted envelope and parses the entire archive using restore's version, size, duplicate-ID and attachment-reference validation.
+- The report includes archive export time, diary-entry count, workspace-record count, attachment count and total attachment bytes. Verification does not write to the local database or attachment store.
+- The supplied passphrase and decoded attachment buffers are cleared after verification. A successful check cannot predict free storage, filesystem errors, process termination or device-specific restore behavior; it is not a substitute for a tested second backup.
