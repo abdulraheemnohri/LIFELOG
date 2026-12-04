@@ -1296,6 +1296,11 @@ private fun FeatureScreen(
 ) {
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
+    var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
+    val availableWorkspaceTags = WorkspaceTagFilter.availableTags(currentRecords)
+    if (selectedWorkspaceTag != "ALL" && availableWorkspaceTags.none { it.equals(selectedWorkspaceTag, true) }) {
+        selectedWorkspaceTag = "ALL"
+    }
     val workspaceSort = sortOrder
     val moodToday = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     val todayText = moodToday.toString()
@@ -1314,7 +1319,7 @@ private fun FeatureScreen(
             "overdue" -> isGoalOverdue(record)
             else -> true
         }
-        matchesSearch && matchesGoalStatus
+        matchesSearch && matchesGoalStatus && WorkspaceTagFilter.matches(record, selectedWorkspaceTag)
     }
     val visibleRecords = when (workspaceSort) {
         "oldest" -> matchingRecords.sortedBy { it.createdAt }
@@ -1357,6 +1362,30 @@ private fun FeatureScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
             )
+        }
+        if (availableWorkspaceTags.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("FILTER BY TAG", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedWorkspaceTag == "ALL",
+                            onClick = { selectedWorkspaceTag = "ALL" },
+                            label = { Text("All tags") }
+                        )
+                        availableWorkspaceTags.forEach { tag ->
+                            FilterChip(
+                                selected = selectedWorkspaceTag.equals(tag, ignoreCase = true),
+                                onClick = { selectedWorkspaceTag = if (selectedWorkspaceTag.equals(tag, true)) "ALL" else tag },
+                                label = { Text(tag) }
+                            )
+                        }
+                    }
+                }
+            }
         }
         item {
             Row(
