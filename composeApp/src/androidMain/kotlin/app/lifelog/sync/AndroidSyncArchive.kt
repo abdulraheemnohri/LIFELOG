@@ -414,7 +414,7 @@ class AndroidSyncArchiveService {
     }
 }
 
-private object SyncArchiveCrypto {
+internal object SyncArchiveCrypto {
     private val random = SecureRandom()
     private val magic = byteArrayOf(0x4c, 0x49, 0x46, 0x45, 0x53, 0x59, 0x4e, 0x43) // LIFESYNC
     private const val VERSION = 1
