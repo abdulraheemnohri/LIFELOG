@@ -55,6 +55,22 @@ This document distinguishes working local functionality from roadmap items. A na
 - Invalid target dates or invalid current-date input fail closed and keep the capsule sealed. Undated capsules remain available.
 - This is an application visibility rule only. It does not encrypt capsule content separately, protect against direct database access, or provide cryptographic time-locking.
 
+### Tasks, reminders and progress
+- Tasks are encrypted workspace records with title, details, due date, status, tags, priority and 0–100% progress.
+- Task overview shows completed, active, overdue and overall completion percentage. Cards show progress bars and allow one-tap completion.
+- Android supports one-time local reminders for a task due date and selected HH:mm time. Notifications use generic private wording, require notification permission, are restored after reboot/time changes and are cancelled when a task is edited without a reminder or deleted.
+- Task reminders are Android-only in this implementation. Windows task notification scheduling is not yet implemented.
+
+### Income and expenses
+- Record income or expense transactions with positive decimal amounts, a three-letter currency code (PKR by default) and a category.
+- Values are stored as integer minor units in encrypted record metadata to avoid floating-point rounding.
+- Income, expense and net balance summaries are calculated locally. Currency totals are never mixed.
+- Current summary is lifetime-to-date for each currency; monthly budgets, recurring transactions, bank import and currency conversion are planned, not implemented.
+
+### Quick notes
+- Create, edit, search and delete private notes using the shared encrypted workspace record store.
+- Notes support title, body, tags and target date; favorites and pinning are not yet implemented.
+
 ### Other workspaces
 - Workspace record feature, title, body, target date, status and tags are encrypted by the local vault before repository persistence.
 - Memories, Dreams, Travel and Digital Legacy have shared local record CRUD and feature-specific capture templates. Dreams support optional validated user ratings for sleep quality and lucidity (1–5), stored as personal notes rather than analysis. Travel now supports a validated structured itinerary (up to 100 stops) with date, optional 24-hour local time, place and note; stops are sorted chronologically and shown on the Travel card while the trip narrative remains separate. Itinerary data is stored in the encrypted workspace record body and does not require network access. Map/geocoding, time-zone-aware travel planning, dedicated memory collections/media, archive export and digital-legacy recipient/release workflows remain incomplete.
