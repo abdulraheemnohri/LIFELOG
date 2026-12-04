@@ -58,7 +58,7 @@ fun WorkspaceHero(
         shape = shape,
         border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.20f)),
         colors = CardDefaults.cardColors(containerColor = colors.primaryContainer),
-        modifier = Modifier.fillMaxWidth().animateContentSize(spring())
+        modifier = Modifier.fillMaxWidth().animateContentSize(if (motionEnabled) spring() else snap())
     ) {
         Box(
             Modifier
@@ -161,7 +161,7 @@ fun FuturisticWorkspaceTile(
         modifier = modifier
             .scale(pressScale)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .animateContentSize()
+            .animateContentSize(if (motionEnabled) spring() else snap())
     ) {
         Column(
             Modifier.fillMaxWidth().padding(15.dp),
