@@ -4,7 +4,8 @@ import kotlinx.datetime.Instant
 
 /**
  * A persisted item owned by one of LIFELOG's non-journal workspaces.
- * The body is plaintext in the current prototype; never put sensitive content here.
+ * Record fields are plaintext in memory at the domain boundary; platform repositories
+ * must pass records through the vault encryption wrapper before database persistence.
  */
 data class FeatureRecord(
     val id: String,
