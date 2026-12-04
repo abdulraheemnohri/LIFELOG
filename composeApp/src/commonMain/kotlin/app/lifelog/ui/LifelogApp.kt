@@ -2,6 +2,8 @@ package app.lifelog
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -92,6 +94,7 @@ fun LifelogApp(
     onManageAttachmentStorage: (VaultEncryptedDiaryRepository, (String) -> Unit) -> Unit = { _, done -> done("Attachment storage management is unavailable on this platform.") }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
+    var moreMenuOpen by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var changePassphraseOpen by remember { mutableStateOf(false) }
@@ -596,23 +599,34 @@ fun LifelogApp(
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             tonalElevation = 6.dp
                         ) {
-                            val nav = listOf(LifelogFeature.JOURNAL, LifelogFeature.MEMORIES, LifelogFeature.MOOD, LifelogFeature.TIMELINE, LifelogFeature.INSIGHTS)
+                            val nav = listOf(
+                                LifelogFeature.JOURNAL,
+                                LifelogFeature.GOALS,
+                                LifelogFeature.MOOD,
+                                LifelogFeature.TIMELINE
+                            )
                             val symbols = mapOf(
                                 LifelogFeature.JOURNAL to "✎",
-                                LifelogFeature.MEMORIES to "▧",
+                                LifelogFeature.GOALS to "✓",
                                 LifelogFeature.MOOD to "♡",
-                                LifelogFeature.TIMELINE to "◷",
-                                LifelogFeature.INSIGHTS to "▥"
+                                LifelogFeature.TIMELINE to "◷"
                             )
                             nav.forEach { feature ->
                                 NavigationBarItem(
-                                    selected = selected == feature,
-                                    onClick = { selected = feature },
+                                    selected = !showSettings && selected == feature,
+                                    onClick = { showSettings = false; selected = feature },
                                     icon = { Text(symbols[feature] ?: "•", style = MaterialTheme.typography.titleLarge) },
-                                    label = { Text(feature.label.substringBefore(' '), style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text(feature.label.substringBefore(' ').replace("&", ""), style = MaterialTheme.typography.labelSmall) },
                                     alwaysShowLabel = true
                                 )
                             }
+                            NavigationBarItem(
+                                selected = !showSettings && selected !in nav,
+                                onClick = { moreMenuOpen = true },
+                                icon = { Text("☰", style = MaterialTheme.typography.titleLarge) },
+                                label = { Text("More", style = MaterialTheme.typography.labelSmall) },
+                                alwaysShowLabel = true
+                            )
                         }
                     }
                 }
@@ -620,6 +634,12 @@ fun LifelogApp(
             }
         }
     }
+    if (moreMenuOpen) MoreNavigationDialog(
+        currentFeature = selected,
+        onFeature = { feature -> selected = feature; showSettings = false; moreMenuOpen = false },
+        onSettings = { showSettings = true; moreMenuOpen = false },
+        onDismiss = { moreMenuOpen = false }
+    )
     if (featureEditorOpen) FeatureRecordDialog(
         feature = selected,
         initial = featureEditor,
@@ -1972,6 +1992,42 @@ private fun BackupPassphraseDialog(
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
     )
 }
+@Composable
+private fun MoreNavigationDialog(
+    currentFeature: LifelogFeature,
+    onFeature: (LifelogFeature) -> Unit,
+    onSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Explore LIFELOG") },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                LifelogFeature.values().forEach { feature ->
+                    TextButton(
+                        onClick = { onFeature(feature) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (feature == currentFeature) "✓  ${feature.label}" else feature.label,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Divider()
+                TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text("⚙  Settings", modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
+}
+
 @Composable
 private fun moodCalendarColor(mood: Mood): androidx.compose.ui.graphics.Color = when (mood) {
     Mood.GREAT -> androidx.compose.ui.graphics.Color(0xFFD8EEDC)
