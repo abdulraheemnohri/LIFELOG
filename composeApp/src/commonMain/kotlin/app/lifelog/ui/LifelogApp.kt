@@ -1868,6 +1868,9 @@ private fun FeatureScreen(
                         if (feature == LifelogFeature.GOALS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE", "ACHIEVED")) {
                             TextButton(onClick = { onUpdate(record.copy(status = "DONE")) }) { Text("Mark complete") }
                         }
+                        if (feature == LifelogFeature.TASKS && record.status.trim().uppercase() !in setOf("DONE", "COMPLETED", "COMPLETE")) {
+                            TextButton(onClick = { onUpdate(withTaskProgress(record, 100)) }) { Text("Complete task ✓") }
+                        }
                         if (!capsuleSealed) TextButton(onClick = { onEdit(record) }) { Text("Edit") }
                         TextButton(onClick = { onDelete(record.id) }) { Text("Delete") }
                     }
@@ -2118,7 +2121,8 @@ private fun FeatureRecordDialog(
                                         )
                                     }.getOrElse { error = it.message ?: "Check itinerary format."; return@Button }
                                 } else body
-                                onSave(title.trim(), savedBody, targetDate.trim(), status.trim(), savedTags.joinToString(", "))
+                                val effectiveStatus = if (feature == LifelogFeature.TASKS) when (taskProgress.toIntOrNull()) { 100 -> "DONE"; else -> if (status.uppercase() in setOf("DONE", "COMPLETED", "COMPLETE")) "OPEN" else status.trim() } else status.trim()
+                                onSave(title.trim(), savedBody, targetDate.trim(), effectiveStatus, savedTags.joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
