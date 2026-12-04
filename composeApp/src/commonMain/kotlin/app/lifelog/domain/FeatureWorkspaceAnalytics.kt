@@ -147,13 +147,13 @@ object FeatureWorkspaceAnalytics {
     fun withTravelItinerary(record: FeatureRecord, stops: List<TravelStop>): FeatureRecord {
         require(record.feature == LifelogFeature.TRAVEL) { "Itinerary data belongs to Travel records." }
         require(stops.size <= 100) { "Use no more than 100 itinerary stops." }
-        val validated = parseTravelItineraryEditor(stops.joinToString("\\n") {
+        val validated = parseTravelItineraryEditor(stops.joinToString("\n") {
             "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}"
         })
         val narrative = travelNarrative(record)
-        val block = if (validated.isEmpty()) "" else TRAVEL_ITINERARY_MARKER + "\\n" +
-            validated.joinToString("\\n") { "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}" }
-        return record.copy(body = listOf(narrative, block).filter { it.isNotBlank() }.joinToString("\\n\\n"))
+        val block = if (validated.isEmpty()) "" else TRAVEL_ITINERARY_MARKER + "\n" +
+            validated.joinToString("\n") { "${it.date} | ${it.time.orEmpty()} | ${it.place} | ${it.note}" }
+        return record.copy(body = listOf(narrative, block).filter { it.isNotBlank() }.joinToString("\n\n"))
     }
 
     /** Optional per-habit reminder metadata stored as habit-reminder:HH:mm. */
