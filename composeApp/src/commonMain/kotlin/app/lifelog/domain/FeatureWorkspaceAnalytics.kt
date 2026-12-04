@@ -173,6 +173,26 @@ object FeatureWorkspaceAnalytics {
             ?.takeIf(::isValidReminderTime)
     }
 
+    /** Canonical MON..SUN reminder days; a missing/empty schedule means every day. */
+    fun habitReminderDays(record: FeatureRecord): Set<String> {
+        if (record.feature != LifelogFeature.GOALS || isHabitCheckIn(record)) return emptySet()
+        val valid = setOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+        val configured = record.tags.firstOrNull { it.startsWith("habit-days:") }
+            ?.removePrefix("habit-days:")
+            ?.split('+', ',')
+            ?.map { it.trim().uppercase() }
+            ?.filter { it in valid }
+            ?.toSet()
+            .orEmpty()
+        return configured
+    }
+
+    /** True when the configured habit schedule includes the supplied MON..SUN day key. */
+    fun isHabitReminderDay(record: FeatureRecord, weekday: String): Boolean {
+        val days = habitReminderDays(record)
+        return days.isEmpty() || weekday.uppercase() in days
+    }
+
     /** Replaces only reminder metadata; unrelated tags are preserved. */
     fun withHabitReminderTime(record: FeatureRecord, time: String?): FeatureRecord {
         require(record.feature == LifelogFeature.GOALS && !isHabitCheckIn(record)) { "Reminders can only be configured on habit records." }
