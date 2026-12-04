@@ -80,6 +80,7 @@ fun LifelogApp(
     onRequestNotificationPermission: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit = {},
     onConfigureDailyReminder: (Boolean, String) -> Unit = { _, _ -> },
+    onTestDailyReminder: () -> Unit = {},
     onSetScreenProtection: (Boolean) -> Unit = {},
     onBiometricUnlock: (((ByteArray?, String?) -> Unit) -> Unit) = {},
     onEnableBiometric: (ByteArray, (Boolean, String?) -> Unit) -> Unit = { key, result -> key.fill(0); result(false, "Biometric unlock is unavailable.") },
@@ -514,6 +515,7 @@ fun LifelogApp(
                             notificationPermissionGranted = notificationPermissionGranted,
                             onRequestNotificationPermission = onRequestNotificationPermission,
                             onOpenNotificationSettings = onOpenNotificationSettings,
+                            onTestDailyReminder = onTestDailyReminder,
                             dailyReminderEnabled = dailyReminderEnabled,
                             onDailyReminderEnabledChange = { enabled ->
                                 dailyReminderEnabled = enabled
@@ -1644,6 +1646,7 @@ private fun SettingsScreen(
     notificationPermissionGranted: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onTestDailyReminder: () -> Unit,
     dailyReminderEnabled: Boolean,
     onDailyReminderEnabledChange: (Boolean) -> Unit,
     dailyReminderTime: String,
@@ -1789,6 +1792,17 @@ private fun SettingsScreen(
         }
         if (reminderSupported && dailyReminderEnabled) {
             item { SettingTimeChoice("Reminder time", dailyReminderTime, onDailyReminderTimeChange) }
+        }
+        if (reminderSupported) {
+            item {
+                OutlinedButton(
+                    onClick = onTestDailyReminder,
+                    enabled = notificationPermissionGranted,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Send test reminder") }
+            }
+        }
+        if (reminderSupported && dailyReminderEnabled) {
             if (!notificationPermissionGranted) {
                 item { SettingRow("Notification permission", "Android requires your approval before LIFELOG can show reminders. You can change this later in Android Settings.") }
                 item { OutlinedButton(onClick = onRequestNotificationPermission, modifier = Modifier.fillMaxWidth()) { Text("Allow notifications") } }
