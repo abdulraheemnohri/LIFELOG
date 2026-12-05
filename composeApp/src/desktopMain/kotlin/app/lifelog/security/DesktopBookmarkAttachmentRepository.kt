@@ -203,7 +203,11 @@ class DesktopBookmarkAttachmentRepository(
     ) = withContext(Dispatchers.IO) {
         val item = list(vault, recordId).firstOrNull { it.id == attachmentId }
             ?: throw IllegalArgumentException("Attachment was not found.")
-        val encrypted = fileFor(attachmentId).readBytes()
+        val encryptedFile = fileFor(attachmentId)
+        require(encryptedFile.isFile && encryptedFile.length() in 1..(MAX_BYTES + 128).toLong()) {
+            "Encrypted attachment is missing or exceeds the 25 MiB limit."
+        }
+        val encrypted = encryptedFile.readBytes()
         val plaintext = try {
             vault.decryptAttachment(attachmentId, encrypted)
         } finally {
@@ -228,8 +232,7 @@ class DesktopBookmarkAttachmentRepository(
                     )
                 }
             } else {
-                val image = ImageIO.read(ByteArrayInputStream(plaintext))
-                    ?: throw IllegalArgumentException("This image format cannot be previewed on this computer.")
+                val image = decodeSafePreviewImage(plaintext)
                 JOptionPane.showMessageDialog(
                     null,
                     JScrollPane(JLabel(ImageIcon(scalePreview(image)))).apply {
@@ -241,6 +244,34 @@ class DesktopBookmarkAttachmentRepository(
             }
         } finally {
             plaintext.fill(0)
+        }
+    }
+
+    /**
+     * Reads image dimensions before decoding pixels to avoid decompression-bomb allocations.
+     * Only bounded single-frame previews are decoded; the original encrypted file is unchanged.
+     */
+    private fun decodeSafePreviewImage(bytes: ByteArray): Image {
+        val input = ImageIO.createImageInputStream(ByteArrayInputStream(bytes))
+            ?: throw IllegalArgumentException("This image format cannot be previewed on this computer.")
+        input.use { stream ->
+            val reader = ImageIO.getImageReaders(stream).asSequence().firstOrNull()
+                ?: throw IllegalArgumentException("This image format cannot be previewed on this computer.")
+            try {
+                reader.input = stream
+                val width = reader.getWidth(0)
+                val height = reader.getHeight(0)
+                require(width in 1..MAX_PREVIEW_DIMENSION && height in 1..MAX_PREVIEW_DIMENSION) {
+                    "Image dimensions exceed the safe preview limit."
+                }
+                require(width.toLong() * height.toLong() <= MAX_PREVIEW_PIXELS) {
+                    "Image contains too many pixels for a safe preview."
+                }
+                return reader.read(0)
+                    ?: throw IllegalArgumentException("Could not decode the selected image.")
+            } finally {
+                reader.dispose()
+            }
         }
     }
 
@@ -270,13 +301,21 @@ class DesktopBookmarkAttachmentRepository(
     }
 
     private fun detectMime(file: File): String {
-        val extension = file.extension.lowercase()
-        return when (extension) {
-            "pdf" -> "application/pdf"
-            "png" -> "image/png"
-            "jpg", "jpeg" -> "image/jpeg"
-            "gif" -> "image/gif"
-            else -> throw IllegalArgumentException("Unsupported attachment type.")
+        val header = file.inputStream().use { it.readNBytes(8) }
+        return try {
+            when {
+                header.size >= 5 && header.copyOfRange(0, 5).decodeToString() == "%PDF-" -> "application/pdf"
+                header.size == 8 && header.contentEquals(byteArrayOf(
+                    0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
+                )) -> "image/png"
+                header.size >= 3 && header[0] == 0xff.toByte() &&
+                    header[1] == 0xd8.toByte() && header[2] == 0xff.toByte() -> "image/jpeg"
+                header.size >= 6 && (header.copyOfRange(0, 6).decodeToString() == "GIF87a" ||
+                    header.copyOfRange(0, 6).decodeToString() == "GIF89a") -> "image/gif"
+                else -> throw IllegalArgumentException("File contents do not match a supported PDF or image format.")
+            }
+        } finally {
+            header.fill(0)
         }
     }
 
@@ -292,5 +331,7 @@ class DesktopBookmarkAttachmentRepository(
         const val MAX_BYTES = 25 * 1024 * 1024
         const val MAX_PER_BOOKMARK = 20
         const val ORPHAN_GRACE_MILLIS = 24L * 60 * 60 * 1000
+        const val MAX_PREVIEW_DIMENSION = 12_000
+        const val MAX_PREVIEW_PIXELS = 40_000_000L
     }
 }
