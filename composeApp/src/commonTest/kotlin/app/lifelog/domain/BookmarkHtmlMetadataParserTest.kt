@@ -29,6 +29,14 @@ class BookmarkHtmlMetadataParserTest {
         assertEquals("Useful & Safe", result.title)
     }
 
+    @Test fun offlineReaderExtractsTextAndDropsActiveContent() {
+        val text = BookmarkHtmlMetadataParser.readableText(
+            "<html><body><h1>Saved article</h1><script>stealCookies()</script><p>Read later &amp; safely.</p></body></html>"
+        )
+        assertEquals("Saved article Read later & safely.", text)
+        assertTrue("stealCookies" !in text)
+    }
+
     @Test fun ignoresScriptsAndDoesNotExecutePageContent() {
         val result = BookmarkHtmlMetadataParser.parse(
             """<html><head><title>Safe title</title><script>document.title = "Injected";</script></head></html>"""
