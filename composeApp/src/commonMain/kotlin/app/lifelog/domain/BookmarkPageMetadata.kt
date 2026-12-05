@@ -18,7 +18,7 @@ expect suspend fun fetchBookmarkPageMetadata(url: String): BookmarkPageMetadata
 
 object BookmarkHtmlMetadataParser {
     private val metaTag = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE)
-    private val attribute = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))""")
+    private val attribute = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
     private val titleTag = Regex("<title\\b[^>]*>(.*?)</title\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val scriptStyle = Regex("<(script|style)\\b[^>]*>.*?</\\1\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val tags = Regex("<[^>]+>")
