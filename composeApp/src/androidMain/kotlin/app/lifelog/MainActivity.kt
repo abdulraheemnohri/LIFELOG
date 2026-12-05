@@ -240,16 +240,19 @@ class MainActivity : FragmentActivity() {
                             contentResolver.openInputStream(uri)?.use { input ->
                                 val out = java.io.ByteArrayOutputStream()
                                 val buffer = ByteArray(64 * 1024)
-                                var total = 0
-                                while (true) {
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    total += count
-                                    require(total <= 128 * 1024 * 1024) { "Backup exceeds the 128 MiB safety limit." }
-                                    out.write(buffer, 0, count)
+                                try {
+                                    var total = 0
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= 128 * 1024 * 1024) { "Backup exceeds the 128 MiB safety limit." }
+                                        out.write(buffer, 0, count)
+                                    }
+                                    out.toByteArray()
+                                } finally {
+                                    buffer.fill(0)
                                 }
-                                buffer.fill(0)
-                                out.toByteArray()
                             } ?: error("Could not read the selected backup file.")
                         }
                         val report = withContext(Dispatchers.IO) {
