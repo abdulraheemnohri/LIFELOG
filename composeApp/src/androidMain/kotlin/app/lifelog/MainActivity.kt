@@ -329,6 +329,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             LifelogApp(
                 platformContext = this@MainActivity,
+                attachmentLibrarySupported = true,
                 reminderSupported = true,
                 notificationPermissionGranted = notificationPermissionGranted,
                 onRequestNotificationPermission = { requestNotificationPermission() },

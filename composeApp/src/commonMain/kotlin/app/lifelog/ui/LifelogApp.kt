@@ -127,6 +127,7 @@ fun LifelogApp(
     onDeleteAttachments: (VaultEncryptedDiaryRepository, String, () -> Unit) -> Unit = { _, _, done -> done() },
     onLoadAttachments: (VaultEncryptedDiaryRepository, String, (List<DiaryAttachmentItem>) -> Unit) -> Unit = { _, _, done -> done(emptyList()) },
     onDeleteAttachment: (VaultEncryptedDiaryRepository, String, String, () -> Unit) -> Unit = { _, _, _, done -> done() },
+    attachmentLibrarySupported: Boolean = false,
     onPreviewAttachment: (VaultEncryptedDiaryRepository, String, String) -> Unit = { _, _, _ -> },
     onLoadAttachmentLibrary: (VaultEncryptedDiaryRepository, (List<DiaryAttachmentLibraryItem>) -> Unit) -> Unit = { _, done -> done(emptyList()) },
     onManageAttachmentStorage: (VaultEncryptedDiaryRepository, (String) -> Unit) -> Unit = { _, done -> done("Attachment storage management is unavailable on this platform.") }
@@ -664,6 +665,7 @@ fun LifelogApp(
                             backupStatus = backupStatus,
                             attachmentStorageStatus = attachmentStorageStatus,
                             attachmentStorageAvailable = vaultUnlocked,
+                            attachmentLibraryAvailable = attachmentLibrarySupported && vaultUnlocked,
                             onManageAttachmentStorage = {
                                 val activeVault = repository
                                 if (activeVault == null || !vaultUnlocked) {
@@ -2803,6 +2805,7 @@ private fun SettingsScreen(
     backupStatus: String,
     attachmentStorageStatus: String?,
     attachmentStorageAvailable: Boolean,
+    attachmentLibraryAvailable: Boolean,
     onManageAttachmentStorage: () -> Unit,
     onOpenAttachmentLibrary: () -> Unit,
     onExportBackup: () -> Unit,
@@ -2941,7 +2944,7 @@ private fun SettingsScreen(
             }
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
             item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
-            item { OutlinedButton(onClick = onOpenAttachmentLibrary, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Open attachment library") } }
+            if (attachmentLibraryAvailable) item { OutlinedButton(onClick = onOpenAttachmentLibrary, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Open attachment library") } }
             item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
             item {
                 SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
