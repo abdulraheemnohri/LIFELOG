@@ -56,7 +56,12 @@ object DesktopAttachmentRepository {
                         stream.flush()
                         stream.fd.sync()
                     }
-                    Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    try {
+                        Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                    } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                        // The temporary file is already encrypted and in the same private directory.
+                        Files.move(temporary.toPath(), target.toPath())
+                    }
                 } finally {
                     if (temporary.exists()) temporary.delete()
                 }
@@ -133,7 +138,17 @@ object DesktopAttachmentRepository {
         val items = vault.readSettings().entries.filter { it.key.startsWith(SETTINGS_PREFIX) && it.value.isNotBlank() }
             .mapNotNull { (key, value) -> decodeMetadata(vault, key.removePrefix(SETTINGS_PREFIX), value) }
         val bytes = items.sumOf { it.sizeBytes }
-        return "Encrypted desktop attachments: ${items.size} · ${bytes / 1024} KB. Files are stored in the user profile's .lifelog/attachments-v1 folder."
+        val knownNames = items.mapTo(hashSetOf()) { fileFor(it.id).name }
+        val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+        var cleaned = 0
+        synchronized(lock) {
+            directory.listFiles().orEmpty().forEach { file ->
+                val staleTemp = file.name.startsWith(".") && file.name.endsWith(".tmp")
+                val orphanCiphertext = file.name.endsWith(".lifemedia") && file.name !in knownNames
+                if ((staleTemp || orphanCiphertext) && file.isFile && file.lastModified() <= cutoff && file.delete()) cleaned++
+            }
+        }
+        return "Encrypted desktop attachments: ${items.size} · ${bytes / 1024} KB. Removed ${cleaned} stale encrypted/temp file(s). Files are stored in the user profile's .lifelog/attachments-v1 folder."
     }
 
     private fun decodeMetadata(vault: VaultEncryptedDiaryRepository, id: String, encoded: String): Metadata? {
