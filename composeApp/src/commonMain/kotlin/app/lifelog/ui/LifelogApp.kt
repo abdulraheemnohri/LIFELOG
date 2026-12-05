@@ -2587,7 +2587,10 @@ private fun AccentThemeChoice(selected: String, onChange: (String) -> Unit) {
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Choose your colour identity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 choices.forEach { (key, label) ->
                     FilterChip(selected = selected == key, onClick = { onChange(key) }, label = { Text(label) })
                 }
@@ -2844,25 +2847,30 @@ private fun MoreNavigationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Explore LIFELOG") },
         text = {
-            Column(
-                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("⌂  Home", modifier = Modifier.fillMaxWidth()) }
-                LifelogFeature.values().forEach { feature ->
-                    TextButton(
-                        onClick = { onFeature(feature) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (feature == currentFeature) "✓  ${feature.label}" else feature.label,
+            BoxWithConstraints {
+                val menuMaxHeight = minOf(520.dp, maxHeight * 0.55f)
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = menuMaxHeight)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("⌂  Home", modifier = Modifier.fillMaxWidth()) }
+                    LifelogFeature.values().forEach { feature ->
+                        TextButton(
+                            onClick = { onFeature(feature) },
                             modifier = Modifier.fillMaxWidth()
-                        )
+                        ) {
+                            Text(
+                                if (feature == currentFeature) "✓  ${feature.label}" else feature.label,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
-                }
-                Divider()
-                TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
-                    Text("⚙  Settings", modifier = Modifier.fillMaxWidth())
+                    Divider()
+                    TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text("⚙  Settings", modifier = Modifier.fillMaxWidth())
+                    }
                 }
             }
         },
