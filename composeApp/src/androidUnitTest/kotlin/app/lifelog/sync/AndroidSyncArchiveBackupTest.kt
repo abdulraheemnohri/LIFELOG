@@ -10,7 +10,6 @@ import kotlinx.datetime.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertFails
 import kotlin.test.assertTrue
 
 class AndroidSyncArchiveBackupTest {
@@ -248,7 +247,13 @@ class AndroidSyncArchiveBackupTest {
         val archive = service.exportEncryptedBackup(source, "correct-backup-pass".toCharArray())
         val wrongPassphrase = "incorrect-backup-pass".toCharArray()
         try {
-            assertFails { service.verifyEncryptedBackup(archive, wrongPassphrase) }
+            var rejected = false
+            try {
+                service.verifyEncryptedBackup(archive, wrongPassphrase)
+            } catch (_: Exception) {
+                rejected = true
+            }
+            assertTrue(rejected, "A wrong backup passphrase must be rejected.")
             assertTrue(wrongPassphrase.all { it == Char.MIN_VALUE })
         } finally {
             archive.fill(0)
