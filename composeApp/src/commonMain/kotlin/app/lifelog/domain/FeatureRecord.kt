@@ -22,7 +22,7 @@ data class FeatureRecord(
         require(id.isNotBlank()) { "Record ID must not be blank" }
         require(title.isNotBlank()) { "Record title must not be blank" }
         require(status.isNotBlank()) { "Record status must not be blank" }
-        require(targetDate == null || runCatching { LocalDate.parse(targetDate).toString() == targetDate }.getOrDefault(false)) {
+        require(targetDate?.let { date -> runCatching { LocalDate.parse(date).toString() == date }.getOrDefault(false) } ?: true) {
             "Target date must be a real calendar date in YYYY-MM-DD format"
         }
         require(tags.size <= 30) { "Use up to 30 tags" }
