@@ -3076,6 +3076,7 @@ private fun workspaceSymbol(feature: LifelogFeature): String = when (feature) {
     LifelogFeature.TASKS -> "✓"
     LifelogFeature.FINANCES -> "¤"
     LifelogFeature.NOTES -> "✎"
+    LifelogFeature.BOOKMARKS -> "↗"
     LifelogFeature.GOALS -> "◎"
     LifelogFeature.MOOD -> "☼"
     LifelogFeature.MEMORIES -> "✧"
