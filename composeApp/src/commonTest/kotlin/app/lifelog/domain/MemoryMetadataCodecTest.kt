@@ -66,6 +66,23 @@ class MemoryMetadataCodecTest {
     }
 
     @Test
+    fun derivesCaseInsensitiveCollectionsAndFiltersUnfiledMemories() {
+        val family = MemoryMetadataCodec.update(memory(), MemoryMetadata(collection = "Family"))
+        val familyDuplicate = MemoryMetadataCodec.update(memory().copy(id = "memory-2"), MemoryMetadata(collection = "family"))
+        val childhood = MemoryMetadataCodec.update(memory().copy(id = "memory-3"), MemoryMetadata(collection = "Childhood"))
+        val unfiled = memory().copy(id = "memory-4")
+        val records = listOf(family, familyDuplicate, childhood, unfiled)
+
+        assertEquals(listOf("Childhood", "Family"), MemoryMetadataCodec.collectionNames(records))
+        assertTrue(MemoryMetadataCodec.belongsToCollection(family, "family"))
+        assertTrue(MemoryMetadataCodec.belongsToCollection(unfiled, "UNFILED"))
+        assertTrue(MemoryMetadataCodec.belongsToCollection(family, "ALL"))
+        assertEquals(1, records.count { MemoryMetadataCodec.belongsToCollection(it, "UNFILED") })
+        assertEquals(2, records.count { MemoryMetadataCodec.belongsToCollection(it, "FAMILY") })
+        assertTrue(!MemoryMetadataCodec.belongsToCollection(unfiled.copy(feature = LifelogFeature.DREAMS), "ALL"))
+    }
+
+    @Test
     fun ignoresMalformedStoredDateAndReturnsNullForNonMemoryRecords() {
         val malformed = memory(listOf("memory-date:not-a-date"))
         assertEquals(MemoryMetadata(), MemoryMetadataCodec.read(malformed))
