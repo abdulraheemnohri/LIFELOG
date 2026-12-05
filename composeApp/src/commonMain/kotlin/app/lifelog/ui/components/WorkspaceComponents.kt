@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,17 +96,33 @@ fun WorkspaceHero(
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.primary
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(onClick = onPrimaryAction, modifier = Modifier.weight(1f)) {
-                        Text(primaryActionLabel)
-                    }
-                    if (secondaryActionLabel != null && onSecondaryAction != null) {
-                        OutlinedButton(onClick = onSecondaryAction, modifier = Modifier.weight(1f)) {
-                            Text(secondaryActionLabel)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stackActions = maxWidth < 380.dp
+                    if (stackActions) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onPrimaryAction, modifier = Modifier.fillMaxWidth()) {
+                                Text(primaryActionLabel)
+                            }
+                            if (secondaryActionLabel != null && onSecondaryAction != null) {
+                                OutlinedButton(onClick = onSecondaryAction, modifier = Modifier.fillMaxWidth()) {
+                                    Text(secondaryActionLabel)
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(onClick = onPrimaryAction, modifier = Modifier.weight(1f)) {
+                                Text(primaryActionLabel)
+                            }
+                            if (secondaryActionLabel != null && onSecondaryAction != null) {
+                                OutlinedButton(onClick = onSecondaryAction, modifier = Modifier.weight(1f)) {
+                                    Text(secondaryActionLabel)
+                                }
+                            }
                         }
                     }
                 }
