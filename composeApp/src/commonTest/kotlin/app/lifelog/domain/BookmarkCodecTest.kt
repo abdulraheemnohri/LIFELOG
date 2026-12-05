@@ -61,6 +61,9 @@ class BookmarkCodecTest {
         assertEquals("Build better Android apps.", enrichedMetadata.description)
         assertEquals("https://developer.android.com/images/brand/Android_Robot.png", enrichedMetadata.imageUrl)
         assertEquals("Android Developers", enrichedMetadata.siteName)
+        val highlight = "Compose state is observable and lifecycle-aware."
+        val withHighlight = BookmarkCodec.write(enriched, BookmarkMetadata(url = "https://developer.android.com", highlights = highlight), "Notes")
+        assertEquals(highlight, BookmarkCodec.read(withHighlight)?.highlights)
         assertEquals("Keep this for the Compose project", BookmarkCodec.notes(enriched))
         val archived = BookmarkCodec.write(
             enriched,
