@@ -6,7 +6,6 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -86,39 +85,6 @@ class AndroidLocalSyncTransport(context: Context) {
             }
         }
     }
-
-    /**
-     * USB cable workflow: Android's system document picker writes/reads an encrypted sync
-     * archive. Connect the phone to a computer in File Transfer mode and move that archive.
-     * This is intentionally file-based; Android apps cannot silently mount arbitrary MTP
-     * storage or promise generic USB networking across every handset and Windows driver.
-     */
-    suspend fun writeUsbTransferArchive(documentUri: Uri, encryptedFrame: ByteArray) =
-        withContext(Dispatchers.IO) {
-            validateFrame(encryptedFrame)
-            val output = appContext.contentResolver.openOutputStream(documentUri, "wt")
-                ?: error("Could not open the selected USB transfer document for writing.")
-            output.use { stream ->
-                val framed = SyncFrameCodec.encode(encryptedFrame)
-                try {
-                    stream.write(framed)
-                    stream.flush()
-                } finally {
-                    framed.fill(0)
-                }
-            }
-        }
-
-    suspend fun readUsbTransferArchive(documentUri: Uri): ByteArray =
-        withContext(Dispatchers.IO) {
-            val input = appContext.contentResolver.openInputStream(documentUri)
-                ?: error("Could not open the selected LIFELOG sync archive.")
-            input.use { stream ->
-                val frame = readFrame(stream)
-                require(stream.read() == -1) { "Unexpected trailing data in sync archive." }
-                frame
-            }
-        }
 
     private fun bluetoothAdapter(): BluetoothAdapter {
         val manager = appContext.getSystemService(BluetoothManager::class.java)
