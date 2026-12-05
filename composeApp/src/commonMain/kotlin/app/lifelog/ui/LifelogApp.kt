@@ -165,10 +165,9 @@ fun LifelogApp(
             repository = repo
             vaultConfigured = repo.isVaultConfigured
             recoveryConfigured = repo.hasRecoveryCredential
-            // Privacy-first startup: require vault setup/unlock before loading private records.
-            // Users can explicitly choose "Not now" in the gate to continue in unencrypted mode.
-            vaultUnlocked = false
-            vaultSetupRequested = !repo.isVaultConfigured
+            val startup = VaultStartupPolicy.initialState(repo.isVaultConfigured)
+            vaultUnlocked = startup.vaultUnlocked
+            vaultSetupRequested = startup.vaultSetupRequested
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
