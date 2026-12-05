@@ -23,6 +23,11 @@ class BookmarkCodecTest {
         assertFalse(BookmarkCodec.isValidUrl("file:///etc/passwd"))
         assertFalse(BookmarkCodec.isValidUrl("https://user:pass@example.com"))
         assertFalse(BookmarkCodec.isValidUrl("example.com"))
+        assertFalse(BookmarkCodec.isValidUrl("https://example.com:bad/path"))
+        assertFalse(BookmarkCodec.isValidUrl("https://example.com:70000/path"))
+        assertFalse(BookmarkCodec.isValidUrl("https://bad..example.com"))
+        assertFalse(BookmarkCodec.isValidUrl("https://example.com\\\\evil"))
+        assertTrue(BookmarkCodec.isValidUrl("https://example.com:8443/docs"))
     }
 
     @Test fun roundTripsUrlFolderFavoriteAndNotes() {
