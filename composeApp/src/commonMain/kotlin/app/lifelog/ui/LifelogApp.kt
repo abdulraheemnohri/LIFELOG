@@ -794,7 +794,7 @@ fun LifelogApp(
                                 } },
                                 attachmentItems.toMap(),
                                 { recordId, mimeType ->
-                                    if (!vaultConfigured) storageMessage = "Unlock the encrypted vault before adding bookmark files."
+                                    if (!vaultConfigured || !vaultUnlocked) storageMessage = "Configure and unlock the encrypted vault before adding bookmark files."
                                     else repository?.let { activeRepository ->
                                         onPickAttachment(activeRepository, recordId, mimeType) {
                                             onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
