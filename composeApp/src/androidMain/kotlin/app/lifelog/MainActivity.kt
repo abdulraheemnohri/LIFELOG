@@ -369,6 +369,24 @@ class MainActivity : FragmentActivity() {
                     if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                 },
+                onLoadAttachmentLibrary = { vault, onLoaded ->
+                    lifecycleScope.launch {
+                        try {
+                            val items = withContext(Dispatchers.IO) {
+                                AndroidAttachmentRepository(this@MainActivity, vault).listAll().map { item ->
+                                    DiaryAttachmentLibraryItem(
+                                        diaryEntryId = item.diaryEntryId,
+                                        attachment = DiaryAttachmentItem(item.id, item.displayName, item.mimeType, item.sizeBytes)
+                                    )
+                                }
+                            }
+                            onLoaded(items)
+                        } catch (error: Exception) {
+                            Toast.makeText(this@MainActivity, error.message ?: "Could not load attachment library.", Toast.LENGTH_LONG).show()
+                            onLoaded(emptyList())
+                        }
+                    }
+                },
                 onManageAttachmentStorage = { vault, onComplete ->
                     lifecycleScope.launch {
                         runCatching {

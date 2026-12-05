@@ -143,6 +143,25 @@ class AndroidAttachmentRepository(
                 decodeMetadata(row.id, row.diaryEntryId, plaintext)
             } finally {
                 plaintext.fill(0)
+                row.metadataCiphertext.fill(0)
+            }
+        }
+    }
+
+    /** Read-only listing across diary entries; skips missing media without mutating the index. */
+    suspend fun listAll(): List<AndroidAttachmentMetadata> = withContext(Dispatchers.IO) {
+        check(vault.isUnlocked) { "Unlock the LIFELOG vault before browsing attachments." }
+        dao.listAllAttachments().mapNotNull { row ->
+            try {
+                if (!store.exists(row.id)) return@mapNotNull null
+                val plaintext = vault.decryptAttachment(metadataId(row.id), row.metadataCiphertext)
+                try {
+                    decodeMetadata(row.id, row.diaryEntryId, plaintext)
+                } finally {
+                    plaintext.fill(0)
+                }
+            } finally {
+                row.metadataCiphertext.fill(0)
             }
         }
     }

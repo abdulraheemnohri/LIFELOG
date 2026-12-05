@@ -378,3 +378,11 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 
 
 - Android Settings now exposes a non-destructive “Verify backup file” action. It asks for the backup passphrase, authenticates and fully parses the selected archive, and reports record/attachment counts without importing data. This preflight does not guarantee later storage capacity or filesystem write success.
+
+
+### Android attachment library
+- Settings → Privacy & security → Attachment library lists attachments across diary entries without exposing storage paths.
+- Search matches file names and diary record IDs; filters separate images, audio, video and other file types.
+- Files can be opened using the existing protected attachment preview flow or deleted after a confirmation dialog. Delete removes the encrypted media and metadata record.
+- The list is read-only until the user explicitly deletes an item; missing encrypted files are skipped and can be reconciled separately using Inspect & repair.
+- Attachment contents and metadata remain encrypted at rest; this library does not export files or create USB sync.

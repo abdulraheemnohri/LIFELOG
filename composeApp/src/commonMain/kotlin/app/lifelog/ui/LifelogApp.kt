@@ -58,6 +58,11 @@ data class DiaryAttachmentItem(
     val sizeBytes: Long
 )
 
+data class DiaryAttachmentLibraryItem(
+    val diaryEntryId: String,
+    val attachment: DiaryAttachmentItem
+)
+
 private val LocalLifelogMotion = staticCompositionLocalOf { true }
 
 @Composable
@@ -123,6 +128,7 @@ fun LifelogApp(
     onLoadAttachments: (VaultEncryptedDiaryRepository, String, (List<DiaryAttachmentItem>) -> Unit) -> Unit = { _, _, done -> done(emptyList()) },
     onDeleteAttachment: (VaultEncryptedDiaryRepository, String, String, () -> Unit) -> Unit = { _, _, _, done -> done() },
     onPreviewAttachment: (VaultEncryptedDiaryRepository, String, String) -> Unit = { _, _, _ -> },
+    onLoadAttachmentLibrary: (VaultEncryptedDiaryRepository, (List<DiaryAttachmentLibraryItem>) -> Unit) -> Unit = { _, done -> done(emptyList()) },
     onManageAttachmentStorage: (VaultEncryptedDiaryRepository, (String) -> Unit) -> Unit = { _, done -> done("Attachment storage management is unavailable on this platform.") }
 ) {
     var selected by remember { mutableStateOf(LifelogFeature.JOURNAL) }
@@ -155,6 +161,9 @@ fun LifelogApp(
     var vaultMessage by remember { mutableStateOf<String?>(null) }
     var storageMessage by remember { mutableStateOf<String?>(null) }
     var attachmentStorageStatus by remember { mutableStateOf<String?>(null) }
+    var attachmentLibraryOpen by remember { mutableStateOf(false) }
+    var attachmentLibraryItems by remember { mutableStateOf<List<DiaryAttachmentLibraryItem>>(emptyList()) }
+    var attachmentLibraryLoading by remember { mutableStateOf(false) }
     var recoveryCredentialDisplay by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -663,6 +672,19 @@ fun LifelogApp(
                                     onManageAttachmentStorage(activeVault) { report -> attachmentStorageStatus = report }
                                 }
                             },
+                            onOpenAttachmentLibrary = {
+                                val activeVault = repository
+                                if (activeVault == null || !vaultUnlocked) {
+                                    attachmentStorageStatus = "Unlock the vault to browse encrypted attachments."
+                                } else if (!attachmentLibraryLoading) {
+                                    attachmentLibraryLoading = true
+                                    onLoadAttachmentLibrary(activeVault) { items ->
+                                        attachmentLibraryItems = items
+                                        attachmentLibraryLoading = false
+                                        attachmentLibraryOpen = true
+                                    }
+                                }
+                            },
                             onExportBackup = { backupDialogMode = "export" },
                             onImportBackup = { backupDialogMode = "import" },
                             onVerifyBackup = { backupDialogMode = "verify" },
@@ -977,6 +999,24 @@ fun LifelogApp(
             }
         }
     )
+    if (attachmentLibraryOpen) {
+        AttachmentLibraryDialog(
+            items = attachmentLibraryItems,
+            onDismiss = { attachmentLibraryOpen = false },
+            onPreview = { item ->
+                repository?.let { onPreviewAttachment(it, item.diaryEntryId, item.attachment.id) }
+            },
+            onDelete = { item ->
+                val activeVault = repository
+                if (activeVault != null && vaultUnlocked) {
+                    onDeleteAttachment(activeVault, item.diaryEntryId, item.attachment.id) {
+                        attachmentLibraryItems = attachmentLibraryItems.filterNot { it.attachment.id == item.attachment.id }
+                        attachmentItems[item.diaryEntryId] = attachmentItems[item.diaryEntryId].orEmpty().filterNot { it.id == item.attachment.id }
+                    }
+                }
+            }
+        )
+    }
     if (backupDialogMode != null) BackupPassphraseDialog(
         mode = backupDialogMode ?: "export",
         busy = vaultBusy,
@@ -2764,6 +2804,7 @@ private fun SettingsScreen(
     attachmentStorageStatus: String?,
     attachmentStorageAvailable: Boolean,
     onManageAttachmentStorage: () -> Unit,
+    onOpenAttachmentLibrary: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onVerifyBackup: () -> Unit,
@@ -2900,6 +2941,7 @@ private fun SettingsScreen(
             }
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
             item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
+            item { OutlinedButton(onClick = onOpenAttachmentLibrary, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Open attachment library") } }
             item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
             item {
                 SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
@@ -3558,4 +3600,71 @@ private fun DashboardScreen(
         }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun AttachmentLibraryDialog(
+    items: List<DiaryAttachmentLibraryItem>,
+    onDismiss: () -> Unit,
+    onPreview: (DiaryAttachmentLibraryItem) -> Unit,
+    onDelete: (DiaryAttachmentLibraryItem) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf("ALL") }
+    var pendingDelete by remember { mutableStateOf<DiaryAttachmentLibraryItem?>(null) }
+    val types = listOf("ALL", "image/", "audio/", "video/", "other")
+    val filtered = items.filter { item ->
+        val attachment = item.attachment
+        val matchesQuery = query.isBlank() || attachment.displayName.contains(query, true) || item.diaryEntryId.contains(query, true)
+        val matchesType = when (selectedType) {
+            "ALL" -> true
+            "other" -> !attachment.mimeType.startsWith("image/") && !attachment.mimeType.startsWith("audio/") && !attachment.mimeType.startsWith("video/")
+            else -> attachment.mimeType.startsWith(selectedType)
+        }
+        matchesQuery && matchesType
+    }.sortedBy { it.attachment.displayName.lowercase() }
+    if (pendingDelete != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete attachment?") },
+            text = { Text("This permanently removes the encrypted file and its metadata from this device. It cannot be undone.") },
+            confirmButton = { TextButton(onClick = { pendingDelete?.let(onDelete); pendingDelete = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Attachment library") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("${items.size} encrypted file(s) · private app storage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search files or diary ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    types.forEach { type ->
+                        FilterChip(selected = selectedType == type, onClick = { selectedType = type }, label = { Text(when (type) { "ALL" -> "All"; "image/" -> "Images"; "audio/" -> "Audio"; "video/" -> "Video"; else -> "Other" }) })
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    Text(if (items.isEmpty()) "No attachments have been saved yet." else "No files match this search.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(filtered, key = { it.attachment.id }) { item ->
+                            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(item.attachment.displayName, style = MaterialTheme.typography.titleSmall)
+                                    Text("${item.attachment.mimeType} · ${item.attachment.sizeBytes} bytes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Diary record: ${item.diaryEntryId}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { onPreview(item) }) { Text("Open") }
+                                        TextButton(onClick = { pendingDelete = item }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }

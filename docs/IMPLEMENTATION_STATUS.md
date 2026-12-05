@@ -437,3 +437,12 @@
 - The workflow reports diary, workspace and attachment counts/bytes; it does not import records or mutate the current vault.
 - The file read remains capped at 128 MiB. The entered passphrase and temporary input buffers are cleared after verification. A successful preflight does not guarantee that a future restore will fit available storage or complete filesystem writes.
 - CI and physical-device document-picker verification remain pending.
+
+
+## Android attachment library milestone
+
+- Added a read-only cross-entry attachment index using authenticated encrypted metadata and private encrypted media files.
+- Added Settings → Privacy & security → Attachment library with filename/diary-ID search and MIME category filters (images, audio, video, other).
+- Added explicit Open and confirmed Delete actions. Open reuses the existing Android attachment content-provider/preview path; Delete removes the encrypted file and its metadata row.
+- Missing encrypted files are omitted from the library without automatic mutation; the existing Inspect & repair action remains the explicit reconciliation path.
+- Added ciphertext buffer clearing while enumerating attachments. Device-level verification and Android/Windows CI remain pending.
