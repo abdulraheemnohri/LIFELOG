@@ -666,6 +666,7 @@ fun LifelogApp(
                             attachmentStorageStatus = attachmentStorageStatus,
                             attachmentStorageAvailable = vaultUnlocked,
                             attachmentLibraryAvailable = attachmentLibrarySupported && vaultUnlocked,
+                            attachmentLibraryLoading = attachmentLibraryLoading,
                             onManageAttachmentStorage = {
                                 val activeVault = repository
                                 if (activeVault == null || !vaultUnlocked) {
@@ -2806,6 +2807,7 @@ private fun SettingsScreen(
     attachmentStorageStatus: String?,
     attachmentStorageAvailable: Boolean,
     attachmentLibraryAvailable: Boolean,
+    attachmentLibraryLoading: Boolean,
     onManageAttachmentStorage: () -> Unit,
     onOpenAttachmentLibrary: () -> Unit,
     onExportBackup: () -> Unit,
@@ -2944,7 +2946,7 @@ private fun SettingsScreen(
             }
             item { OutlinedButton(onClick = onChangeVaultPassphrase, modifier = Modifier.fillMaxWidth()) { Text("Change vault passphrase") } }
             item { SettingRow("Encrypted attachment storage", attachmentStorageStatus ?: "Files stay encrypted in app-private storage. Check usage and safely remove stale orphan files.") }
-            if (attachmentLibraryAvailable) item { OutlinedButton(onClick = onOpenAttachmentLibrary, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Open attachment library") } }
+            if (attachmentLibraryAvailable) item { OutlinedButton(onClick = onOpenAttachmentLibrary, enabled = attachmentStorageAvailable && !attachmentLibraryLoading, modifier = Modifier.fillMaxWidth()) { Text(if (attachmentLibraryLoading) "Loading attachment library…" else "Open attachment library") } }
             item { OutlinedButton(onClick = onManageAttachmentStorage, enabled = attachmentStorageAvailable, modifier = Modifier.fillMaxWidth()) { Text("Inspect & repair attachment storage") } }
             item {
                 SettingRow("Vault recovery key", if (hasRecoveryCredential) "Configured on this device. Keep the key offline and separate. It helps if you forget the passphrase while this device and its local vault data remain available; it is not a replacement for encrypted backups. A replacement invalidates the previous key." else "Not configured. Create a separate 256-bit key for passphrase recovery on this device.")
@@ -3634,7 +3636,7 @@ private fun AttachmentLibraryDialog(
             confirmButton = { TextButton(onClick = { pendingDelete?.let(onDelete); pendingDelete = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
         )
-    }
+    } else {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Attachment library") },
@@ -3670,4 +3672,5 @@ private fun AttachmentLibraryDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+    }
 }
