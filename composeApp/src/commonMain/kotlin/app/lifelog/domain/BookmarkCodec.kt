@@ -100,7 +100,7 @@ object BookmarkCodec {
         val url = metadata.url.trim()
         require(isValidUrl(url)) { "Enter a valid HTTP or HTTPS URL." }
         val folder = metadata.folder.trim().ifBlank { "Unsorted" }
-        require(folder.length <= 60 && folder.none { it.isISOControl() }) { "Folder names must be 60 characters or fewer." }
+        require(folder.length <= 60 && folder.none { it.isISOControl() || it == ',' }) { "Folder names must be 60 characters or fewer and cannot contain commas." }
         require(metadata.pageTitle.length <= 300 && metadata.description.length <= 2_000 &&
             metadata.siteName.length <= 120 && metadata.imageUrl.length <= 2_048 && metadata.archivedHtml.length <= 1_000_000 && metadata.highlights.length <= 20_000) {
             "Page metadata exceeds the allowed size."
