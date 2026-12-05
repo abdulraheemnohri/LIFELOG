@@ -984,15 +984,15 @@ fun LifelogApp(
         onDismiss = { if (!vaultBusy) backupDialogMode = null },
         onSubmit = { passphrase ->
             val repo = repository
-            if (repo == null) {
-                passphrase.fill('\u0000')
+            if (backupDialogMode == "verify") {
+                backupDialogMode = null
+                onVerifyBackup(passphrase)
+            } else if (repo == null) {
+                passphrase.fill(Char.MIN_VALUE)
                 vaultMessage = "Local database is not ready."
             } else if (backupDialogMode == "export") {
                 backupDialogMode = null
                 onExportBackup(repo, passphrase)
-            } else if (backupDialogMode == "verify") {
-                backupDialogMode = null
-                onVerifyBackup(passphrase)
             } else {
                 backupDialogMode = null
                 onImportBackup(repo, passphrase)
