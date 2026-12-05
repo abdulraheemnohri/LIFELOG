@@ -368,3 +368,9 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Android encrypted backup restore remains additive and never overwrites existing diary, workspace or attachment IDs.
 - If attachment restoration fails after records were imported, the restore flow attempts compensating rollback of newly restored media, workspace records and diary entries. It continues cleanup after individual failures and reports incomplete rollback with suppressed cleanup errors.
 - This is not an atomic cross-store transaction: process termination, device shutdown, storage failure or concurrent writes can still interrupt recovery. Keep independent backups and test restore on a spare device.
+
+
+### Accessibility text scaling
+- Android and shared Compose UI Settings now offers Small (85%), Default (100%), Large (115%) and Extra large (130%) app text scales.
+- The selected scale is persisted in the local settings store and restored at startup. It scales Material typography font sizes and line heights without overriding Android's system-wide font-size preference.
+- This is an app-level typography preference; custom text drawn with fixed sizes outside Material typography may not scale uniformly and still requires device/accessibility QA.
