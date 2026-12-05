@@ -13,6 +13,7 @@ actual suspend fun fetchBookmarkPageMetadata(url: String): BookmarkPageMetadata 
     require(url.startsWith("https://", true)) { "Page metadata fetching requires HTTPS. You can still save and open an HTTP link." }
     var current = url
     repeat(MAX_REDIRECTS + 1) { redirect ->
+        require(current.startsWith("https://", true)) { "Metadata redirects must remain on HTTPS." }
         val uri = URI(current)
         val host = uri.host ?: error("The website address has no valid host.")
         require(isPublicHost(host)) { "For privacy, LIFELOG will not fetch pages from local or private network addresses." }
