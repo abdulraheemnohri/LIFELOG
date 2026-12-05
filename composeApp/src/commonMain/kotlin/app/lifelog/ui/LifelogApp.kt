@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import app.lifelog.domain.*
 import app.lifelog.data.*
 import app.lifelog.security.VaultEncryptedDiaryRepository
+import app.lifelog.security.VaultStartupPolicy
 import app.lifelog.sync.SyncCenterDialog
 import app.lifelog.sync.SyncOptionsDialog
 import app.lifelog.ui.components.InsightStatCard
