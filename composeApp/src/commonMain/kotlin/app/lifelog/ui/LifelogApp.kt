@@ -1446,6 +1446,7 @@ private fun FeatureScreen(
     onCheckIn: (FeatureRecord) -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
+    var offlineReaderRecord by remember(feature) { mutableStateOf<FeatureRecord?>(null) }
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
@@ -1865,6 +1866,9 @@ private fun FeatureScreen(
                             }
                             if (bookmark.description.isNotBlank()) Text(bookmark.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(listOfNotNull(bookmark.siteName.takeIf { it.isNotBlank() }, bookmark.folder, if (bookmark.favorite) "★ Favorite" else null).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            if (BookmarkCodec.archiveHtml(record).isNotBlank()) {
+                                TextButton(onClick = { offlineReaderRecord = record }) { Text("Read offline · saved snapshot") }
+                            }
                         }
                     }
                     if (feature == LifelogFeature.LEGACY) {
@@ -1993,6 +1997,24 @@ private fun FeatureScreen(
         }
         item { Text("LOCAL VAULT · Journal and workspace records are encrypted at rest. Record IDs and timestamps remain visible.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall) }
     }
+    offlineReaderRecord?.let { record -> BookmarkOfflineReaderDialog(record) { offlineReaderRecord = null } }
+}
+
+@Composable
+private fun BookmarkOfflineReaderDialog(record: FeatureRecord, onDismiss: () -> Unit) {
+    val text = remember(record.id, record.body) { BookmarkHtmlMetadataParser.readableText(BookmarkCodec.archiveHtml(record)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(record.title) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("OFFLINE SNAPSHOT · PLAIN TEXT VIEW", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                Text(text.take(40_000), style = MaterialTheme.typography.bodyMedium)
+                if (text.length > 40_000) Text("Preview limited to the first 40,000 characters. The complete HTML snapshot remains saved in the encrypted record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }
 
 @Composable
@@ -2011,7 +2033,7 @@ private fun FeatureRecordDialog(
     var bookmarkFolder by remember(initial?.id) { mutableStateOf(existingBookmark.folder) }
     var bookmarkFavorite by remember(initial?.id) { mutableStateOf(existingBookmark.favorite) }
     var bookmarkPageMetadata by remember(initial?.id) {
-        mutableStateOf(BookmarkPageMetadata(existingBookmark.pageTitle, existingBookmark.description, existingBookmark.imageUrl, existingBookmark.siteName))
+        mutableStateOf(BookmarkPageMetadata(existingBookmark.pageTitle, existingBookmark.description, existingBookmark.imageUrl, existingBookmark.siteName, existingBookmark.archivedHtml))
     }
     var bookmarkFetchBusy by remember(initial?.id) { mutableStateOf(false) }
     var bookmarkFetchMessage by remember(initial?.id) { mutableStateOf("") }
@@ -2359,7 +2381,8 @@ private fun FeatureRecordDialog(
                                             pageTitle = bookmarkPageMetadata.title,
                                             description = bookmarkPageMetadata.description,
                                             imageUrl = bookmarkPageMetadata.imageUrl,
-                                            siteName = bookmarkPageMetadata.siteName
+                                            siteName = bookmarkPageMetadata.siteName,
+                                            archivedHtml = bookmarkPageMetadata.archivedHtml
                                         ),
                                         savedBody
                                     )
