@@ -2746,7 +2746,7 @@ private fun SettingsScreen(
         settingsSearch.isBlank() || terms.any { it.contains(settingsSearch.trim(), ignoreCase = true) }
     val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection", "integrity", "audit")
     val showOcr = matchesSettingsSearch("ocr", "recognition", "urdu", "model", "document", "scan", "language script")
-    val showSync = matchesSettingsSearch("sync", "pairing", "wifi", "bluetooth", "usb", "device", "transfer", "automatic sync")
+    val showSync = matchesSettingsSearch("sync", "pairing", "wifi", "bluetooth", "device", "transfer", "automatic sync")
     val showExperience = matchesSettingsSearch("experience", "reminder", "notification", "motion", "animation", "compact", "layout", "accent", "colour", "color", "appearance", "language", "backup", "restore", "legacy", "analytics", "text size", "font", "accessibility")
 
     if (confirmRecoveryRemoval) {
@@ -2923,7 +2923,7 @@ private fun SettingsScreen(
         }
         item { SettingRow("Automatic sync", "Configure sync interval, Wi-Fi/charging conditions and launch checks in Sync options. The scheduler will activate after authenticated pairing is complete.") }
         item { SettingRow("Wi-Fi hotspot", "Experimental Android-to-Android Wi-Fi sync now includes authenticated pairing, two-device approval and encrypted additive archive import. Real-device testing is still required.") }
-        item { SettingRow("Bluetooth & USB", "Bluetooth Classic pairing and automatic USB/MTP sync are not integrated yet; current USB support is manual encrypted-archive hand-off only.") }
+        item { SettingRow("Bluetooth transport", "Bluetooth Classic transfer is not active yet. USB is intentionally not offered as a sync transport; use encrypted backup and restore for file-based migration.") }
         }
         if (showExperience) {
         item { Text("Experience", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp)) }
