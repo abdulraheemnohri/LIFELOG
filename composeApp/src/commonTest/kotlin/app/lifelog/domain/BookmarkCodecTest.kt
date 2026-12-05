@@ -1,0 +1,52 @@
+package app.lifelog.domain
+
+import kotlinx.datetime.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class BookmarkCodecTest {
+    private fun record() = FeatureRecord(
+        id = "bookmark-1",
+        feature = LifelogFeature.BOOKMARKS,
+        title = "Compose documentation",
+        createdAt = Instant.parse("2026-12-05T00:00:00Z")
+    )
+
+    @Test fun acceptsOnlyAbsoluteHttpUrls() {
+        assertTrue(BookmarkCodec.isValidUrl("https://developer.android.com/jetpack/compose"))
+        assertTrue(BookmarkCodec.isValidUrl("http://localhost:8080/docs"))
+        assertFalse(BookmarkCodec.isValidUrl("javascript:alert(1)"))
+        assertFalse(BookmarkCodec.isValidUrl("file:///etc/passwd"))
+        assertFalse(BookmarkCodec.isValidUrl("https://user:pass@example.com"))
+        assertFalse(BookmarkCodec.isValidUrl("example.com"))
+    }
+
+    @Test fun roundTripsUrlFolderFavoriteAndNotes() {
+        val saved = BookmarkCodec.write(
+            record(),
+            BookmarkMetadata("https://developer.android.com", "Development", true),
+            "Official Android documentation"
+        )
+        val metadata = assertNotNull(BookmarkCodec.read(saved))
+        assertEquals("https://developer.android.com", metadata.url)
+        assertEquals("Development", metadata.folder)
+        assertTrue(metadata.favorite)
+        assertEquals("Official Android documentation", BookmarkCodec.notes(saved))
+    }
+
+    @Test fun rejectsInvalidUrlsAndWrongFeature() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            BookmarkCodec.write(record(), BookmarkMetadata("javascript:alert(1)"))
+        }
+        assertNull(BookmarkCodec.read(record().copy(feature = LifelogFeature.NOTES)))
+    }
+
+    @Test fun keepsOtherTagsWhenUpdatingBookmarkMetadata() {
+        val saved = BookmarkCodec.write(record().copy(tags = listOf("custom")), BookmarkMetadata("https://example.com"))
+        assertTrue("custom" in saved.tags)
+    }
+}
