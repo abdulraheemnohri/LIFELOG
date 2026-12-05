@@ -19,11 +19,40 @@ object BookmarkCodec {
         val url = value.trim()
         if (url.length !in 9..2048 || url.any { it.isWhitespace() || it.isISOControl() }) return false
         if (!(url.startsWith("https://", true) || url.startsWith("http://", true))) return false
+        if ('\\' in url) return false
         val authority = url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
-        if (authority.isBlank() || authority.startsWith('.') || authority.endsWith('.')) return false
-        if ('@' in authority) return false
-        val host = authority.substringBefore(':')
-        return host.contains('.') || host.equals("localhost", true) || host.startsWith("[")
+        if (authority.isBlank() || '@' in authority) return false
+
+        val host: String
+        val portText: String?
+        if (authority.startsWith("[")) {
+            val closingBracket = authority.indexOf(']')
+            if (closingBracket <= 1) return false
+            host = authority.substring(1, closingBracket)
+            val suffix = authority.substring(closingBracket + 1)
+            if (suffix.isNotEmpty() && !suffix.startsWith(":")) return false
+            portText = suffix.removePrefix(":").takeIf { it.isNotEmpty() }
+            if (!host.contains(':') || !host.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == ':' || it == '.' }) return false
+        } else {
+            val colon = authority.lastIndexOf(':')
+            if (colon >= 0) {
+                if (authority.indexOf(':') != colon) return false
+                host = authority.substring(0, colon)
+                portText = authority.substring(colon + 1)
+            } else {
+                host = authority
+                portText = null
+            }
+            if (host.isBlank() || host.length > 253 || host.startsWith('.') || host.endsWith('.')) return false
+            if (!host.equals("localhost", true) && !host.split('.').all { label ->
+                    label.isNotEmpty() && label.length <= 63 &&
+                        label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
+                        label.all { it.isLetterOrDigit() || it == '-' }
+                }) return false
+            if (!host.equals("localhost", true) && !host.contains('.')) return false
+        }
+        if (portText != null && (portText.isEmpty() || portText.toIntOrNull()?.let { it in 1..65535 } != true)) return false
+        return true
     }
 
     fun read(record: FeatureRecord): BookmarkMetadata? {
