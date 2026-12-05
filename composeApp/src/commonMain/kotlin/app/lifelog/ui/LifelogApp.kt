@@ -1387,7 +1387,7 @@ private fun InsightsScreen(entries: List<DiaryEntry>, records: List<FeatureRecor
         item {
             InsightStatCard(
                 "This month · PKR",
-                formatMoneyMinorUnits(financeSummary.monthExpenseMinor),
+                formatMoneyMinorUnits(financeSummary.monthExpensesMinor),
                 if (financeSummary.monthlyBudgetMinor > 0L)
                     "Spent · ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)} budget remaining"
                 else "Expenses recorded this month · no monthly budget set"
