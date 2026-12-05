@@ -62,6 +62,17 @@ class BookmarkCodecTest {
         assertEquals("https://developer.android.com/images/brand/Android_Robot.png", enrichedMetadata.imageUrl)
         assertEquals("Android Developers", enrichedMetadata.siteName)
         assertEquals("Keep this for the Compose project", BookmarkCodec.notes(enriched))
+        val archived = BookmarkCodec.write(
+            enriched,
+            BookmarkMetadata(
+                url = "https://developer.android.com",
+                pageTitle = "Android Developers",
+                archivedHtml = "<html><body><h1>Offline page</h1></body></html>"
+            ),
+            "Saved reading notes"
+        )
+        assertEquals("<html><body><h1>Offline page</h1></body></html>", BookmarkCodec.archiveHtml(archived))
+        assertEquals("Saved reading notes", BookmarkCodec.notes(archived))
     }
 
     @Test fun rejectsInvalidUrlsAndWrongFeature() {
