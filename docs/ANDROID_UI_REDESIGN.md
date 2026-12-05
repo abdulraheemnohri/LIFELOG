@@ -57,3 +57,5 @@ This is a presentation redesign. It does not change encryption formats, database
 - Added glossy gradient icon wells to workspace tiles and soft accent-tinted metric surfaces.
 - Existing spring press feedback, animated content-size transitions and navigation selection motion remain controlled by the Motion & transitions setting. Motion is decorative and does not carry essential information.
 - The Android adaptive navigation and existing light/dark appearance control are preserved.
+
+- Updated the Android adaptive launcher foreground and legacy vector logo with a multicolor open-book mark; the launcher background now uses a deep blended gradient.
