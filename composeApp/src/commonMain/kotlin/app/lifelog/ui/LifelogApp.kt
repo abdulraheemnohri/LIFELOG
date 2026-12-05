@@ -1267,7 +1267,7 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
             modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)
         ) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(22.dp),
+                Modifier.fillMaxWidth().heightIn(max = 760.dp).imePadding().verticalScroll(rememberScrollState()).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1968,7 +1968,7 @@ private fun FeatureRecordDialog(
                 modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxHeight)
             ) {
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                    Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                 Text(if (initial == null) "New ${feature.label} item" else "Edit ${feature.label} item", style = MaterialTheme.typography.headlineSmall)
