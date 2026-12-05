@@ -755,7 +755,7 @@ fun LifelogApp(
                                     if (activeRepository == null) {
                                         storageMessage = "Local database is not ready"
                                     } else {
-                                        val deleteRecord = {
+                                        val deleteRecord: () -> Unit = {
                                             scope.launch {
                                                 try {
                                                     activeRepository.deleteFeatureRecord(id)
