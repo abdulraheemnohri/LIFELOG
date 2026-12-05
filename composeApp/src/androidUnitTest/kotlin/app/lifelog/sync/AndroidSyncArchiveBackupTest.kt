@@ -10,6 +10,7 @@ import kotlinx.datetime.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFails
 import kotlin.test.assertTrue
 
 class AndroidSyncArchiveBackupTest {
@@ -230,6 +231,25 @@ class AndroidSyncArchiveBackupTest {
             assertEquals(0, report.attachments)
             assertEquals(0L, report.attachmentBytes)
             assertTrue(passphrase.all { it == Char.MIN_VALUE })
+        } finally {
+            archive.fill(0)
+        }
+    }
+
+    @Test
+    fun backupVerificationRejectsWrongPassphraseAndClearsIt() = kotlinx.coroutines.runBlocking {
+        val source = MemoryDiaryRepository().apply {
+            entries["wrong-pass-entry"] = DiaryEntry(
+                id = "wrong-pass-entry", title = "Private", body = "Verification must reject this",
+                createdAt = Clock.System.now()
+            )
+        }
+        val service = AndroidSyncArchiveService()
+        val archive = service.exportEncryptedBackup(source, "correct-backup-pass".toCharArray())
+        val wrongPassphrase = "incorrect-backup-pass".toCharArray()
+        try {
+            assertFails { service.verifyEncryptedBackup(archive, wrongPassphrase) }
+            assertTrue(wrongPassphrase.all { it == Char.MIN_VALUE })
         } finally {
             archive.fill(0)
         }
