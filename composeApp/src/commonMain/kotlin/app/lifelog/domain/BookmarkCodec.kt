@@ -114,7 +114,7 @@ object BookmarkCodec {
             append(NOTES_MARKER)
             if (notes.isNotBlank()) append('\n').append(notes.trim())
             append('\n').append(ARCHIVE_MARKER)
-            if (metadata.archivedHtml.isNotBlank()) append('\n').append(metadata.archivedHtml)
+            if (metadata.archivedHtml.isNotBlank()) append('\n').append(encodeHex(metadata.archivedHtml))
         }
         val tags = record.tags.filterNot { it.startsWith(FOLDER_PREFIX) || it == FAVORITE_TAG }.toMutableList()
         tags += "$FOLDER_PREFIX$folder"
@@ -132,14 +132,14 @@ object BookmarkCodec {
 
     fun archiveHtml(record: FeatureRecord): String =
         if (record.feature != LifelogFeature.BOOKMARKS || ARCHIVE_MARKER !in record.body) ""
-        else record.body.substringAfter("$ARCHIVE_MARKER\n", "").take(1_000_000)
+        else decodeHex(record.body.substringAfter("$ARCHIVE_MARKER\n", ""), 2_000_000).take(1_000_000)
 
     private fun encodeHex(value: String): String = value.encodeToByteArray().joinToString("") { byte ->
         (byte.toInt() and 0xff).toString(16).padStart(2, '0')
     }
 
-    private fun decodeHex(value: String): String {
-        if (value.isEmpty() || value.length % 2 != 0 || value.length > 12_000) return ""
+    private fun decodeHex(value: String, maxHexLength: Int = 12_000): String {
+        if (value.isEmpty() || value.length % 2 != 0 || value.length > maxHexLength) return ""
         val bytes = ByteArray(value.length / 2)
         for (index in bytes.indices) {
             val byte = value.substring(index * 2, index * 2 + 2).toIntOrNull(16) ?: return ""
