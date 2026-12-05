@@ -1908,7 +1908,7 @@ private fun FeatureScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(attachment.displayName, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                                        Text("\${attachment.mimeType} · \${attachment.sizeBytes / 1024} KB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${attachment.mimeType} · ${attachment.sizeBytes / 1024} KB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     TextButton(onClick = { onPreviewBookmarkAttachment(record.id, attachment.id) }) { Text("Open") }
                                     TextButton(onClick = { onDeleteBookmarkAttachment(record.id, attachment.id) }) { Text("Remove") }
