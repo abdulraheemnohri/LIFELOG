@@ -1,19 +1,25 @@
 package app.lifelog.domain
 
 /**
- * Structured bookmark metadata stored inside the encrypted FeatureRecord body/tags.
- * The URL is validated as an absolute HTTP(S) address before it can be persisted or opened.
+ * Structured page metadata is stored inside the encrypted FeatureRecord body.
+ * Folder and favorite state remain indexed tags for fast workspace filtering.
  */
 data class BookmarkMetadata(
     val url: String,
     val folder: String = "Unsorted",
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    val pageTitle: String = "",
+    val description: String = "",
+    val imageUrl: String = "",
+    val siteName: String = ""
 )
 
 object BookmarkCodec {
-    private const val MARKER = "[[LIFELOG_BOOKMARK_V1]]"
+    private const val MARKER = "[[LIFELOG_BOOKMARK_V2]]"
+    private const val LEGACY_MARKER = "[[LIFELOG_BOOKMARK_V1]]"
     private const val FOLDER_PREFIX = "bookmark-folder:"
     private const val FAVORITE_TAG = "bookmark-favorite"
+    private const val NOTES_MARKER = "--LIFELOG-BOOKMARK-NOTES--"
 
     fun isValidUrl(value: String): Boolean {
         val url = value.trim()
@@ -57,13 +63,31 @@ object BookmarkCodec {
 
     fun read(record: FeatureRecord): BookmarkMetadata? {
         if (record.feature != LifelogFeature.BOOKMARKS) return null
-        val block = record.body.substringAfter(MARKER, "")
-        if (block.isEmpty()) return null
-        val url = block.lineSequence().firstOrNull().orEmpty()
+        val isV2 = record.body.startsWith(MARKER)
+        val marker = if (isV2) MARKER else LEGACY_MARKER
+        if (!record.body.startsWith(marker)) return null
+        val lines = record.body.substringAfter(marker).trimStart('\\n').split('\\n')
+        val url = lines.firstOrNull().orEmpty()
         if (!isValidUrl(url)) return null
         val folder = record.tags.firstOrNull { it.startsWith(FOLDER_PREFIX) }
             ?.removePrefix(FOLDER_PREFIX)?.takeIf { it.isNotBlank() } ?: "Unsorted"
-        return BookmarkMetadata(url, folder, FAVORITE_TAG in record.tags)
+        if (!isV2) {
+            return BookmarkMetadata(url, folder, FAVORITE_TAG in record.tags)
+        }
+        val metadata = lines.drop(1).takeWhile { it != NOTES_MARKER }.associate { line ->
+            val key = line.substringBefore('=', "")
+            val value = line.substringAfter('=', "")
+            key to decodeHex(value)
+        }
+        return BookmarkMetadata(
+            url = url,
+            folder = folder,
+            favorite = FAVORITE_TAG in record.tags,
+            pageTitle = metadata["title"].orEmpty(),
+            description = metadata["description"].orEmpty(),
+            imageUrl = metadata["image"].orEmpty().takeIf { isValidUrl(it) }.orEmpty(),
+            siteName = metadata["site"].orEmpty()
+        )
     }
 
     fun write(record: FeatureRecord, metadata: BookmarkMetadata, notes: String = ""): FeatureRecord {
@@ -72,14 +96,46 @@ object BookmarkCodec {
         require(isValidUrl(url)) { "Enter a valid HTTP or HTTPS URL." }
         val folder = metadata.folder.trim().ifBlank { "Unsorted" }
         require(folder.length <= 60 && folder.none { it.isISOControl() }) { "Folder names must be 60 characters or fewer." }
-        val body = "$MARKER\n$url\n${notes.trim()}".trimEnd()
+        require(metadata.pageTitle.length <= 300 && metadata.description.length <= 2_000 &&
+            metadata.siteName.length <= 120 && metadata.imageUrl.length <= 2_048) {
+            "Page metadata exceeds the allowed size."
+        }
+        require(metadata.imageUrl.isBlank() || isValidUrl(metadata.imageUrl)) { "Preview image must use an HTTP or HTTPS URL." }
+        val body = buildString {
+            append(MARKER).append('\\n')
+            append(url).append('\\n')
+            append("title=").append(encodeHex(metadata.pageTitle)).append('\\n')
+            append("description=").append(encodeHex(metadata.description)).append('\\n')
+            append("image=").append(encodeHex(metadata.imageUrl)).append('\\n')
+            append("site=").append(encodeHex(metadata.siteName)).append('\\n')
+            append(NOTES_MARKER)
+            if (notes.isNotBlank()) append('\\n').append(notes.trim())
+        }
         val tags = record.tags.filterNot { it.startsWith(FOLDER_PREFIX) || it == FAVORITE_TAG }.toMutableList()
         tags += "$FOLDER_PREFIX$folder"
         if (metadata.favorite) tags += FAVORITE_TAG
         return record.copy(body = body, tags = tags.distinct().take(30))
     }
 
-    fun notes(record: FeatureRecord): String =
-        if (record.feature != LifelogFeature.BOOKMARKS) record.body
-        else record.body.substringAfter(MARKER, "").lineSequence().drop(1).joinToString("\n").trim()
+    fun notes(record: FeatureRecord): String {
+        if (record.feature != LifelogFeature.BOOKMARKS) return record.body
+        if (record.body.startsWith(MARKER)) {
+            return record.body.substringAfter("$NOTES_MARKER\\n", "").takeIf { NOTES_MARKER in record.body }?.trim().orEmpty()
+        }
+        return record.body.substringAfter(LEGACY_MARKER, "").lineSequence().drop(1).joinToString("\\n").trim()
+    }
+
+    private fun encodeHex(value: String): String = value.encodeToByteArray().joinToString("") { byte ->
+        (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+    }
+
+    private fun decodeHex(value: String): String {
+        if (value.isEmpty() || value.length % 2 != 0 || value.length > 12_000) return ""
+        val bytes = ByteArray(value.length / 2)
+        for (index in bytes.indices) {
+            val byte = value.substring(index * 2, index * 2 + 2).toIntOrNull(16) ?: return ""
+            bytes[index] = byte.toByte()
+        }
+        return bytes.decodeToString(throwOnInvalidSequence = false)
+    }
 }
