@@ -66,7 +66,7 @@ object BookmarkCodec {
         val isV2 = record.body.startsWith(MARKER)
         val marker = if (isV2) MARKER else LEGACY_MARKER
         if (!record.body.startsWith(marker)) return null
-        val lines = record.body.substringAfter(marker).trimStart('\\n').split('\\n')
+        val lines = record.body.substringAfter(marker).trimStart('\n').split('\n')
         val url = lines.firstOrNull().orEmpty()
         if (!isValidUrl(url)) return null
         val folder = record.tags.firstOrNull { it.startsWith(FOLDER_PREFIX) }
@@ -102,14 +102,14 @@ object BookmarkCodec {
         }
         require(metadata.imageUrl.isBlank() || isValidUrl(metadata.imageUrl)) { "Preview image must use an HTTP or HTTPS URL." }
         val body = buildString {
-            append(MARKER).append('\\n')
-            append(url).append('\\n')
-            append("title=").append(encodeHex(metadata.pageTitle)).append('\\n')
-            append("description=").append(encodeHex(metadata.description)).append('\\n')
-            append("image=").append(encodeHex(metadata.imageUrl)).append('\\n')
-            append("site=").append(encodeHex(metadata.siteName)).append('\\n')
+            append(MARKER).append('\n')
+            append(url).append('\n')
+            append("title=").append(encodeHex(metadata.pageTitle)).append('\n')
+            append("description=").append(encodeHex(metadata.description)).append('\n')
+            append("image=").append(encodeHex(metadata.imageUrl)).append('\n')
+            append("site=").append(encodeHex(metadata.siteName)).append('\n')
             append(NOTES_MARKER)
-            if (notes.isNotBlank()) append('\\n').append(notes.trim())
+            if (notes.isNotBlank()) append('\n').append(notes.trim())
         }
         val tags = record.tags.filterNot { it.startsWith(FOLDER_PREFIX) || it == FAVORITE_TAG }.toMutableList()
         tags += "$FOLDER_PREFIX$folder"
@@ -120,9 +120,9 @@ object BookmarkCodec {
     fun notes(record: FeatureRecord): String {
         if (record.feature != LifelogFeature.BOOKMARKS) return record.body
         if (record.body.startsWith(MARKER)) {
-            return record.body.substringAfter("$NOTES_MARKER\\n", "").takeIf { NOTES_MARKER in record.body }?.trim().orEmpty()
+            return record.body.substringAfter("$NOTES_MARKER\n", "").takeIf { NOTES_MARKER in record.body }?.trim().orEmpty()
         }
-        return record.body.substringAfter(LEGACY_MARKER, "").lineSequence().drop(1).joinToString("\\n").trim()
+        return record.body.substringAfter(LEGACY_MARKER, "").lineSequence().drop(1).joinToString("\n").trim()
     }
 
     private fun encodeHex(value: String): String = value.encodeToByteArray().joinToString("") { byte ->
