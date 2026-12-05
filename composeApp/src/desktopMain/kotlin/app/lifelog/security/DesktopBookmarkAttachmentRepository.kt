@@ -123,6 +123,20 @@ class DesktopBookmarkAttachmentRepository(
         check(!file.exists() || file.delete()) { "Could not remove the encrypted attachment file." }
     }
 
+    suspend fun deleteAll(
+        vault: VaultEncryptedDiaryRepository,
+        recordId: String
+    ) = withContext(Dispatchers.IO) {
+        val record = vault.listFeatureRecords(LifelogFeature.BOOKMARKS).firstOrNull { it.id == recordId }
+            ?: return@withContext
+        val attachments = record.tags.filter { it.startsWith(TAG_PREFIX) }.mapNotNull(::decodeTag)
+        vault.saveFeatureRecord(record.copy(tags = record.tags.filterNot { it.startsWith(TAG_PREFIX) }))
+        attachments.forEach { item ->
+            val file = fileFor(item.id)
+            check(!file.exists() || file.delete()) { "Could not remove encrypted attachment ${item.displayName}." }
+        }
+    }
+
     suspend fun open(
         vault: VaultEncryptedDiaryRepository,
         recordId: String,
