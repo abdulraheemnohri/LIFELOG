@@ -2157,7 +2157,7 @@ private fun FeatureRecordDialog(
                                         val fetched = fetchBookmarkPageMetadata(bookmarkUrl.trim())
                                         bookmarkPageMetadata = fetched
                                         if (fetched.title.isNotBlank() && (title.isBlank() || title == bookmarkUrl.trim())) title = fetched.title
-                                        bookmarkFetchMessage = if (fetched.hasUsefulMetadata) "Page details fetched. Review them before saving." else "The page did not provide standard preview metadata."
+                                        bookmarkFetchMessage = when { fetched.hasUsefulMetadata && fetched.archivedHtml.isNotBlank() -> "Page details and an offline snapshot are ready. Review before saving."; fetched.archivedHtml.isNotBlank() -> "Offline snapshot saved; this page did not provide standard preview metadata."; else -> "The page did not provide standard preview metadata." }
                                     } catch (failure: Exception) {
                                         bookmarkFetchMessage = failure.message ?: "Could not fetch page details."
                                     } finally {
