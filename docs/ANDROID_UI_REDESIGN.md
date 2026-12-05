@@ -26,6 +26,9 @@ The Android experience is moving to a calm, editorial personal-space interface r
 - Updated shared hero, section-heading, workspace-tile, empty-state and metric-card components.
 - Updated app surface colors and shared header styling.
 - Reworked compact bottom navigation into Home, Journal, Goals, Mood and More destinations.
+- Reserved a weighted, full-width content viewport above the compact bottom navigation so dashboard, journal, workspace and settings lists cannot push the navigation bar below the visible phone screen.
+- Removed a duplicate Home destination from the compact navigation row; retained one Home, Journal, Goals, Mood and More destination.
+- Android is the active delivery target; desktop/other operating-system UI work is deferred until Android completion.
 - Reworked dashboard hierarchy, overview metrics, workspace grid and recent-entry cards.
 - Added a settings landing heading and refined settings toggle/information cards.
 - Made journal metrics responsive on compact widths and converted attachment actions to a horizontally scrollable action strip.
