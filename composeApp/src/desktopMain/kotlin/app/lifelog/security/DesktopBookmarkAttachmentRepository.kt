@@ -68,7 +68,7 @@ class DesktopBookmarkAttachmentRepository(
         require(existing.size < MAX_PER_BOOKMARK && record.tags.size < 30) { "A bookmark can contain up to 20 files and 30 total tags." }
 
         val id = UUID.randomUUID().toString()
-        val name = file.name.take(240).ifBlank { "Attachment" }
+        val name = file.name.filterNot { it.isISOControl() }.take(240).ifBlank { "Attachment" }
         val bytes = file.readBytes()
         val encrypted = try {
             vault.encryptAttachment(id, bytes)
@@ -198,7 +198,14 @@ class DesktopBookmarkAttachmentRepository(
     private fun fileFor(id: String): File {
         require(id.isNotBlank() && id.length <= 200)
         val digest = MessageDigest.getInstance("SHA-256").digest(id.encodeToByteArray())
-        val name = digest.joinToString("") { "%02x".format(it) }
+        val digits = "0123456789abcdef"
+        val name = buildString(digest.size * 2) {
+            digest.forEach { byte ->
+                val value = byte.toInt() and 0xff
+                append(digits[value ushr 4])
+                append(digits[value and 15])
+            }
+        }
         digest.fill(0)
         return File(directory, "$name.lifemedia")
     }
