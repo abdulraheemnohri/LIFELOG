@@ -168,6 +168,14 @@ fun LifelogApp(
     var recoveryCredentialDisplay by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(vaultUnlocked) {
+        if (!vaultUnlocked) {
+            attachmentLibraryItems = emptyList()
+            attachmentLibraryOpen = false
+            attachmentLibraryLoading = false
+        }
+    }
+
     LaunchedEffect(biometricEnrolled) { biometricEnabled = biometricEnrolled }
 
     LaunchedEffect(platformContext) {
@@ -682,9 +690,14 @@ fun LifelogApp(
                                 } else if (!attachmentLibraryLoading) {
                                     attachmentLibraryLoading = true
                                     onLoadAttachmentLibrary(activeVault) { items ->
-                                        attachmentLibraryItems = items
                                         attachmentLibraryLoading = false
-                                        attachmentLibraryOpen = true
+                                        if (vaultUnlocked && repository === activeVault) {
+                                            attachmentLibraryItems = items
+                                            attachmentLibraryOpen = true
+                                        } else {
+                                            attachmentLibraryItems = emptyList()
+                                            attachmentLibraryOpen = false
+                                        }
                                     }
                                 }
                             },
