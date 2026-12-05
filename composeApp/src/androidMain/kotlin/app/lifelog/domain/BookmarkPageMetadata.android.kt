@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
 import java.net.URL
+import java.nio.charset.Charset
 
 actual suspend fun fetchBookmarkPageMetadata(url: String): BookmarkPageMetadata = withContext(Dispatchers.IO) {
     require(BookmarkCodec.isValidUrl(url)) { "Enter a valid HTTP or HTTPS URL." }
