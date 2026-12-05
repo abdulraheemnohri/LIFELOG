@@ -405,7 +405,7 @@
 1. Verify the local-sync buffer cleanup commit in Android and desktop CI.
 2. Implement a real persistent automatic-sync worker only after trusted-device session credentials, user consent, network/charging constraints, and cancellation/retry semantics are safely integrated. Do not schedule background transfers from the current preference flags alone.
 3. Validate optional Urdu OCR on physical devices, including model download interruption, hash mismatch, deletion, low-memory images and Nastaliq text. Extend the same model lifecycle only for additional scripts after their model provenance is verified.
-4. Complete authenticated Bluetooth and USB sync, then implement the matching Windows protocol.
+4. Complete authenticated Bluetooth sync, then implement the matching Windows protocol. USB sync is out of scope; encrypted backup/restore remains separate.
 5. Add instrumented/device tests and signed release packaging; keep the debug APK clearly labelled until then.
 
 
@@ -422,3 +422,10 @@
 - Added a persisted app-level text-size preference with four choices (85%, 100%, 115%, 130%). The preference is validated on load, defaults safely to 100%, and scales the shared Material typography font sizes and line heights.
 - The control is searchable under Experience using text-size, font or accessibility keywords. Android system font scaling remains supported independently.
 - Latest implementation commit: `05ba39dc`. GitHub Actions verification is pending; physical-device testing remains required.
+
+
+## USB sync scope decision
+
+- Removed USB/MTP from Sync Options and from the Android local sync transport API. LIFELOG does not offer USB cable, MTP file hand-off, or USB-based device sync.
+- Encrypted backup and restore remain separate features and may use Android system document/file-sharing workflows; this is not device sync.
+- Legacy `sync.transport.usb` preference values are ignored and no longer displayed.
