@@ -1,6 +1,14 @@
 package app.lifelog
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusable
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.lifelog.ocr.DesktopOcrProcessor
@@ -19,6 +27,7 @@ fun main() = application {
         var ocrStatus by remember { mutableStateOf("") }
         var ocrBusy by remember { mutableStateOf(false) }
         var modelDownloadBusy by remember { mutableStateOf(false) }
+        var interactionSignal by remember { mutableStateOf(0) }
         val scope = rememberCoroutineScope()
 
         DisposableEffect(Unit) {
@@ -26,7 +35,25 @@ fun main() = application {
             onDispose { DesktopHabitReminder.shutdown() }
         }
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent()
+                            interactionSignal++
+                        }
+                    }
+                }
+                .onKeyEvent {
+                    interactionSignal++
+                    false
+                }
+                .focusable()
+        ) {
         LifelogApp(
+            interactionSignal = interactionSignal,
             onSyncHabitReminder = { record, removedId -> DesktopHabitReminder.sync(record, removedId) },
             ocrText = ocrText,
             ocrStatus = ocrStatus,
@@ -94,5 +121,6 @@ fun main() = application {
                 ocrBusy = false
             }
         )
+        }
     }
 }
