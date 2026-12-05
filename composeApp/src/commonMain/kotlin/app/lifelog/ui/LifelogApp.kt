@@ -265,6 +265,7 @@ fun LifelogApp(
     }
     var motionEnabled by remember { mutableStateOf(true) }
     var compact by remember { mutableStateOf(false) }
+    var textSizePercent by remember { mutableStateOf(100) }
     var accentTheme by remember { mutableStateOf("FOREST") }
     var journalSavedOnly by remember { mutableStateOf(false) }
     var journalMoodFilter by remember { mutableStateOf("ALL") }
@@ -287,6 +288,7 @@ fun LifelogApp(
             dark = saved["appearance.dark"]?.toBooleanStrictOrNull() ?: dark
             motionEnabled = saved["appearance.motion"]?.toBooleanStrictOrNull() ?: motionEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
+            textSizePercent = saved["accessibility.textSizePercent"]?.toIntOrNull()?.takeIf { it in setOf(85, 100, 115, 130) } ?: textSizePercent
             accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET") } ?: accentTheme
             journalSavedOnly = saved["journal.savedOnly"]?.toBooleanStrictOrNull() ?: journalSavedOnly
             journalMoodFilter = saved["journal.moodFilter"]?.takeIf { it == "ALL" || Mood.entries.any { mood -> mood.name == it } } ?: "ALL"
@@ -390,38 +392,40 @@ fun LifelogApp(
         large = RoundedCornerShape(28.dp)
     )
 
+    val textScale = textSizePercent / 100f
+
     val appTypography = Typography(
         headlineLarge = TextStyle(
-            fontSize = 32.sp,
-            lineHeight = 39.sp,
+            fontSize = 32.sp * textScale,
+            lineHeight = 39.sp * textScale,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.45).sp
         ),
         headlineMedium = TextStyle(
-            fontSize = 27.sp,
-            lineHeight = 34.sp,
+            fontSize = 27.sp * textScale,
+            lineHeight = 34.sp * textScale,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.3).sp
         ),
         headlineSmall = TextStyle(
-            fontSize = 23.sp,
-            lineHeight = 30.sp,
+            fontSize = 23.sp * textScale,
+            lineHeight = 30.sp * textScale,
             fontWeight = FontWeight.SemiBold
         ),
         titleLarge = TextStyle(
-            fontSize = 20.sp,
-            lineHeight = 27.sp,
+            fontSize = 20.sp * textScale,
+            lineHeight = 27.sp * textScale,
             fontWeight = FontWeight.SemiBold
         ),
         titleMedium = TextStyle(
-            fontSize = 16.sp,
-            lineHeight = 23.sp,
+            fontSize = 16.sp * textScale,
+            lineHeight = 23.sp * textScale,
             fontWeight = FontWeight.SemiBold
         ),
-        bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-        bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
-        labelLarge = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+        bodyLarge = TextStyle(fontSize = 16.sp * textScale, lineHeight = 24.sp * textScale),
+        bodyMedium = TextStyle(fontSize = 14.sp * textScale, lineHeight = 21.sp * textScale),
+        bodySmall = TextStyle(fontSize = 12.sp * textScale, lineHeight = 18.sp * textScale),
+        labelLarge = TextStyle(fontSize = 13.sp * textScale, lineHeight = 18.sp * textScale, fontWeight = FontWeight.Medium)
     )
 
     MaterialTheme(colorScheme = scheme, typography = appTypography, shapes = appShapes) {
@@ -575,6 +579,7 @@ fun LifelogApp(
                             SettingsScreen(
                             motionEnabled, { enabled -> motionEnabled = enabled; persistSetting("appearance.motion", enabled) },
                             compact, { compact = it; persistSetting("appearance.compact", it) },
+                            textSizePercent, { value -> textSizePercent = value; persistTextSetting("accessibility.textSizePercent", value.toString()) },
                             accentTheme, { choice -> accentTheme = choice; persistTextSetting("appearance.accent", choice) },
                             autoLockMinutes, { minutes -> autoLockMinutes = minutes; repository?.setAutoLockTimeoutMinutes(minutes); persistTextSetting("security.autoLockMinutes", minutes.toString()) },
                             ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
@@ -2694,6 +2699,7 @@ private fun VaultGate(
 private fun SettingsScreen(
     motionEnabled: Boolean, setMotionEnabled: (Boolean) -> Unit,
     compact: Boolean, setCompact: (Boolean) -> Unit,
+    textSizePercent: Int, setTextSizePercent: (Int) -> Unit,
     accentTheme: String, setAccentTheme: (String) -> Unit,
     autoLockMinutes: Int, setAutoLockMinutes: (Int) -> Unit,
     ocrEnabled: Boolean, setOcrEnabled: (Boolean) -> Unit,
@@ -2741,7 +2747,7 @@ private fun SettingsScreen(
     val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection", "integrity", "audit")
     val showOcr = matchesSettingsSearch("ocr", "recognition", "urdu", "model", "document", "scan", "language script")
     val showSync = matchesSettingsSearch("sync", "pairing", "wifi", "bluetooth", "usb", "device", "transfer", "automatic sync")
-    val showExperience = matchesSettingsSearch("experience", "reminder", "notification", "motion", "animation", "compact", "layout", "accent", "colour", "color", "appearance", "language", "backup", "restore", "legacy", "analytics")
+    val showExperience = matchesSettingsSearch("experience", "reminder", "notification", "motion", "animation", "compact", "layout", "accent", "colour", "color", "appearance", "language", "backup", "restore", "legacy", "analytics", "text size", "font", "accessibility")
 
     if (confirmRecoveryRemoval) {
         AlertDialog(
@@ -2949,6 +2955,7 @@ private fun SettingsScreen(
         }
         item { SettingToggle("Motion & transitions", "Spring animations and animated layout changes", motionEnabled, setMotionEnabled) }
         item { SettingToggle("Compact layout", "Reduce spacing in the journal", compact, setCompact) }
+        item { TextScaleChoice(textSizePercent, setTextSizePercent) }
         item { Text("Accent colour", style = MaterialTheme.typography.titleMedium) }
         item { AccentThemeChoice(accentTheme, setAccentTheme) }
         item { SettingRow("Appearance", "Use the Light / Dark control in the header. Accent colour applies across the app.") }
@@ -3083,6 +3090,43 @@ private fun SettingTimeChoice(title: String, selectedTime: String, onChange: (St
                         DropdownMenuItem(text = { Text(time) }, onClick = {
                             expanded = false
                             onChange(time)
+                        })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextScaleChoice(selectedPercent: Int, onChange: (Int) -> Unit) {
+    val options = listOf(85, 100, 115, 130)
+    val label = when (selectedPercent) {
+        85 -> "Small"
+        115 -> "Large"
+        130 -> "Extra large"
+        else -> "Default"
+    }
+    var expanded by remember { mutableStateOf(false) }
+    Card(shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Text size", style = MaterialTheme.typography.titleMedium)
+                Text("Adjust app text without changing Android's system font setting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box {
+                TextButton(onClick = { expanded = true }) { Text(label) }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    options.forEach { percent ->
+                        val optionLabel = when (percent) {
+                            85 -> "Small · 85%"
+                            100 -> "Default · 100%"
+                            115 -> "Large · 115%"
+                            else -> "Extra large · 130%"
+                        }
+                        DropdownMenuItem(text = { Text(optionLabel) }, onClick = {
+                            expanded = false
+                            onChange(percent)
                         })
                     }
                 }
