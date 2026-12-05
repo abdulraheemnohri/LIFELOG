@@ -789,7 +789,31 @@ fun LifelogApp(
                                         }
                                         storageMessage = null
                                     } catch (error: Exception) { storageMessage = "Habit check-in failed: ${error.message ?: "storage error"}" }
-                                } }
+                                } },
+                                attachmentItems.toMap(),
+                                { recordId, mimeType ->
+                                    if (!vaultConfigured) storageMessage = "Unlock the encrypted vault before adding bookmark files."
+                                    else repository?.let { activeRepository ->
+                                        onPickAttachment(activeRepository, recordId, mimeType) {
+                                            onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
+                                        }
+                                    }
+                                },
+                                { recordId ->
+                                    repository?.let { activeRepository ->
+                                        onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
+                                    }
+                                },
+                                { recordId, attachmentId ->
+                                    repository?.let { activeRepository ->
+                                        onDeleteAttachment(activeRepository, recordId, attachmentId) {
+                                            onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
+                                        }
+                                    }
+                                },
+                                { recordId, attachmentId ->
+                                    repository?.let { activeRepository -> onPreviewAttachment(activeRepository, recordId, attachmentId) }
+                                }
                             )
                         }
                     }
@@ -1443,7 +1467,12 @@ private fun FeatureScreen(
     onEdit: (FeatureRecord) -> Unit,
     onDelete: (String) -> Unit,
     onUpdate: (FeatureRecord) -> Unit,
-    onCheckIn: (FeatureRecord) -> Unit
+    onCheckIn: (FeatureRecord) -> Unit,
+    bookmarkAttachments: Map<String, List<DiaryAttachmentItem>> = emptyMap(),
+    onAddBookmarkAttachment: (String, String) -> Unit = { _, _ -> },
+    onRefreshBookmarkAttachments: (String) -> Unit = {},
+    onDeleteBookmarkAttachment: (String, String) -> Unit = { _, _ -> },
+    onPreviewBookmarkAttachment: (String, String) -> Unit = { _, _ -> }
 ) {
     val uriHandler = LocalUriHandler.current
     var offlineReaderRecord by remember(feature) { mutableStateOf<FeatureRecord?>(null) }
@@ -1483,6 +1512,9 @@ private fun FeatureScreen(
                 .thenByDescending { it.createdAt }
         )
         else -> matchingRecords.sortedByDescending { it.createdAt }
+    }
+    LaunchedEffect(feature, visibleRecords.map { it.id }) {
+        if (feature == LifelogFeature.BOOKMARKS) visibleRecords.forEach(onRefreshBookmarkAttachments)
     }
     var calendarYear by remember { mutableIntStateOf(moodToday.year) }
     var calendarMonth by remember { mutableStateOf(moodToday.month) }
@@ -1869,6 +1901,22 @@ private fun FeatureScreen(
                             if (bookmark.highlights.isNotBlank()) Text("HIGHLIGHT · ${bookmark.highlights}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             if (BookmarkCodec.archiveHtml(record).isNotBlank()) {
                                 TextButton(onClick = { offlineReaderRecord = record }) { Text("Read offline · saved snapshot") }
+                            }
+                            val savedAttachments = bookmarkAttachments[record.id].orEmpty()
+                            Text("FILES · ${savedAttachments.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                            savedAttachments.forEach { attachment ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(attachment.displayName, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                        Text("\${attachment.mimeType} · \${attachment.sizeBytes / 1024} KB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TextButton(onClick = { onPreviewBookmarkAttachment(record.id, attachment.id) }) { Text("Open") }
+                                    TextButton(onClick = { onDeleteBookmarkAttachment(record.id, attachment.id) }) { Text("Remove") }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick = { onAddBookmarkAttachment(record.id, "image/*") }) { Text("＋ Image") }
+                                TextButton(onClick = { onAddBookmarkAttachment(record.id, "application/pdf") }) { Text("＋ PDF") }
                             }
                         }
                     }
