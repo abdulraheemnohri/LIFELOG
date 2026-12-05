@@ -73,6 +73,11 @@ class BookmarkCodecTest {
         )
         assertEquals("<html><body><h1>Offline page</h1></body></html>", BookmarkCodec.archiveHtml(archived))
         assertEquals("Saved reading notes", BookmarkCodec.notes(archived))
+        val archiveWithoutNotes = BookmarkCodec.write(
+            record(),
+            BookmarkMetadata(url = "https://example.com", archivedHtml = "<p>Only archive</p>")
+        )
+        assertEquals("", BookmarkCodec.notes(archiveWithoutNotes))
     }
 
     @Test fun rejectsInvalidUrlsAndWrongFeature() {
