@@ -132,7 +132,7 @@ object BookmarkCodec {
 
     fun archiveHtml(record: FeatureRecord): String =
         if (record.feature != LifelogFeature.BOOKMARKS || ARCHIVE_MARKER !in record.body) ""
-        else record.body.substringAfter("$ARCHIVE_MARKER\\n", "").take(1_000_000)
+        else record.body.substringAfter("$ARCHIVE_MARKER\n", "").take(1_000_000)
 
     private fun encodeHex(value: String): String = value.encodeToByteArray().joinToString("") { byte ->
         (byte.toInt() and 0xff).toString(16).padStart(2, '0')
