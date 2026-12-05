@@ -125,7 +125,7 @@ object BookmarkCodec {
     fun notes(record: FeatureRecord): String {
         if (record.feature != LifelogFeature.BOOKMARKS) return record.body
         if (record.body.startsWith(MARKER)) {
-            return record.body.substringAfter("$NOTES_MARKER\n", "").substringBefore("\n$ARCHIVE_MARKER").trim().orEmpty()
+            return record.body.substringAfter("$NOTES_MARKER\n", "").substringBefore(ARCHIVE_MARKER).trim().orEmpty()
         }
         return record.body.substringAfter(LEGACY_MARKER, "").lineSequence().drop(1).joinToString("\n").trim()
     }
