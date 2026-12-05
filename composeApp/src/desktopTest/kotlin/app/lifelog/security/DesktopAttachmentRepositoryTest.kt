@@ -2,6 +2,7 @@ package app.lifelog.security
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.lifelog.data.SqlDelightDiaryRepository
+import app.lifelog.data.ManagedDiaryRepository
 import app.lifelog.db.DiaryDatabase
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -11,10 +12,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DesktopAttachmentRepositoryTest {
-    private fun repository(): SqlDelightDiaryRepository {
+    private fun repository(): ManagedDiaryRepository {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         DiaryDatabase.Schema.create(driver)
-        return SqlDelightDiaryRepository(DiaryDatabase(driver))
+        val delegate = SqlDelightDiaryRepository(DiaryDatabase(driver))
+        return object : ManagedDiaryRepository, app.lifelog.data.DiaryRepository by delegate {
+            override val storageEngine: String = "test SQLite"
+            override fun close() = driver.close()
+        }
     }
 
     private suspend fun expectFailure(block: suspend () -> Unit) {
