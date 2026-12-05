@@ -48,3 +48,12 @@ The Android experience is moving to a calm, editorial personal-space interface r
 ## Non-goals
 
 This is a presentation redesign. It does not change encryption formats, database schemas, backup semantics, sync protocols, or data retention behavior.
+
+
+## Visual polish expansion — December 2026
+
+- Expanded accent identity from four to nine palettes: Forest, Ocean, Violet, Sunset, Emerald, Rose, Amber, Cyan and Indigo. Palette colors propagate to primary, container, secondary/tertiary surfaces in light and dark schemes.
+- Added a gradient LIFELOG monogram mark to the in-app header with a restrained elevation treatment.
+- Added glossy gradient icon wells to workspace tiles and soft accent-tinted metric surfaces.
+- Existing spring press feedback, animated content-size transitions and navigation selection motion remain controlled by the Motion & transitions setting. Motion is decorative and does not carry essential information.
+- The Android adaptive navigation and existing light/dark appearance control are preserved.

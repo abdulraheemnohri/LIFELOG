@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -309,7 +310,7 @@ fun LifelogApp(
             motionEnabled = saved["appearance.motion"]?.toBooleanStrictOrNull() ?: motionEnabled
             compact = saved["appearance.compact"]?.toBooleanStrictOrNull() ?: compact
             textSizePercent = saved["accessibility.textSizePercent"]?.toIntOrNull()?.takeIf { it in setOf(85, 100, 115, 130) } ?: textSizePercent
-            accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET") } ?: accentTheme
+            accentTheme = saved["appearance.accent"]?.takeIf { it in setOf("FOREST", "OCEAN", "VIOLET", "SUNSET", "EMERALD", "ROSE", "AMBER", "CYAN", "INDIGO") } ?: accentTheme
             journalSavedOnly = saved["journal.savedOnly"]?.toBooleanStrictOrNull() ?: journalSavedOnly
             journalMoodFilter = saved["journal.moodFilter"]?.takeIf { it == "ALL" || Mood.entries.any { mood -> mood.name == it } } ?: "ALL"
             journalSortOrder = saved["journal.sortOrder"]?.takeIf { it in setOf("newest", "oldest", "saved") } ?: journalSortOrder
@@ -365,24 +366,54 @@ fun LifelogApp(
         "OCEAN" -> androidx.compose.ui.graphics.Color(0xFF397D9B)
         "VIOLET" -> androidx.compose.ui.graphics.Color(0xFF7656A6)
         "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFB45D43)
+        "EMERALD" -> androidx.compose.ui.graphics.Color(0xFF16856B)
+        "ROSE" -> androidx.compose.ui.graphics.Color(0xFFB64F70)
+        "AMBER" -> androidx.compose.ui.graphics.Color(0xFF9A6A18)
+        "CYAN" -> androidx.compose.ui.graphics.Color(0xFF087E91)
+        "INDIGO" -> androidx.compose.ui.graphics.Color(0xFF515FAD)
         else -> androidx.compose.ui.graphics.Color(0xFF426B58)
     }
     val accentPrimaryDark = when (accentTheme) {
         "OCEAN" -> androidx.compose.ui.graphics.Color(0xFF9AD8F0)
         "VIOLET" -> androidx.compose.ui.graphics.Color(0xFFD0B7FF)
         "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFFFB59F)
+        "EMERALD" -> androidx.compose.ui.graphics.Color(0xFF8DE0C5)
+        "ROSE" -> androidx.compose.ui.graphics.Color(0xFFFFB1C8)
+        "AMBER" -> androidx.compose.ui.graphics.Color(0xFFFFD18A)
+        "CYAN" -> androidx.compose.ui.graphics.Color(0xFF8DE7F0)
+        "INDIGO" -> androidx.compose.ui.graphics.Color(0xFFB9C2FF)
         else -> androidx.compose.ui.graphics.Color(0xFFB7D9C8)
     }
     val accentContainer = when (accentTheme) {
         "OCEAN" -> androidx.compose.ui.graphics.Color(0xFFD9EDF5)
         "VIOLET" -> androidx.compose.ui.graphics.Color(0xFFE9DDF8)
         "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFF8E1D9)
+        "EMERALD" -> androidx.compose.ui.graphics.Color(0xFFD7F1E8)
+        "ROSE" -> androidx.compose.ui.graphics.Color(0xFFF8E0E8)
+        "AMBER" -> androidx.compose.ui.graphics.Color(0xFFF6EBD2)
+        "CYAN" -> androidx.compose.ui.graphics.Color(0xFFD8F0F2)
+        "INDIGO" -> androidx.compose.ui.graphics.Color(0xFFE1E5FA)
         else -> androidx.compose.ui.graphics.Color(0xFFDCEDE2)
+    }
+    val accentContainerDark = when (accentTheme) {
+        "OCEAN" -> androidx.compose.ui.graphics.Color(0xFF244A5B)
+        "VIOLET" -> androidx.compose.ui.graphics.Color(0xFF44345E)
+        "SUNSET" -> androidx.compose.ui.graphics.Color(0xFF59382F)
+        "EMERALD" -> androidx.compose.ui.graphics.Color(0xFF1D4A3F)
+        "ROSE" -> androidx.compose.ui.graphics.Color(0xFF593442)
+        "AMBER" -> androidx.compose.ui.graphics.Color(0xFF514126)
+        "CYAN" -> androidx.compose.ui.graphics.Color(0xFF1C4850)
+        "INDIGO" -> androidx.compose.ui.graphics.Color(0xFF333C68)
+        else -> androidx.compose.ui.graphics.Color(0xFF29463A)
     }
     val scheme = if (dark) {
         darkColorScheme(
             primary = accentPrimaryDark,
             onPrimary = androidx.compose.ui.graphics.Color(0xFF17382B),
+            primaryContainer = accentContainerDark,
+            onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFF1F7F3),
+            secondaryContainer = accentContainerDark.copy(alpha = 0.72f),
+            tertiaryContainer = androidx.compose.ui.graphics.Color(0xFF34465A),
             secondary = androidx.compose.ui.graphics.Color(0xFFD2C4A7),
             tertiary = androidx.compose.ui.graphics.Color(0xFFB9C9E8),
             background = androidx.compose.ui.graphics.Color(0xFF101713),
@@ -399,6 +430,8 @@ fun LifelogApp(
             onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF153B29),
             secondary = androidx.compose.ui.graphics.Color(0xFF826B45),
             tertiary = androidx.compose.ui.graphics.Color(0xFF526A91),
+            secondaryContainer = accentContainer.copy(alpha = 0.72f),
+            tertiaryContainer = androidx.compose.ui.graphics.Color(0xFFE2E8F2),
             background = androidx.compose.ui.graphics.Color(0xFFF4F3EE),
             surface = androidx.compose.ui.graphics.Color(0xFFFFFEFC),
             surfaceVariant = androidx.compose.ui.graphics.Color(0xFFEAEDE7),
@@ -550,15 +583,29 @@ fun LifelogApp(
                                 label = "brand-mark-scale"
                             )
                             Surface(
-                                modifier = Modifier.size(44.dp).clickable { showSettings = false; moreMenuOpen = false; dashboardOpen = true }.graphicsLayer {
+                                modifier = Modifier.size(46.dp).clickable { showSettings = false; moreMenuOpen = false; dashboardOpen = true }.graphicsLayer {
                                     scaleX = brandScale
                                     scaleY = brandScale
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
+                                shape = RoundedCornerShape(17.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shadowElevation = 5.dp
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("✦", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Box(
+                                    modifier = Modifier.background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                MaterialTheme.colorScheme.primary,
+                                                MaterialTheme.colorScheme.tertiary,
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            )
+                                        ),
+                                        RoundedCornerShape(17.dp)
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("L", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                                    Text("✦", modifier = Modifier.align(Alignment.TopEnd).padding(5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
@@ -3134,7 +3181,7 @@ private fun SettingsScreen(
 
 @Composable
 private fun AccentThemeChoice(selected: String, onChange: (String) -> Unit) {
-    val choices = listOf("FOREST" to "Forest", "OCEAN" to "Ocean", "VIOLET" to "Violet", "SUNSET" to "Sunset")
+    val choices = listOf("FOREST" to "Forest", "OCEAN" to "Ocean", "VIOLET" to "Violet", "SUNSET" to "Sunset", "EMERALD" to "Emerald", "ROSE" to "Rose", "AMBER" to "Amber", "CYAN" to "Cyan", "INDIGO" to "Indigo")
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Choose your colour identity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -3143,7 +3190,7 @@ private fun AccentThemeChoice(selected: String, onChange: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 choices.forEach { (key, label) ->
-                    FilterChip(selected = selected == key, onClick = { onChange(key) }, label = { Text(label) })
+                    FilterChip(selected = selected == key, onClick = { onChange(key) }, leadingIcon = { Box(Modifier.size(12.dp).background(when (key) { "OCEAN" -> androidx.compose.ui.graphics.Color(0xFF397D9B); "VIOLET" -> androidx.compose.ui.graphics.Color(0xFF7656A6); "SUNSET" -> androidx.compose.ui.graphics.Color(0xFFB45D43); "EMERALD" -> androidx.compose.ui.graphics.Color(0xFF16856B); "ROSE" -> androidx.compose.ui.graphics.Color(0xFFB64F70); "AMBER" -> androidx.compose.ui.graphics.Color(0xFF9A6A18); "CYAN" -> androidx.compose.ui.graphics.Color(0xFF087E91); "INDIGO" -> androidx.compose.ui.graphics.Color(0xFF515FAD); else -> androidx.compose.ui.graphics.Color(0xFF426B58) }, RoundedCornerShape(50))) }, label = { Text(label) })
                 }
             }
         }
