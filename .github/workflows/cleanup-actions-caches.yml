@@ -1,0 +1,53 @@
+name: Automatic Actions cache cleanup
+
+on:
+  schedule:
+    # GitHub Actions schedules use UTC. Run weekly to prevent stale Gradle caches
+    # from accumulating while retaining cache reuse during normal development.
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: actions-cache-cleanup
+  cancel-in-progress: false
+
+jobs:
+  delete-all-caches:
+    name: Delete repository Actions caches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove every Actions cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t cache_ids < <(
+            gh api --paginate "repos/${GH_REPO}/actions/caches?per_page=100" \
+              --jq '.actions_caches[].id'
+          )
+
+          if [ "${#cache_ids[@]}" -eq 0 ]; then
+            echo "No Actions caches found."
+            echo "Deleted cache count: 0" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          deleted=0
+          for cache_id in "${cache_ids[@]}"; do
+            gh api --method DELETE "repos/${GH_REPO}/actions/caches/${cache_id}"
+            deleted=$((deleted + 1))
+            echo "Deleted cache ${cache_id}"
+          done
+
+          {
+            echo "## Actions cache cleanup"
+            echo "Deleted **${deleted}** repository cache entries."
+            echo "Workflow runs, logs, and build artifacts were not modified."
+          } >> "$GITHUB_STEP_SUMMARY"
