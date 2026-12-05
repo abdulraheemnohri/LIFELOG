@@ -63,7 +63,7 @@ The application now wraps both platform repositories with a common encrypted-rep
 - Workspace feature, title/body, target date, status and tags are encrypted as one authenticated record payload.
 - Stable row ID and creation timestamp remain visible to SQLite for identity and ordering. These metadata fields are not secret in this version.
 - Existing plaintext rows are migrated incrementally after vault creation or unlock. Each encrypted row is recognizable and a later unlock can resume a partially completed migration.
-- When a vault is configured, new record reads and writes are blocked while it is locked. On a fresh install the vault is optional: the app opens in local plaintext mode, and users can enable the vault later from Settings; existing records are then migrated incrementally.
+- When a vault is configured, new record reads and writes are blocked while it is locked. Privacy-first startup now prompts for vault creation/unlock before private records are loaded into the UI. The setup gate still offers an explicit “Not now — continue without vault” opt-out, which enters unencrypted local mode. Existing plaintext rows migrate incrementally after vault creation/unlock; keep a verified backup before migration.
 - The passphrase-wrapped vault envelope remains in the local settings table. It is not the plaintext master key.
 - Vault creation/unlock clears caller-supplied passphrase arrays and temporary passphrase, wrapping-key, salt, wrapped-key and decoded-envelope buffers on completion/failure where those arrays are owned by the implementation. JVM-managed intermediate strings cannot be reliably erased.
 
@@ -113,3 +113,10 @@ AndroidSyncArchiveService.verifyEncryptedBackup() decrypts the supplied archive 
 ## Backup restore failure handling
 
 Android encrypted backup restore is additive: existing diary records, workspace records and attachment IDs are not overwritten. If attachment restoration fails after new records have been inserted, LIFELOG attempts to delete every attachment and record created by that restore, in reverse insertion order. Cleanup continues after an individual deletion fails; cleanup failures are attached to the reported restore exception, which explicitly warns when rollback is incomplete. This is compensating rollback, not a single ACID transaction across Room and encrypted file storage. A process kill, device shutdown, storage failure or concurrent writer can still interrupt cleanup. Keep a second independent backup and verify recovery on a spare device before relying on a backup as the sole copy.
+
+
+## Desktop inactivity timer integration
+
+- Windows desktop now forwards pointer events and keyboard preview events from the Compose window to the shared vault interaction signal. This refreshes the configured inactivity deadline while the user interacts with desktop controls.
+- The desktop activity tracking and privacy-first startup changes have been committed to main. Android and desktop CI jobs are pending; treat them as unverified until they pass.
+- This is inactivity activity tracking only. A separate desktop window-deactivation/background-lock policy and real Windows 10/11 lifecycle testing remain to be completed.
