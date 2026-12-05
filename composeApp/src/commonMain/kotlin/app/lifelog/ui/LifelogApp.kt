@@ -1866,6 +1866,7 @@ private fun FeatureScreen(
                             }
                             if (bookmark.description.isNotBlank()) Text(bookmark.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(listOfNotNull(bookmark.siteName.takeIf { it.isNotBlank() }, bookmark.folder, if (bookmark.favorite) "★ Favorite" else null).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            if (bookmark.highlights.isNotBlank()) Text("HIGHLIGHT · ${bookmark.highlights}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             if (BookmarkCodec.archiveHtml(record).isNotBlank()) {
                                 TextButton(onClick = { offlineReaderRecord = record }) { Text("Read offline · saved snapshot") }
                             }
@@ -2032,6 +2033,7 @@ private fun FeatureRecordDialog(
     var bookmarkUrl by remember(initial?.id) { mutableStateOf(existingBookmark.url) }
     var bookmarkFolder by remember(initial?.id) { mutableStateOf(existingBookmark.folder) }
     var bookmarkFavorite by remember(initial?.id) { mutableStateOf(existingBookmark.favorite) }
+    var bookmarkHighlights by remember(initial?.id) { mutableStateOf(existingBookmark.highlights) }
     var bookmarkPageMetadata by remember(initial?.id) {
         mutableStateOf(BookmarkPageMetadata(existingBookmark.pageTitle, existingBookmark.description, existingBookmark.imageUrl, existingBookmark.siteName, existingBookmark.archivedHtml))
     }
@@ -2175,6 +2177,7 @@ private fun FeatureRecordDialog(
                     if (bookmarkPageMetadata.imageUrl.isNotBlank()) Text("Preview image URL saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                     if (bookmarkFetchMessage.isNotBlank()) Text(bookmarkFetchMessage, style = MaterialTheme.typography.bodySmall, color = if (bookmarkFetchMessage.startsWith("Could not") || bookmarkFetchMessage.startsWith("Enter")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
                     OutlinedTextField(bookmarkFolder, { bookmarkFolder = it; error = null }, label = { Text("Folder / collection") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(bookmarkHighlights, { bookmarkHighlights = it.take(20_000) }, label = { Text("Highlighted text") }, supportingText = { Text("Paste a passage you want to remember. Up to 20,000 characters.") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = bookmarkFavorite, onCheckedChange = { bookmarkFavorite = it })
                         Text("Add to favorites")
@@ -2203,7 +2206,7 @@ private fun FeatureRecordDialog(
                         LifelogFeature.MEMORIES -> "Memory description"
                         LifelogFeature.CAPSULES -> "Future message"
                         LifelogFeature.LEGACY -> "Personal instructions"
-                        LifelogFeature.BOOKMARKS -> "Reading notes / highlights"
+                        LifelogFeature.BOOKMARKS -> "Reading notes"
                         else -> "Details / notes"
                     }) },
                     modifier = Modifier.fillMaxWidth(),
@@ -2382,7 +2385,8 @@ private fun FeatureRecordDialog(
                                             description = bookmarkPageMetadata.description,
                                             imageUrl = bookmarkPageMetadata.imageUrl,
                                             siteName = bookmarkPageMetadata.siteName,
-                                            archivedHtml = bookmarkPageMetadata.archivedHtml
+                                            archivedHtml = bookmarkPageMetadata.archivedHtml,
+                                            highlights = bookmarkHighlights
                                         ),
                                         savedBody
                                     )
