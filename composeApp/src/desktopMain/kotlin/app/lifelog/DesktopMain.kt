@@ -10,6 +10,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.lifelog.ocr.DesktopOcrProcessor
+import app.lifelog.security.DesktopBookmarkAttachmentRepository
 import app.lifelog.notifications.DesktopHabitReminder
 import app.lifelog.notifications.DesktopTaskReminder
 import app.lifelog.security.DesktopAttachmentRepository
@@ -31,6 +32,7 @@ fun main() = application {
         var modelDownloadBusy by remember { mutableStateOf(false) }
         var interactionSignal by remember { mutableStateOf(0) }
         val scope = rememberCoroutineScope()
+        val bookmarkAttachments = remember { DesktopBookmarkAttachmentRepository() }
 
         DisposableEffect(Unit) {
             DesktopHabitReminder.restoreAll()

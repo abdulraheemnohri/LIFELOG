@@ -14,8 +14,6 @@ jobs:
       - name: Configure Git for SHA-256 repository
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: main
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

@@ -1,6 +1,7 @@
 package app.lifelog.domain
 
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 
 /**
  * A persisted item owned by one of LIFELOG's non-journal workspaces.
@@ -21,8 +22,8 @@ data class FeatureRecord(
         require(id.isNotBlank()) { "Record ID must not be blank" }
         require(title.isNotBlank()) { "Record title must not be blank" }
         require(status.isNotBlank()) { "Record status must not be blank" }
-        require(targetDate == null || targetDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
-            "Target date must use YYYY-MM-DD"
+        require(targetDate?.let { date -> runCatching { LocalDate.parse(date).toString() == date }.getOrDefault(false) } ?: true) {
+            "Target date must be a real calendar date in YYYY-MM-DD format"
         }
         require(tags.size <= 30) { "Use up to 30 tags" }
     }

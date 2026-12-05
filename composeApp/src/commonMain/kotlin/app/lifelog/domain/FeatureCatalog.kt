@@ -13,5 +13,6 @@ enum class LifelogFeature(val label: String, val subtitle: String) {
     LEGACY("Digital legacy", "Prepare an encrypted archive"),
     TASKS("Tasks & reminders", "Plan work, deadlines and follow-ups"),
     FINANCES("Income & expenses", "Track money in, money out and budgets"),
-    NOTES("Quick notes", "Capture ideas and useful information")
+    NOTES("Quick notes", "Capture ideas and useful information"),
+    BOOKMARKS("Bookmarks", "Save, organize and revisit useful links")
 }
