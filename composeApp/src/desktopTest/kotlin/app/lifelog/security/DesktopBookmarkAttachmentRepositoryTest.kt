@@ -11,6 +11,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class DesktopBookmarkAttachmentRepositoryTest {
@@ -61,6 +62,38 @@ class DesktopBookmarkAttachmentRepositoryTest {
             assertTrue(encryptedDirectory.listFiles().orEmpty().isEmpty())
         } finally {
             passphrase.fill('\u0000')
+            vault.close()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsFilesWhoseContentsDoNotMatchSupportedFormats() = runTest {
+        val root = Files.createTempDirectory("lifelog-desktop-attachment-invalid-test").toFile()
+        val backing = InMemoryManagedRepository()
+        val vault = VaultEncryptedDiaryRepository(backing) { System.currentTimeMillis() }
+        val passphrase = "test-passphrase-2026".toCharArray()
+        try {
+            vault.initialize()
+            vault.createVault(passphrase)
+            val bookmark = FeatureRecord(
+                id = "bookmark-invalid-test",
+                feature = LifelogFeature.BOOKMARKS,
+                title = "Invalid file",
+                createdAt = Clock.System.now()
+            )
+            vault.saveFeatureRecord(bookmark)
+            val fakePdf = File(root, "not-a-real-pdf.pdf").apply {
+                writeText("This is plain text with a misleading extension.")
+            }
+            val attachments = DesktopBookmarkAttachmentRepository(File(root, "encrypted"))
+            assertFailsWith<IllegalArgumentException> {
+                attachments.add(vault, bookmark.id, fakePdf)
+            }
+            assertTrue(attachments.list(vault, bookmark.id).isEmpty())
+            assertTrue(File(root, "encrypted").listFiles().orEmpty().isEmpty())
+        } finally {
+            passphrase.fill('\\u0000')
             vault.close()
             root.deleteRecursively()
         }
