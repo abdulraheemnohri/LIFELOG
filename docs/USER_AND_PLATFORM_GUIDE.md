@@ -126,7 +126,7 @@ A saved sync option does not automatically mean a background sync worker is acti
 
 For the current experimental Wi-Fi flow, both Android phones should be on the same Wi-Fi network or one phone's hotspot. One device makes itself visible/listens; the other discovers it or scans the invite QR. Compare the identity fingerprint and approve the intended send/receive direction on both devices.
 
-Discovery alone does not establish trust. Do not approve an unexpected fingerprint. Bluetooth and USB/MTP have transport/file hand-off foundations but are not complete automated sync workflows. Android-to-Windows sync is not currently available.
+Discovery alone does not establish trust. Do not approve an unexpected fingerprint. Bluetooth transport is not yet an active end-to-end sync workflow. USB/MTP is intentionally excluded from sync; use encrypted backup/restore for file-based migration. Android-to-Windows sync is not currently available.
 
 ## 5. Windows desktop app guide
 
@@ -281,7 +281,7 @@ Use [FEATURES.md](FEATURES.md) for the live feature map and [IMPLEMENTATION_STAT
 - Journal, local storage, vault-backed record payloads and local statistics are the core working foundation.
 - Android has more platform features: attachments, voice/video import, reminders, biometrics, backup/restore, OCR and experimental Wi-Fi sync.
 - Windows has a separate desktop database and optional local Ollama OCR.
-- Specialized workspace depth, complete media workflows on Windows, automated background sync, Bluetooth pairing, USB automation, Android↔Windows sync, deletion/conflict UI, release signing and physical-device QA remain release gates.
+- Specialized workspace depth, complete media workflows on Windows, automated background sync, Bluetooth pairing, Android↔Windows sync, deletion/conflict UI, release signing and physical-device QA remain release gates.
 
 ## 10. Privacy, backup and support checklist
 
