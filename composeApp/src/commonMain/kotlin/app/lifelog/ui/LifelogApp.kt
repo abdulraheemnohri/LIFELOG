@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import app.lifelog.domain.*
 import app.lifelog.data.*
 import app.lifelog.security.VaultEncryptedDiaryRepository
+import app.lifelog.security.VaultStartupPolicy
 import app.lifelog.sync.SyncCenterDialog
 import app.lifelog.sync.SyncOptionsDialog
 import app.lifelog.ui.components.InsightStatCard
@@ -166,9 +167,9 @@ fun LifelogApp(
             repository = repo
             vaultConfigured = repo.isVaultConfigured
             recoveryConfigured = repo.hasRecoveryCredential
-            // The vault is opt-in: first launch enters the local dashboard without a passphrase.
-            vaultUnlocked = !repo.isVaultConfigured
-            vaultSetupRequested = false
+            val startup = VaultStartupPolicy.initialState(repo.isVaultConfigured)
+            vaultUnlocked = startup.vaultUnlocked
+            vaultSetupRequested = startup.vaultSetupRequested
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
@@ -569,6 +570,7 @@ fun LifelogApp(
                                 }
                             }
                         }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (showSettings) CompositionLocalProvider(LocalLifelogMotion provides motionEnabled) {
                             SettingsScreen(
                             motionEnabled, { enabled -> motionEnabled = enabled; persistSetting("appearance.motion", enabled) },
@@ -855,6 +857,7 @@ fun LifelogApp(
                                 }
                             )
                         }
+                        }
                     }
                         if (!useNavigationRail) NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -873,13 +876,6 @@ fun LifelogApp(
                                 Triple("Journal", "✎", LifelogFeature.JOURNAL),
                                 Triple("Goals", "◎", LifelogFeature.GOALS),
                                 Triple("Mood", "♡", LifelogFeature.MOOD)
-                            )
-                            NavigationBarItem(
-                                selected = dashboardOpen && !showSettings,
-                                onClick = { showSettings = false; moreMenuOpen = false; dashboardOpen = true },
-                                icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
-                                label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
-                                alwaysShowLabel = true
                             )
                             nav.drop(1).forEach { (label, symbol, feature) ->
                                 val iconScale by animateFloatAsState(
@@ -1346,7 +1342,7 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
             modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)
         ) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(22.dp),
+                Modifier.fillMaxWidth().heightIn(max = 760.dp).imePadding().verticalScroll(rememberScrollState()).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2237,8 +2233,17 @@ private fun FeatureRecordDialog(
         else -> null
     }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BoxWithConstraints {
+            val dialogMaxHeight = maxHeight * 0.9f
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxHeight)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 Text(if (initial == null) "New ${feature.label} item" else "Edit ${feature.label} item", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (initial == null && body.isBlank() && captureTemplate != null) {
@@ -2524,6 +2529,7 @@ private fun FeatureRecordDialog(
                         }
                     }) { Text("Save") }
                 }
+                }
             }
         }
     }
@@ -2602,7 +2608,7 @@ private fun VaultGate(
                 )
                 Surface(shape = RoundedCornerShape(50.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                     Text(
-                        if (configured) "●  ENCRYPTED VAULT" else "●  PRIVATE · ON THIS DEVICE",
+                        if (configured) "●  ENCRYPTED VAULT" else "●  ENCRYPTION SETUP",
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -2674,7 +2680,7 @@ private fun VaultGate(
         }
         if (!configured) {
             Text(
-                "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe.",
+                "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe and make a separate backup of important records before migration.",
                 style = MaterialTheme.typography.bodySmall
             )
             TextButton(onClick = onCancelSetup, enabled = !busy) { Text("Not now — continue without vault") }
@@ -2971,7 +2977,10 @@ private fun AccentThemeChoice(selected: String, onChange: (String) -> Unit) {
     Card(shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Choose your colour identity", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 choices.forEach { (key, label) ->
                     FilterChip(selected = selected == key, onClick = { onChange(key) }, label = { Text(label) })
                 }
@@ -3228,25 +3237,30 @@ private fun MoreNavigationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Explore LIFELOG") },
         text = {
-            Column(
-                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("⌂  Home", modifier = Modifier.fillMaxWidth()) }
-                LifelogFeature.values().forEach { feature ->
-                    TextButton(
-                        onClick = { onFeature(feature) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (feature == currentFeature) "✓  ${feature.label}" else feature.label,
+            BoxWithConstraints {
+                val menuMaxHeight = minOf(520.dp, maxHeight * 0.55f)
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = menuMaxHeight)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("⌂  Home", modifier = Modifier.fillMaxWidth()) }
+                    LifelogFeature.values().forEach { feature ->
+                        TextButton(
+                            onClick = { onFeature(feature) },
                             modifier = Modifier.fillMaxWidth()
-                        )
+                        ) {
+                            Text(
+                                if (feature == currentFeature) "✓  ${feature.label}" else feature.label,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
-                }
-                Divider()
-                TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
-                    Text("⚙  Settings", modifier = Modifier.fillMaxWidth())
+                    Divider()
+                    TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text("⚙  Settings", modifier = Modifier.fillMaxWidth())
+                    }
                 }
             }
         },
