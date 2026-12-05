@@ -10,6 +10,7 @@ import java.nio.charset.Charset
 
 actual suspend fun fetchBookmarkPageMetadata(url: String): BookmarkPageMetadata = withContext(Dispatchers.IO) {
     require(BookmarkCodec.isValidUrl(url)) { "Enter a valid HTTP or HTTPS URL." }
+    require(url.startsWith("https://", true)) { "Page metadata fetching requires HTTPS. You can still save and open an HTTP link." }
     var current = url
     repeat(MAX_REDIRECTS + 1) { redirect ->
         val uri = URI(current)
@@ -71,8 +72,25 @@ private fun isPublicHost(host: String): Boolean {
     if (host.equals("localhost", true) || host.endsWith(".localhost", true) || host.endsWith(".local", true)) return false
     val addresses = runCatching { InetAddress.getAllByName(host) }.getOrElse { error("The website host could not be resolved.") }
     return addresses.isNotEmpty() && addresses.all { address ->
-        !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
-            !address.isSiteLocalAddress && !address.isMulticastAddress
+        val bytes = address.address.map { it.toInt() and 0xff }
+        if (bytes.size == 4) {
+            val a = bytes[0]
+            val b = bytes[1]
+            val c = bytes[2]
+            !(a == 0 || a == 10 || a == 127 || (a == 169 && b == 254) ||
+                (a == 172 && b in 16..31) || (a == 192 && b == 168) ||
+                (a == 100 && b in 64..127) || (a == 192 && b == 0 && c == 0) ||
+                (a == 192 && b == 0 && c == 2) || (a == 198 && b in 18..19) ||
+                (a == 198 && b == 51 && c == 100) || (a == 203 && b == 0 && c == 113) || a >= 224)
+        } else {
+            val uniqueLocal = (bytes[0] and 0xfe) == 0xfc
+            val linkLocal = bytes[0] == 0xfe && (bytes[1] and 0xc0) == 0x80
+            val multicast = bytes[0] == 0xff
+            val documentation = bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8
+            !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+                !address.isSiteLocalAddress && !address.isMulticastAddress &&
+                !uniqueLocal && !linkLocal && !multicast && !documentation
+        }
     }
 }
 
