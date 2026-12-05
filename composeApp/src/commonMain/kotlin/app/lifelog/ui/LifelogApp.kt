@@ -165,9 +165,10 @@ fun LifelogApp(
             repository = repo
             vaultConfigured = repo.isVaultConfigured
             recoveryConfigured = repo.hasRecoveryCredential
-            // The vault is opt-in: first launch enters the local dashboard without a passphrase.
-            vaultUnlocked = !repo.isVaultConfigured
-            vaultSetupRequested = false
+            // Privacy-first startup: require vault setup/unlock before loading private records.
+            // Users can explicitly choose "Not now" in the gate to continue in unencrypted mode.
+            vaultUnlocked = false
+            vaultSetupRequested = !repo.isVaultConfigured
             storageMessage = null
         } catch (error: Exception) {
             storageMessage = "Local database could not open: ${error.message ?: "storage error"}"
@@ -2222,7 +2223,7 @@ private fun VaultGate(
                 )
                 Surface(shape = RoundedCornerShape(50.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                     Text(
-                        if (configured) "●  ENCRYPTED VAULT" else "●  PRIVATE · ON THIS DEVICE",
+                        if (configured) "●  ENCRYPTED VAULT" else "●  ENCRYPTION SETUP",
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -2294,7 +2295,7 @@ private fun VaultGate(
         }
         if (!configured) {
             Text(
-                "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe.",
+                "Existing local records will be migrated incrementally after vault creation. Keep your passphrase safe and make a separate backup of important records before migration.",
                 style = MaterialTheme.typography.bodySmall
             )
             TextButton(onClick = onCancelSetup, enabled = !busy) { Text("Not now — continue without vault") }
