@@ -12,9 +12,8 @@ Synchronization is local-first. No LIFELOG cloud account, hosted relay, paid ser
 
 1. **Same Wi-Fi / phone hotspot:** Android Network Service Discovery (mDNS/DNS-SD) can advertise a LIFELOG endpoint and scan for LIFELOG peers on the current local network. Both phones should join the same Wi-Fi router, or one phone can enable its hotspot and the other join it. The authenticated Wi-Fi listener advertises and accepts on TCP port 38472. Discovery is not authentication: a QR invite, Ed25519 identity verification, X25519 key agreement, key confirmation and bilateral user approval are required before transfer. Hotspot activation and Wi-Fi credentials remain under Android system control.
 2. **Bluetooth Classic:** RFCOMM client/server sockets use the LIFELOG service UUID. Both devices must be Bluetooth paired and Android Nearby devices permission must be granted. This transport is suited to small changes, not large media libraries.
-3. **USB cable:** Android reads/writes a LIFELOG archive through the Storage Access Framework. Connect the phone to the computer and select Android File Transfer / File Transfer (MTP), then move the archive. This is an explicit file hand-off; it is not a claim that an Android app can silently mount every computer's USB/MTP filesystem.
 
-All transports accept opaque byte frames only. They do not inspect diary data or decide which record wins. The common version-1 frame codec uses the exact `LSYNC1` magic, a 32-bit big-endian payload length, and a bounded opaque payload (maximum 128 MiB). Android Wi-Fi, Bluetooth and USB file hand-off now use this same framing implementation. The codec rejects bad magic, truncated headers/payloads, zero/oversized lengths and trailing bytes. Framing is not cryptographic authentication: it does not prove peer identity, prevent replay, or replace explicit approval.
+All transports accept opaque byte frames only. They do not inspect diary data or decide which record wins. The common version-1 frame codec uses the exact `LSYNC1` magic, a 32-bit big-endian payload length, and a bounded opaque payload (maximum 128 MiB). Android Wi-Fi and Bluetooth now use this same framing implementation. The codec rejects bad magic, truncated headers/payloads, zero/oversized lengths and trailing bytes. Framing is not cryptographic authentication: it does not prove peer identity, prevent replay, or replace explicit approval.
 
 ## Security requirements before enabling Sync
 
@@ -34,11 +33,10 @@ The intended default is conservative: merge independent records by stable UUID; 
 
 ## Current status
 
-- Implemented: shared common Kotlin `SyncFrameCodec` v1 and regression tests for exact `LSYNC1` framing, payload length bounds, malformed headers, truncation and trailing bytes. Android Wi-Fi, Bluetooth and USB/MTP archive helpers now use this one wire codec.
+- Implemented: shared common Kotlin `SyncFrameCodec` v1 and regression tests for exact `LSYNC1` framing, payload length bounds, malformed headers, truncation and trailing bytes. Android Wi-Fi and Bluetooth use this one wire codec.
 - Implemented: Android TCP transport primitives for same Wi-Fi network / phone hotspot.
 - Implemented: Android NSD/mDNS local-network service advertisement and peer discovery foundations, surfaced in Sync Center with make-visible, find-devices and stop-visibility controls. Each installation advertises the stable device ID derived from its Ed25519 installation public key; the same ID is verified by the authenticated handshake and used by the trusted-device registry. A discovered endpoint is not yet a trusted or paired device.
 - Implemented: Android Bluetooth Classic RFCOMM framed transport primitives.
-- Implemented: Android encrypted-archive file read/write helpers for USB/MTP hand-off.
 - Implemented: Android binary archive codec for diary and workspace records, plus pairing-passphrase encryption/decryption.
 - Implemented: additive import planner that skips identical records, reports same-ID conflicts and never silently overwrites existing content; failed imports attempt rollback of inserted rows.
 - Implemented: Android manifest declarations for Internet and Bluetooth Classic connection permissions.
@@ -48,7 +46,7 @@ The intended default is conservative: merge independent records by stable UUID; 
 - Implemented: persistent Sync Options UI for same-network-only preference, Wi-Fi/hotspot/Bluetooth/USB/optional-relay preferences, automatic-sync interval/conditions, selected content categories, conflict policy, import confirmation and media-on-Wi-Fi preference. These are configuration values; the Android archive exporter/importer now filters diary and supported workspace records using the selected category switches. The media subtypes are still grouped under the existing Memories workspace and actual photo/video/audio files are not transferred yet. Network/transport toggles and scheduler preferences are not yet wired to background execution.
 - Not yet implemented: user-facing encrypted export/import screens, end-to-end device-to-device integration tests, and Windows-compatible test vectors. Google Play services Code Scanner owns its camera flow; it does not require the app to request camera permission.
 
-The QR flow now establishes an authenticated Android TCP session when both devices are on the same Wi-Fi/hotspot and one device is advertising/listening. The mDNS service ID is derived from the same Ed25519 installation identity used by the handshake. Both users must compare fingerprints and approve opposite transfer directions. Transfer completion is confirmed only after the receiver reports repository import. Availability still means 'seen during the most recent manual LAN scan', not continuous real-time reachability. This remains experimental: no physical-device test has been completed; conflict details are reported but not resolved in UI; there are no deletion tombstones, media transfer, background scheduling, Bluetooth pairing, USB automation or Windows sync implementation.
+The QR flow now establishes an authenticated Android TCP session when both devices are on the same Wi-Fi/hotspot and one device is advertising/listening. The mDNS service ID is derived from the same Ed25519 installation identity used by the handshake. Both users must compare fingerprints and approve opposite transfer directions. Transfer completion is confirmed only after the receiver reports repository import. Availability still means 'seen during the most recent manual LAN scan', not continuous real-time reachability. This remains experimental: no physical-device test has been completed; conflict details are reported but not resolved in UI; there are no deletion tombstones, media transfer, background scheduling, Bluetooth pairing or Windows sync implementation.
 
 
 ## Version-1 Android archive wire format
@@ -89,3 +87,8 @@ The session key is HKDF-SHA256 over the X25519 shared secret, with a salt derive
 
 
 The Android handshake core now also has a strict bounded hello wire encoder/decoder and HMAC key-confirmation helpers. The serialized hello carries the protocol magic/version, role, device ID, identity and ephemeral public keys, nonce, token proof and identity signature; parsing rejects unknown versions, invalid role/field lengths and trailing bytes. Each peer can send a role-bound confirmation HMAC over the derived session key and transcript hash. These helpers are not yet called by the socket receiver, and no live key-confirmation exchange or replay/one-time-invite state is in place.
+
+
+## USB sync scope decision
+
+USB/MTP device sync and manual USB sync-archive hand-off are not supported. The USB transport methods and Sync Options toggle have been removed. Encrypted backup and restore are separate workflows and remain available through Android document/file-sharing tools; they must not be described as sync.
