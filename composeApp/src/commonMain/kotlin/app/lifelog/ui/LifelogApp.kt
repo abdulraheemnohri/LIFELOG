@@ -750,17 +750,33 @@ fun LifelogApp(
                                 { selected = LifelogFeature.JOURNAL },
                                 { featureEditor = null; featureEditorOpen = true },
                                 { record -> featureEditor = record; featureEditorOpen = true },
-                                { id -> scope.launch {
-                                    try {
-                                        val activeRepository = repository ?: error("Local database is not ready")
-                                        if (selected == LifelogFeature.BOOKMARKS && vaultConfigured) onDeleteAttachments(activeRepository, id) {}
-                                        activeRepository.deleteFeatureRecord(id)
-                                        onSyncHabitReminder(null, id)
-                                        onSyncTaskReminder(null, id)
-                                        featureRecords.removeAll { it.id == id }
-                                        storageMessage = null
-                                    } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" }
-                                } },
+                                { id ->
+                                    val activeRepository = repository
+                                    if (activeRepository == null) {
+                                        storageMessage = "Local database is not ready"
+                                    } else {
+                                        val deleteRecord = {
+                                            scope.launch {
+                                                try {
+                                                    activeRepository.deleteFeatureRecord(id)
+                                                    onSyncHabitReminder(null, id)
+                                                    onSyncTaskReminder(null, id)
+                                                    featureRecords.removeAll { it.id == id }
+                                                    attachmentItems.remove(id)
+                                                    attachmentExpanded.remove(id)
+                                                    storageMessage = null
+                                                } catch (error: Exception) {
+                                                    storageMessage = "Delete failed: ${error.message ?: "storage error"}"
+                                                }
+                                            }
+                                        }
+                                        if (selected == LifelogFeature.BOOKMARKS && vaultConfigured) {
+                                            onDeleteAttachments(activeRepository, id, deleteRecord)
+                                        } else {
+                                            deleteRecord()
+                                        }
+                                    }
+                                },
                                 { updated -> scope.launch {
                                     try {
                                         (repository ?: error("Local database is not ready")).saveFeatureRecord(updated)
