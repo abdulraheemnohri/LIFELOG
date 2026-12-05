@@ -429,3 +429,11 @@
 - Removed USB/MTP from Sync Options and from the Android local sync transport API. LIFELOG does not offer USB cable, MTP file hand-off, or USB-based device sync.
 - Encrypted backup and restore remain separate features and may use Android system document/file-sharing workflows; this is not device sync.
 - Legacy `sync.transport.usb` preference values are ignored and no longer displayed.
+
+
+## Encrypted backup verification UI
+
+- Added an Android Settings action to select an encrypted backup and run the existing authenticated, read-only archive verification service.
+- The workflow reports diary, workspace and attachment counts/bytes; it does not import records or mutate the current vault.
+- The file read remains capped at 128 MiB. The entered passphrase and temporary input buffers are cleared after verification. A successful preflight does not guarantee that a future restore will fit available storage or complete filesystem writes.
+- CI and physical-device document-picker verification remain pending.
