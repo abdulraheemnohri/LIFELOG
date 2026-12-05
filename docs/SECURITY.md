@@ -120,3 +120,8 @@ Android encrypted backup restore is additive: existing diary records, workspace 
 - Windows desktop now forwards pointer events and keyboard preview events from the Compose window to the shared vault interaction signal. This refreshes the configured inactivity deadline while the user interacts with desktop controls.
 - The desktop activity tracking and privacy-first startup changes have been committed to main. Android and desktop CI jobs are pending; treat them as unverified until they pass.
 - This is inactivity activity tracking only. A separate desktop window-deactivation/background-lock policy and real Windows 10/11 lifecycle testing remain to be completed.
+
+
+## Read-only backup preflight
+
+The Android Settings “Verify backup file” action uses the same authenticated decryption and complete archive parser as restore, but does not write to the vault. It reports archive record and attachment counts. A successful verification proves archive authentication/structure only; it is not a restore simulation and cannot guarantee available storage, attachment filesystem writes, or future device compatibility. The user must retain the backup passphrase separately.
