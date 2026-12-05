@@ -5,7 +5,15 @@ import app.lifelog.domain.LifelogFeature
 import app.lifelog.security.VaultEncryptedDiaryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
+import java.awt.Image
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
+import javax.swing.ImageIcon
+import javax.swing.JLabel
+import javax.swing.JOptionPane
+import javax.swing.JScrollPane
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.rendering.PDFRenderer
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -122,28 +130,53 @@ class DesktopBookmarkAttachmentRepository(
     ) = withContext(Dispatchers.IO) {
         val item = list(vault, recordId).firstOrNull { it.id == attachmentId }
             ?: throw IllegalArgumentException("Attachment was not found.")
-        check(Desktop.isDesktopSupported()) { "This computer does not support opening files." }
         val encrypted = fileFor(attachmentId).readBytes()
         val plaintext = try {
             vault.decryptAttachment(attachmentId, encrypted)
         } finally {
             encrypted.fill(0)
         }
-        val suffix = when {
-            item.mimeType == "application/pdf" -> ".pdf"
-            item.mimeType == "image/png" -> ".png"
-            item.mimeType == "image/gif" -> ".gif"
-            item.mimeType == "image/webp" -> ".webp"
-            else -> ".jpg"
-        }
-        val temporary = Files.createTempFile("lifelog-preview-", suffix).toFile()
         try {
-            Files.write(temporary.toPath(), plaintext)
-            Desktop.getDesktop().open(temporary)
-            temporary.deleteOnExit()
+            if (item.mimeType == "application/pdf") {
+                Loader.loadPDF(plaintext).use { document ->
+                    require(document.numberOfPages > 0) { "The PDF contains no pages." }
+                    val rendered = PDFRenderer(document).renderImageWithDPI(0, 110f)
+                    val preview = JLabel(ImageIcon(scalePreview(rendered)))
+                    val scroll = JScrollPane(preview).apply {
+                        preferredSize = java.awt.Dimension(1000, 760)
+                    }
+                    JOptionPane.showMessageDialog(
+                        null,
+                        scroll,
+                        "${item.displayName} · Page 1 of ${document.numberOfPages}",
+                        JOptionPane.INFORMATION_MESSAGE
+                    )
+                }
+            } else {
+                val image = ImageIO.read(ByteArrayInputStream(plaintext))
+                    ?: throw IllegalArgumentException("This image format cannot be previewed on this computer.")
+                JOptionPane.showMessageDialog(
+                    null,
+                    JScrollPane(JLabel(ImageIcon(scalePreview(image)))).apply {
+                        preferredSize = java.awt.Dimension(1000, 760)
+                    },
+                    item.displayName,
+                    JOptionPane.INFORMATION_MESSAGE
+                )
+            }
         } finally {
             plaintext.fill(0)
         }
+    }
+
+    private fun scalePreview(image: Image): Image {
+        val factor = minOf(1.0, 1100.0 / image.getWidth(null), 850.0 / image.getHeight(null))
+        if (factor >= 1.0) return image
+        return image.getScaledInstance(
+            (image.getWidth(null) * factor).toInt().coerceAtLeast(1),
+            (image.getHeight(null) * factor).toInt().coerceAtLeast(1),
+            Image.SCALE_SMOOTH
+        )
     }
 
     private fun fileFor(id: String): File {
