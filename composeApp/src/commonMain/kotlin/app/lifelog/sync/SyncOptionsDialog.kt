@@ -19,7 +19,6 @@ private val syncDefaults = mapOf(
     "sync.auto.interval" to "15 minutes",
     "sync.transport.wifi" to "true",
     "sync.transport.bluetooth" to "true",
-    "sync.transport.usb" to "true",
     "sync.transport.hotspot" to "true",
     "sync.transport.internetRelay" to "false",
     "sync.content.diary" to "true",
@@ -65,14 +64,13 @@ fun SyncOptionsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Sync options", style = MaterialTheme.typography.headlineSmall)
-                Text("Choose network rules, automatic-sync preferences, transfer methods and the data categories included in future sync sessions.", style = MaterialTheme.typography.bodyMedium)
+                Text("Choose network rules, automatic-sync preferences, available transfer methods and the data categories included in future sync sessions.", style = MaterialTheme.typography.bodyMedium)
                 HorizontalDivider()
                 Text("Network & discovery", style = MaterialTheme.typography.titleMedium)
                 SyncSwitch("Same Wi-Fi network only", "Only discover and connect to devices on the same local network. Disable to allow hotspot/manual network connections.", values, "sync.sameNetworkOnly", onSave)
                 SyncSwitch("Wi-Fi network", "Local network TCP transfer.", values, "sync.transport.wifi", onSave)
                 SyncSwitch("Phone hotspot", "Use one phone as a hotspot; the other joins it.", values, "sync.transport.hotspot", onSave)
                 SyncSwitch("Bluetooth", "Bluetooth Classic transfer for smaller sync batches.", values, "sync.transport.bluetooth", onSave)
-                SyncSwitch("USB cable / file hand-off", "Encrypted archive through Android's document picker and MTP.", values, "sync.transport.usb", onSave)
                 SyncSwitch("Internet relay (optional)", "Disabled by default. Would require a user-operated/self-hosted relay; no LIFELOG cloud is provided.", values, "sync.transport.internetRelay", onSave)
                 HorizontalDivider()
                 Text("Automatic sync", style = MaterialTheme.typography.titleMedium)
@@ -113,7 +111,7 @@ fun SyncOptionsDialog(
                 }
                 SyncSwitch("Confirm before importing", "Show a preview and require confirmation before adding incoming records.", values, "sync.confirmBeforeImport", onSave)
                 SyncSwitch("Transfer media on Wi-Fi only", "Avoid sending large media files over Bluetooth or mobile data.", values, "sync.media.onWifiOnly", onSave)
-                Text("Manual authenticated Wi-Fi sync transfers the selected diary/workspace categories and enabled attachment types when both devices approve the session. Attachments require the vault to be unlocked on both devices. Automatic background sync, Bluetooth transport and USB cable transfer are not active yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("Manual authenticated Wi-Fi sync transfers the selected diary/workspace categories and enabled attachment types when both devices approve the session. Attachments require the vault to be unlocked on both devices. Automatic background sync and Bluetooth transport are not active yet. USB is not a sync transport; use encrypted backup and restore for file-based transfer.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Done") }
                 }
