@@ -2017,7 +2017,7 @@ private fun FeatureScreen(
                             it.startsWith("task-progress:") || it.startsWith("task-priority:") || it.startsWith("task-reminder-time:") ||
             it.startsWith("money-amount-minor:") || it.startsWith("money-currency:") || it.startsWith("money-direction:") || it.startsWith("money-category:") ||
             it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") || it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:") ||
-            it.startsWith("memory-person:") || it.startsWith("memory-place:") || it.startsWith("memory-date:") || it.startsWith("memory-collection:") || it.startsWith("legacy-plan:")
+            it.startsWith("memory-person:") || it.startsWith("memory-place:") || it.startsWith("memory-date:") || it.startsWith("memory-collection:") || it.startsWith("legacy-plan:") || it.startsWith("bookmark-attachment-v1:")
                     }
                     if (visibleTags.isNotEmpty()) Text(visibleTags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall)
                     if (feature == LifelogFeature.DREAMS) {
