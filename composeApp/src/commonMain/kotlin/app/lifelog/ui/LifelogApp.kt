@@ -2302,7 +2302,7 @@ private fun FeatureRecordDialog(
                             title.isBlank() -> error = "Enter a title."
                             status.isBlank() -> error = "Enter a status."
                             feature == LifelogFeature.BOOKMARKS && !BookmarkCodec.isValidUrl(bookmarkUrl) -> error = "Enter a valid absolute HTTP or HTTPS URL."
-                            feature == LifelogFeature.BOOKMARKS && bookmarkFolder.trim().length > 60 -> error = "Folder names must be 60 characters or fewer."
+                            feature == LifelogFeature.BOOKMARKS && (bookmarkFolder.trim().length > 60 || ',' in bookmarkFolder) -> error = "Folder names must be 60 characters or fewer and cannot contain commas."
                             feature == LifelogFeature.TASKS && (taskProgress.toIntOrNull() == null || taskProgress.toInt() !in 0..100) -> error = "Task progress must be between 0 and 100."
                             feature == LifelogFeature.TASKS && taskReminderTime.isNotBlank() && !taskReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour reminder time such as 08:30."
                             feature == LifelogFeature.FINANCES && runCatching { parseMoneyMinorUnits(moneyAmount) }.isFailure -> error = runCatching { parseMoneyMinorUnits(moneyAmount) }.exceptionOrNull()?.message ?: "Enter a valid amount."
