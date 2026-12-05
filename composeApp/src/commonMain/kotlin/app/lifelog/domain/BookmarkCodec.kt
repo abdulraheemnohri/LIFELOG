@@ -11,7 +11,8 @@ data class BookmarkMetadata(
     val pageTitle: String = "",
     val description: String = "",
     val imageUrl: String = "",
-    val siteName: String = ""
+    val siteName: String = "",
+    val archivedHtml: String = ""
 )
 
 object BookmarkCodec {
@@ -20,6 +21,7 @@ object BookmarkCodec {
     private const val FOLDER_PREFIX = "bookmark-folder:"
     private const val FAVORITE_TAG = "bookmark-favorite"
     private const val NOTES_MARKER = "--LIFELOG-BOOKMARK-NOTES--"
+    private const val ARCHIVE_MARKER = "--LIFELOG-BOOKMARK-ARCHIVE--"
 
     fun isValidUrl(value: String): Boolean {
         val url = value.trim()
@@ -86,7 +88,8 @@ object BookmarkCodec {
             pageTitle = metadata["title"].orEmpty(),
             description = metadata["description"].orEmpty(),
             imageUrl = metadata["image"].orEmpty().takeIf { isValidUrl(it) }.orEmpty(),
-            siteName = metadata["site"].orEmpty()
+            siteName = metadata["site"].orEmpty(),
+            archivedHtml = archiveHtml(record)
         )
     }
 
@@ -97,7 +100,7 @@ object BookmarkCodec {
         val folder = metadata.folder.trim().ifBlank { "Unsorted" }
         require(folder.length <= 60 && folder.none { it.isISOControl() }) { "Folder names must be 60 characters or fewer." }
         require(metadata.pageTitle.length <= 300 && metadata.description.length <= 2_000 &&
-            metadata.siteName.length <= 120 && metadata.imageUrl.length <= 2_048) {
+            metadata.siteName.length <= 120 && metadata.imageUrl.length <= 2_048 && metadata.archivedHtml.length <= 1_000_000) {
             "Page metadata exceeds the allowed size."
         }
         require(metadata.imageUrl.isBlank() || isValidUrl(metadata.imageUrl)) { "Preview image must use an HTTP or HTTPS URL." }
@@ -110,6 +113,8 @@ object BookmarkCodec {
             append("site=").append(encodeHex(metadata.siteName)).append('\n')
             append(NOTES_MARKER)
             if (notes.isNotBlank()) append('\n').append(notes.trim())
+            append('\n').append(ARCHIVE_MARKER)
+            if (metadata.archivedHtml.isNotBlank()) append('\n').append(metadata.archivedHtml)
         }
         val tags = record.tags.filterNot { it.startsWith(FOLDER_PREFIX) || it == FAVORITE_TAG }.toMutableList()
         tags += "$FOLDER_PREFIX$folder"
@@ -120,10 +125,14 @@ object BookmarkCodec {
     fun notes(record: FeatureRecord): String {
         if (record.feature != LifelogFeature.BOOKMARKS) return record.body
         if (record.body.startsWith(MARKER)) {
-            return record.body.substringAfter("$NOTES_MARKER\n", "").takeIf { NOTES_MARKER in record.body }?.trim().orEmpty()
+            return record.body.substringAfter("$NOTES_MARKER\n", "").substringBefore("\n$ARCHIVE_MARKER").trim().orEmpty()
         }
         return record.body.substringAfter(LEGACY_MARKER, "").lineSequence().drop(1).joinToString("\n").trim()
     }
+
+    fun archiveHtml(record: FeatureRecord): String =
+        if (record.feature != LifelogFeature.BOOKMARKS || ARCHIVE_MARKER !in record.body) ""
+        else record.body.substringAfter("$ARCHIVE_MARKER\\n", "").take(1_000_000)
 
     private fun encodeHex(value: String): String = value.encodeToByteArray().joinToString("") { byte ->
         (byte.toInt() and 0xff).toString(16).padStart(2, '0')
