@@ -12,7 +12,8 @@ data class BookmarkMetadata(
     val description: String = "",
     val imageUrl: String = "",
     val siteName: String = "",
-    val archivedHtml: String = ""
+    val archivedHtml: String = "",
+    val highlights: String = ""
 )
 
 object BookmarkCodec {
@@ -89,7 +90,8 @@ object BookmarkCodec {
             description = metadata["description"].orEmpty(),
             imageUrl = metadata["image"].orEmpty().takeIf { isValidUrl(it) }.orEmpty(),
             siteName = metadata["site"].orEmpty(),
-            archivedHtml = archiveHtml(record)
+            archivedHtml = archiveHtml(record),
+            highlights = metadata["highlight"].orEmpty()
         )
     }
 
@@ -100,7 +102,7 @@ object BookmarkCodec {
         val folder = metadata.folder.trim().ifBlank { "Unsorted" }
         require(folder.length <= 60 && folder.none { it.isISOControl() }) { "Folder names must be 60 characters or fewer." }
         require(metadata.pageTitle.length <= 300 && metadata.description.length <= 2_000 &&
-            metadata.siteName.length <= 120 && metadata.imageUrl.length <= 2_048 && metadata.archivedHtml.length <= 1_000_000) {
+            metadata.siteName.length <= 120 && metadata.imageUrl.length <= 2_048 && metadata.archivedHtml.length <= 1_000_000 && metadata.highlights.length <= 20_000) {
             "Page metadata exceeds the allowed size."
         }
         require(metadata.imageUrl.isBlank() || isValidUrl(metadata.imageUrl)) { "Preview image must use an HTTP or HTTPS URL." }
@@ -111,6 +113,7 @@ object BookmarkCodec {
             append("description=").append(encodeHex(metadata.description)).append('\n')
             append("image=").append(encodeHex(metadata.imageUrl)).append('\n')
             append("site=").append(encodeHex(metadata.siteName)).append('\n')
+            append("highlight=").append(encodeHex(metadata.highlights)).append('\n')
             append(NOTES_MARKER)
             if (notes.isNotBlank()) append('\n').append(notes.trim())
             append('\n').append(ARCHIVE_MARKER)
