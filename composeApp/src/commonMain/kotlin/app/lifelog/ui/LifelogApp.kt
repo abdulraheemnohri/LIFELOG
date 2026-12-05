@@ -797,19 +797,40 @@ fun LifelogApp(
                                     if (!vaultConfigured || !vaultUnlocked) storageMessage = "Configure and unlock the encrypted vault before adding bookmark files."
                                     else repository?.let { activeRepository ->
                                         onPickAttachment(activeRepository, recordId, mimeType) {
-                                            onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
+                                            onLoadAttachments(activeRepository, recordId) { loaded ->
+                                                attachmentItems[recordId] = loaded
+                                                scope.launch {
+                                                    val refreshed = activeRepository.listFeatureRecords(LifelogFeature.BOOKMARKS).firstOrNull { it.id == recordId }
+                                                    val index = featureRecords.indexOfFirst { it.id == recordId }
+                                                    if (refreshed != null && index >= 0) featureRecords[index] = refreshed
+                                                }
+                                            }
                                         }
                                     }
                                 },
                                 { recordId ->
                                     repository?.let { activeRepository ->
-                                        onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
+                                        onLoadAttachments(activeRepository, recordId) { loaded ->
+                                                attachmentItems[recordId] = loaded
+                                                scope.launch {
+                                                    val refreshed = activeRepository.listFeatureRecords(LifelogFeature.BOOKMARKS).firstOrNull { it.id == recordId }
+                                                    val index = featureRecords.indexOfFirst { it.id == recordId }
+                                                    if (refreshed != null && index >= 0) featureRecords[index] = refreshed
+                                                }
+                                            }
                                     }
                                 },
                                 { recordId, attachmentId ->
                                     repository?.let { activeRepository ->
                                         onDeleteAttachment(activeRepository, recordId, attachmentId) {
-                                            onLoadAttachments(activeRepository, recordId) { loaded -> attachmentItems[recordId] = loaded }
+                                            onLoadAttachments(activeRepository, recordId) { loaded ->
+                                                attachmentItems[recordId] = loaded
+                                                scope.launch {
+                                                    val refreshed = activeRepository.listFeatureRecords(LifelogFeature.BOOKMARKS).firstOrNull { it.id == recordId }
+                                                    val index = featureRecords.indexOfFirst { it.id == recordId }
+                                                    if (refreshed != null && index >= 0) featureRecords[index] = refreshed
+                                                }
+                                            }
                                         }
                                     }
                                 },
