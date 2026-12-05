@@ -17,6 +17,25 @@ data class MemoryMetadata(
 )
 
 object MemoryMetadataCodec {
+    /** Distinct, stable collection names for the Memories workspace. */
+    fun collectionNames(records: List<FeatureRecord>): List<String> = records.asSequence()
+        .filter { it.feature == LifelogFeature.MEMORIES }
+        .mapNotNull { read(it)?.collection?.trim()?.takeIf(String::isNotEmpty) }
+        .distinctBy { it.lowercase() }
+        .sortedBy { it.lowercase() }
+        .toList()
+
+    /** Collection filtering is case-insensitive; UNFILED selects memories without a collection. */
+    fun belongsToCollection(record: FeatureRecord, selected: String): Boolean {
+        if (record.feature != LifelogFeature.MEMORIES) return false
+        val collection = read(record)?.collection?.trim().orEmpty()
+        return when (selected) {
+            "ALL" -> true
+            "UNFILED" -> collection.isEmpty()
+            else -> collection.equals(selected, ignoreCase = true)
+        }
+    }
+
     private val prefixes = listOf(
         "memory-person:",
         "memory-place:",

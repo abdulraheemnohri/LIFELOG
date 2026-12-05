@@ -1525,11 +1525,14 @@ private fun FeatureScreen(
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
     var selectedBookmarkFolder by remember(feature) { mutableStateOf("ALL") }
+    var selectedMemoryCollection by remember(feature) { mutableStateOf("ALL") }
     var bookmarkFavoritesOnly by remember(feature) { mutableStateOf(false) }
     var timelineSourceFilter by remember(feature) { mutableStateOf("ALL") }
     var financeCurrency by remember(feature) { mutableStateOf("PKR") }
     val availableWorkspaceTags = WorkspaceTagFilter.availableTags(currentRecords)
     val availableBookmarkFolders = currentRecords.mapNotNull { BookmarkCodec.read(it)?.folder?.takeIf(String::isNotBlank) }.distinct().sorted()
+    val availableMemoryCollections = MemoryMetadataCodec.collectionNames(currentRecords)
+    val activeMemoryCollection = selectedMemoryCollection.takeIf { it == "ALL" || it == "UNFILED" || availableMemoryCollections.any { name -> name.equals(it, true) } } ?: "ALL"
     val activeBookmarkFolder = selectedBookmarkFolder.takeIf { it == "ALL" || it in availableBookmarkFolders } ?: "ALL"
     val activeWorkspaceTag = selectedWorkspaceTag.takeIf { selected ->
         selected == "ALL" || availableWorkspaceTags.any { it.equals(selected, ignoreCase = true) }
@@ -1548,7 +1551,10 @@ private fun FeatureScreen(
             record.title.contains(workspaceSearch, true) ||
             record.body.contains(workspaceSearch, true) ||
             record.tags.any { it.contains(workspaceSearch, true) } ||
-            bookmarkFolder.contains(workspaceSearch, true)
+            bookmarkFolder.contains(workspaceSearch, true) ||
+            (feature == LifelogFeature.MEMORIES && MemoryMetadataCodec.read(record)?.let { metadata ->
+                listOfNotNull(metadata.person, metadata.place, metadata.rememberedOn, metadata.collection).any { it.contains(workspaceSearch, true) }
+            } == true)
         val matchesGoalStatus = feature != LifelogFeature.GOALS || when (goalStatusFilter) {
             "active" -> !isGoalComplete(record) && !isGoalOverdue(record)
             "completed" -> isGoalComplete(record)
@@ -1557,7 +1563,8 @@ private fun FeatureScreen(
         }
         val matchesFolder = feature != LifelogFeature.BOOKMARKS || activeBookmarkFolder == "ALL" || bookmarkFolder == activeBookmarkFolder
         val matchesFavorites = feature != LifelogFeature.BOOKMARKS || !bookmarkFavoritesOnly || bookmarkFavorite
-        matchesSearch && matchesGoalStatus && matchesFolder && matchesFavorites && WorkspaceTagFilter.matches(record, activeWorkspaceTag)
+        val matchesMemoryCollection = feature != LifelogFeature.MEMORIES || MemoryMetadataCodec.belongsToCollection(record, activeMemoryCollection)
+        matchesSearch && matchesGoalStatus && matchesFolder && matchesFavorites && matchesMemoryCollection && WorkspaceTagFilter.matches(record, activeWorkspaceTag)
     }
     val visibleRecords = when (workspaceSort) {
         "oldest" -> matchingRecords.sortedBy { it.createdAt }
@@ -1635,6 +1642,12 @@ private fun FeatureScreen(
         if (feature == LifelogFeature.BOOKMARKS) {
             item { InsightStatCard("Saved links", currentRecords.size.toString(), "URLs, reading notes and folders in your private library") }
         }
+        if (feature == LifelogFeature.MEMORIES) {
+            val unfiledCount = currentRecords.count { MemoryMetadataCodec.belongsToCollection(it, "UNFILED") }
+            item {
+                InsightStatCard("Memory collections", availableMemoryCollections.size.toString(), "${unfiledCount} unfiled memories · ${currentRecords.size} total records")
+            }
+        }
         item {
             OutlinedTextField(
                 value = workspaceSearch,
@@ -1650,6 +1663,29 @@ private fun FeatureScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
             )
+        }
+        if (feature == LifelogFeature.MEMORIES) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("MEMORY COLLECTIONS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(selected = activeMemoryCollection == "ALL", onClick = { selectedMemoryCollection = "ALL" }, label = { Text("All memories") })
+                        FilterChip(selected = activeMemoryCollection == "UNFILED", onClick = { selectedMemoryCollection = "UNFILED" }, label = { Text("Unfiled") })
+                        availableMemoryCollections.forEach { collection ->
+                            FilterChip(
+                                selected = activeMemoryCollection.equals(collection, true),
+                                onClick = { selectedMemoryCollection = if (activeMemoryCollection.equals(collection, true)) "ALL" else collection },
+                                label = { Text(collection) }
+                            )
+                        }
+                    }
+                    Text("Search also checks people, places, remembered dates and collection names.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         if (feature == LifelogFeature.BOOKMARKS) {
             item {
