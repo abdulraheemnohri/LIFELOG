@@ -59,7 +59,7 @@ actual suspend fun fetchBookmarkPageMetadata(url: String): BookmarkPageMetadata 
                 val image = parsed.imageUrl.takeIf { it.isNotBlank() }?.let { raw ->
                     runCatching { uri.resolve(raw).toString() }.getOrDefault("")
                 }?.takeIf(BookmarkCodec::isValidUrl).orEmpty()
-                return@withContext parsed.copy(imageUrl = image)
+                return@withContext parsed.copy(imageUrl = image, archivedHtml = html.take(MAX_RESPONSE_BYTES))
             }
         } finally {
             connection.disconnect()
