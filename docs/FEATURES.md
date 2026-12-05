@@ -32,6 +32,7 @@ This document distinguishes working local functionality from roadmap items. A na
 
 ### Mood tracker
 - Journal moods are grouped by recorded calendar date.
+- Settings includes explicit Load sample data and Remove sample data actions. Five labelled example journal entries span five days; loading is idempotent and cleanup targets only the reserved sample marker or ID prefix. Existing user entries are never overwritten.
 - Per-day entry counts and mood distributions are shown locally.
 - Month navigation supports previous/next and a one-tap Today shortcut that resets the month and selected date to the current local day.
 - Month shifts support multi-month deltas and year boundaries; unit tests cover year rollover and leap-February navigation. Calendar cells now use a three-tier intensity tint based on one, two, or three-plus mood entries while preserving the dominant mood color.

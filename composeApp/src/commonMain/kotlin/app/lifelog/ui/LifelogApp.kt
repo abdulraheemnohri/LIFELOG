@@ -297,6 +297,7 @@ fun LifelogApp(
     var dailyReminderTime by remember { mutableStateOf("20:30") }
     var screenProtectionEnabled by remember { mutableStateOf(false) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
+    var demoDataStatus by remember { mutableStateOf<String?>(null) }
     var vaultIntegrityReport by remember { mutableStateOf<app.lifelog.security.VaultIntegrityReport?>(null) }
     var vaultIntegrityBusy by remember { mutableStateOf(false) }
 
@@ -604,6 +605,41 @@ fun LifelogApp(
                             ocrEnabled, { enabled -> ocrEnabled = enabled; persistSetting("ocr.enabled", enabled) },
                             ocrAvailable, urduOcrModelControlsEnabled, urduOcrModelInstalled, onDownloadOcrModel, onDeleteOcrModel,
                             settingsMessage,
+                            demoDataStatus = demoDataStatus,
+                            demoDataEnabled = !vaultConfigured || vaultUnlocked,
+                            onLoadDemoData = {
+                                val activeRepository = repository
+                                if (activeRepository == null || (vaultConfigured && !vaultUnlocked)) {
+                                    demoDataStatus = "Unlock the vault before changing sample data."
+                                } else scope.launch {
+                                    try {
+                                        val existingIds = activeRepository.listEntries().mapTo(mutableSetOf()) { it.id }
+                                        val additions = DemoData.moodEntries().filterNot { it.id in existingIds }
+                                        additions.forEach { activeRepository.saveEntry(it) }
+                                        entries.clear()
+                                        entries.addAll(activeRepository.listEntries())
+                                        demoDataStatus = if (additions.isEmpty()) "Sample data is already loaded." else "Added ${additions.size} sample journal entries. They are labelled SAMPLE."
+                                    } catch (error: Exception) {
+                                        demoDataStatus = "Sample data could not be loaded: ${error.message ?: "storage error"}"
+                                    }
+                                }
+                            },
+                            onRemoveDemoData = {
+                                val activeRepository = repository
+                                if (activeRepository == null || (vaultConfigured && !vaultUnlocked)) {
+                                    demoDataStatus = "Unlock the vault before changing sample data."
+                                } else scope.launch {
+                                    try {
+                                        val samples = activeRepository.listEntries().filter(DemoData::isSampleEntry)
+                                        samples.forEach { activeRepository.deleteEntry(it.id) }
+                                        entries.clear()
+                                        entries.addAll(activeRepository.listEntries())
+                                        demoDataStatus = "Removed ${samples.size} sample journal entries. Your other records were not changed."
+                                    } catch (error: Exception) {
+                                        demoDataStatus = "Sample data could not be removed: ${error.message ?: "storage error"}"
+                                    }
+                                }
+                            },
                             onOpenSyncCenter = { syncCenterOpen = true },
                             onOpenSyncOptions = { syncOptionsOpen = true },
                             vaultConfigured = vaultConfigured,
@@ -2804,6 +2840,8 @@ private fun SettingsScreen(
     ocrAvailable: Boolean, urduOcrModelControlsEnabled: Boolean,
     urduOcrModelInstalled: Boolean, onDownloadOcrModel: () -> Unit, onDeleteOcrModel: () -> Unit,
     settingsMessage: String?,
+    demoDataStatus: String?, demoDataEnabled: Boolean,
+    onLoadDemoData: () -> Unit, onRemoveDemoData: () -> Unit,
     onOpenSyncCenter: () -> Unit,
     onOpenSyncOptions: () -> Unit,
     vaultConfigured: Boolean,
@@ -2846,7 +2884,7 @@ private fun SettingsScreen(
     var settingsSearch by remember { mutableStateOf("") }
     fun matchesSettingsSearch(vararg terms: String): Boolean =
         settingsSearch.isBlank() || terms.any { it.contains(settingsSearch.trim(), ignoreCase = true) }
-    val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection", "integrity", "audit")
+    val showPrivacy = matchesSettingsSearch("privacy", "security", "vault", "passphrase", "biometric", "recovery", "auto lock", "attachments", "screen protection", "integrity", "audit", "sample", "demo", "example data")
     val showOcr = matchesSettingsSearch("ocr", "recognition", "urdu", "model", "document", "scan", "language script")
     val showSync = matchesSettingsSearch("sync", "pairing", "wifi", "bluetooth", "device", "transfer", "automatic sync")
     val showExperience = matchesSettingsSearch("experience", "reminder", "notification", "motion", "animation", "compact", "layout", "accent", "colour", "color", "appearance", "language", "backup", "restore", "legacy", "analytics", "text size", "font", "accessibility")
@@ -2922,6 +2960,18 @@ private fun SettingsScreen(
         settingsMessage?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         if (showPrivacy) {
         item { Text("Privacy & security", style = MaterialTheme.typography.titleLarge) }
+        item {
+            Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Sample data", style = MaterialTheme.typography.titleMedium)
+                    Text("Load five clearly labelled example journal entries to explore the mood calendar and insights. Sample entries are saved locally like normal diary entries; remove them here at any time. No real records are overwritten.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    demoDataStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                    Button(onClick = onLoadDemoData, enabled = demoDataEnabled, modifier = Modifier.fillMaxWidth()) { Text("Load sample data") }
+                    OutlinedButton(onClick = onRemoveDemoData, enabled = demoDataEnabled, modifier = Modifier.fillMaxWidth()) { Text("Remove sample data") }
+                    if (!demoDataEnabled) Text("Unlock your vault to manage sample data.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
         item { SettingToggle("Protect app preview & screenshots", "Block screenshots, screen recording and the recent-apps preview while enabled. Some Android capture and accessibility workflows may be restricted.", screenProtectionEnabled, onScreenProtectionChange) }
         if (vaultConfigured) {
             item {

@@ -446,3 +446,8 @@
 - Added explicit Open and confirmed Delete actions. Open reuses the existing Android attachment content-provider/preview path; Delete removes the encrypted file and its metadata row.
 - Missing encrypted files are omitted from the library without automatic mutation; the existing Inspect & repair action remains the explicit reconciliation path.
 - Added ciphertext buffer clearing while enumerating attachments. Device-level verification and Android/Windows CI remain pending.
+
+
+## Sample data
+
+- Added explicit, removable five-entry mood/journal sample data from Settings. Entries are labelled with a reserved sample marker and stable IDs; repeat loading does not duplicate them. Removal targets only those marked sample rows. Sample records are local diary data and follow the vault's existing persistence/encryption behavior.
