@@ -101,6 +101,7 @@ fun LifelogApp(
     backupStatus: String = "",
     onExportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
     onImportBackup: (DiaryRepository, CharArray) -> Unit = { _, pass -> pass.fill('\u0000') },
+    onVerifyBackup: (CharArray) -> Unit = { pass -> pass.fill(Char.MIN_VALUE) },
     biometricAvailable: Boolean = false,
     biometricEnrolled: Boolean = false,
     reminderSupported: Boolean = false,
@@ -664,6 +665,7 @@ fun LifelogApp(
                             },
                             onExportBackup = { backupDialogMode = "export" },
                             onImportBackup = { backupDialogMode = "import" },
+                            onVerifyBackup = { backupDialogMode = "verify" },
                             biometricAvailable = biometricAvailable,
                             biometricEnrolled = biometricEnabled,
                             reminderSupported = reminderSupported,
@@ -988,6 +990,9 @@ fun LifelogApp(
             } else if (backupDialogMode == "export") {
                 backupDialogMode = null
                 onExportBackup(repo, passphrase)
+            } else if (backupDialogMode == "verify") {
+                backupDialogMode = null
+                onVerifyBackup(passphrase)
             } else {
                 backupDialogMode = null
                 onImportBackup(repo, passphrase)
@@ -2724,6 +2729,7 @@ private fun SettingsScreen(
     onManageAttachmentStorage: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
+    onVerifyBackup: () -> Unit,
     biometricAvailable: Boolean,
     biometricEnrolled: Boolean,
     reminderSupported: Boolean,
@@ -2968,6 +2974,7 @@ private fun SettingsScreen(
                     if (backupStatus.isNotBlank()) Text(backupStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Text("Create encrypted backup") }
                     OutlinedButton(onClick = onImportBackup, modifier = Modifier.fillMaxWidth()) { Text("Restore encrypted backup") }
+                    TextButton(onClick = onVerifyBackup, modifier = Modifier.fillMaxWidth()) { Text("Verify backup file (no restore)") }
                 }
             }
         }
@@ -3245,12 +3252,13 @@ private fun BackupPassphraseDialog(
     var passphrase by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     val exporting = mode == "export"
+    val verifying = mode == "verify"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (exporting) "Create encrypted backup" else "Restore encrypted backup") },
+        title = { Text(if (exporting) "Create encrypted backup" else if (verifying) "Verify encrypted backup" else "Restore encrypted backup") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (exporting) "Choose a backup passphrase (12+ characters). Keep it safe; it is not stored by LIFELOG." else "Enter the passphrase used when this backup was created.")
+                Text(if (exporting) "Choose a backup passphrase (12+ characters). Keep it safe; it is not stored by LIFELOG." else if (verifying) "Enter the backup passphrase. LIFELOG will authenticate and inspect the file without importing or changing any records." else "Enter the passphrase used when this backup was created.")
                 OutlinedTextField(passphrase, { passphrase = it }, label = { Text("Backup passphrase") }, singleLine = true, enabled = !busy, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 if (exporting) OutlinedTextField(confirmation, { confirmation = it }, label = { Text("Confirm passphrase") }, singleLine = true, enabled = !busy, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
