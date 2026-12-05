@@ -416,3 +416,9 @@
 - The vault gate supports recovery-key unlock and resumes interrupted record migration. The Privacy & Security settings can generate or replace the credential; replacing it invalidates the previous one.
 - Common tests cover generation, successful recovery unlock, revocation, and continued passphrase access.
 - Scope limitation: the recovery envelope is not included in encrypted backup archives and does not support device-loss recovery. Keep a separate verified encrypted backup. Physical-device testing and the latest CI run remain release gates.
+
+
+## Accessibility settings milestone
+- Added a persisted app-level text-size preference with four choices (85%, 100%, 115%, 130%). The preference is validated on load, defaults safely to 100%, and scales the shared Material typography font sizes and line heights.
+- The control is searchable under Experience using text-size, font or accessibility keywords. Android system font scaling remains supported independently.
+- Latest implementation commit: `05ba39dc`. GitHub Actions verification is pending; physical-device testing remains required.
