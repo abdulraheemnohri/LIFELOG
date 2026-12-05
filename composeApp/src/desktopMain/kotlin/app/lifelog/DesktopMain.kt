@@ -30,14 +30,30 @@ fun main() = application {
 
         LifelogApp(
             onPickAttachment = { vault, recordId, mimeType, onImported ->
-                val selected = bookmarkAttachments.chooseFile(mimeType)
-                if (selected != null) scope.launch {
-                    runCatching {
-                        withContext(Dispatchers.IO) { bookmarkAttachments.add(vault, recordId, selected) }
-                    }.onSuccess { onImported() }
-                     .onFailure { error ->
-                         JOptionPane.showMessageDialog(null, error.message ?: "Could not save the encrypted attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
-                     }
+                scope.launch {
+                    val isBookmark = runCatching {
+                        withContext(Dispatchers.IO) {
+                            vault.listFeatureRecords(app.lifelog.domain.LifelogFeature.BOOKMARKS).any { it.id == recordId }
+                        }
+                    }.getOrDefault(false)
+                    if (!isBookmark) {
+                        JOptionPane.showMessageDialog(null, "Desktop file attachments are currently available in Bookmarks. Journal media import is not enabled on this platform.", "LIFELOG attachment", JOptionPane.INFORMATION_MESSAGE)
+                    } else {
+                        runCatching { bookmarkAttachments.chooseFile(mimeType) }
+                            .onSuccess { selected ->
+                                if (selected != null) {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { bookmarkAttachments.add(vault, recordId, selected) }
+                                    }.onSuccess { onImported() }
+                                     .onFailure { error ->
+                                         JOptionPane.showMessageDialog(null, error.message ?: "Could not save the encrypted attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                                     }
+                                }
+                            }
+                            .onFailure { error ->
+                                JOptionPane.showMessageDialog(null, error.message ?: "Unsupported attachment type.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                            }
+                    }
                 }
             },
             onLoadAttachments = { vault, recordId, onLoaded ->
@@ -46,6 +62,16 @@ fun main() = application {
                         withContext(Dispatchers.IO) { bookmarkAttachments.list(vault, recordId) }
                     }.getOrDefault(emptyList())
                     onLoaded(items)
+                }
+            },
+            onDeleteAttachments = { vault, recordId, onDeleted ->
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { bookmarkAttachments.deleteAll(vault, recordId) }
+                    }.onSuccess { onDeleted() }
+                     .onFailure { error ->
+                         JOptionPane.showMessageDialog(null, error.message ?: "Could not remove bookmark files.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                     }
                 }
             },
             onDeleteAttachment = { vault, recordId, attachmentId, onDeleted ->
