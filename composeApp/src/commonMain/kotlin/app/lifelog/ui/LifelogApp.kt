@@ -731,7 +731,7 @@ fun LifelogApp(
                             label = "workspace-screen-transition"
                         ) { destination -> when (destination) {
                             LifelogFeature.JOURNAL -> JournalScreen(entries, search, { search = it }, journalSavedOnly, { value -> journalSavedOnly = value; persistSetting("journal.savedOnly", value) }, journalMoodFilter, { value -> journalMoodFilter = value; persistTextSetting("journal.moodFilter", value) }, journalSortOrder, { value -> journalSortOrder = value; persistTextSetting("journal.sortOrder", value) }, { editing = null; ocrDraftText = ""; editorOpen = true }, { entry -> editing = entry; ocrDraftText = ""; editorOpen = true }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); onDeleteAttachments(repo, id) { scope.launch { try { repo.deleteEntry(id); entries.removeAll { it.id == id }; attachmentItems.remove(id); attachmentExpanded.remove(id); storageMessage = null } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } } } catch (error: Exception) { storageMessage = "Delete failed: ${error.message ?: "storage error"}" } } }, { id -> scope.launch { try { val repo = repository ?: error("Local database is not ready"); val index = entries.indexOfFirst { it.id == id }; if (index >= 0) { val updated = entries[index].copy(isFavorite = !entries[index].isFavorite); repo.saveEntry(updated); entries[index] = updated }; storageMessage = null } catch (error: Exception) { storageMessage = "Favorite update failed: ${error.message ?: "storage error"}" } } }, wide, compact, storageMessage, ocrAvailable && ocrEnabled, urduOcrModelControlsEnabled, ocrStatus, ocrBusy, ocrScript, onOcrScriptChange, onStartOcr, onStartOcrCamera, { entryId, mimeType -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to add attachments." else repository?.let { activeRepository -> onPickAttachment(activeRepository, entryId, mimeType) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to record voice notes." else repository?.let { activeRepository -> onRecordVoice(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, { entryId -> if (!vaultConfigured) storageMessage = "Enable the encrypted vault to capture videos." else repository?.let { activeRepository -> onCaptureVideo(activeRepository, entryId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } } }, attachmentItems, attachmentExpanded, { entryId -> repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded; attachmentExpanded[entryId] = true } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onDeleteAttachment(activeRepository, entryId, attachmentId) { onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId -> if (attachmentExpanded[entryId] == true) { attachmentExpanded[entryId] = false } else { attachmentExpanded[entryId] = true; repository?.let { activeRepository -> onLoadAttachments(activeRepository, entryId) { loaded -> attachmentItems[entryId] = loaded } } } }, { entryId, attachmentId -> repository?.let { activeRepository -> onPreviewAttachment(activeRepository, entryId, attachmentId) } })
-                            LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList())
+                            LifelogFeature.INSIGHTS -> InsightsScreen(entries.toList(), featureRecords.toList())
                             else -> FeatureScreen(
                                 selected, entries.toList(), featureRecords,
                                 workspaceSorts[selected.name] ?: "newest",
@@ -1350,13 +1350,63 @@ private fun EntryEditorDialog(initial: DiaryEntry?, initialBody: String = "", on
     }
 }
 @Composable
-private fun InsightsScreen(entries: List<DiaryEntry>) {
+private fun InsightsScreen(entries: List<DiaryEntry>, records: List<FeatureRecord>) {
     val stats = remember(entries) { LifeInsightsCalculator.calculate(entries) }
     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val taskSummary = remember(records, today) { taskProgressSummary(records, today.toString()) }
+    val goalSummary = remember(records, today) { FeatureWorkspaceAnalytics.goalSummary(records, today.toString()) }
+    val capsuleSummary = remember(records, today) { FeatureWorkspaceAnalytics.capsules(records, today.toString()) }
+    val financeSummary = remember(records, today) { summarizeMoney(records, "PKR", today.toString().take(7)) }
+    val workspaceCounts = remember(records) { records.groupingBy { it.feature }.eachCount() }
     val moodTrend = remember(entries, today) { MoodTrendCalculator.calculate(entries, today) }
     LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Your life, in numbers", style = MaterialTheme.typography.headlineSmall) }
         item { Text("Calculated on this device. No AI, no account, no network.", style = MaterialTheme.typography.bodyMedium) }
+        item { Text("Workspace overview", style = MaterialTheme.typography.titleLarge) }
+        item {
+            InsightStatCard(
+                "Tasks",
+                "${taskSummary.completed}/${taskSummary.total}",
+                "${taskSummary.active} active · ${taskSummary.overdue} overdue"
+            )
+        }
+        item {
+            InsightStatCard(
+                "Goals",
+                "${goalSummary.completed}/${goalSummary.total}",
+                "${goalSummary.active} active · ${goalSummary.overdue} overdue"
+            )
+        }
+        item {
+            InsightStatCard(
+                "Time capsules",
+                capsuleSummary.sealed.size.toString(),
+                "${capsuleSummary.available.size} available · future-dated capsules stay hidden"
+            )
+        }
+        item {
+            InsightStatCard(
+                "This month · PKR",
+                formatMoneyMinorUnits(financeSummary.monthExpenseMinor),
+                if (financeSummary.monthlyBudgetMinor > 0L)
+                    "Spent · ${formatMoneyMinorUnits(financeSummary.budgetRemainingMinor)} budget remaining"
+                else "Expenses recorded this month · no monthly budget set"
+            )
+        }
+        item {
+            InsightStatCard(
+                "Private notes",
+                (workspaceCounts[LifelogFeature.NOTES] ?: 0).toString(),
+                "Quick notes stored in the local vault"
+            )
+        }
+        item {
+            InsightStatCard(
+                "Memories",
+                (workspaceCounts[LifelogFeature.MEMORIES] ?: 0).toString(),
+                "Structured memory records"
+            )
+        }
         item { Text("Recent mood activity", style = MaterialTheme.typography.titleLarge) }
         item { InsightStatCard("Last 7 days", moodTrend.entriesLastSevenDays.toString(), "Mood entries · previous week: ${moodTrend.entriesPreviousSevenDays}") }
         item { InsightStatCard("Week-over-week", (if (moodTrend.weeklyChange > 0) "+" else "") + moodTrend.weeklyChange, "Change in mood-entry count, not mood quality") }
