@@ -1863,7 +1863,8 @@ private fun FeatureScreen(
                                 Text(bookmark.url, modifier = Modifier.weight(1f).clickable { runCatching { uriHandler.openUri(bookmark.url) } }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                                 TextButton(onClick = { runCatching { uriHandler.openUri(bookmark.url) } }) { Text("Open ↗") }
                             }
-                            Text("${bookmark.folder}${if (bookmark.favorite) " · ★ Favorite" else ""}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            if (bookmark.description.isNotBlank()) Text(bookmark.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(listOfNotNull(bookmark.siteName.takeIf { it.isNotBlank() }, bookmark.folder, if (bookmark.favorite) "★ Favorite" else null).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                     if (feature == LifelogFeature.LEGACY) {
@@ -2009,6 +2010,12 @@ private fun FeatureRecordDialog(
     var bookmarkUrl by remember(initial?.id) { mutableStateOf(existingBookmark.url) }
     var bookmarkFolder by remember(initial?.id) { mutableStateOf(existingBookmark.folder) }
     var bookmarkFavorite by remember(initial?.id) { mutableStateOf(existingBookmark.favorite) }
+    var bookmarkPageMetadata by remember(initial?.id) {
+        mutableStateOf(BookmarkPageMetadata(existingBookmark.pageTitle, existingBookmark.description, existingBookmark.imageUrl, existingBookmark.siteName))
+    }
+    var bookmarkFetchBusy by remember(initial?.id) { mutableStateOf(false) }
+    var bookmarkFetchMessage by remember(initial?.id) { mutableStateOf("") }
+    val bookmarkScope = rememberCoroutineScope()
     var travelItineraryText by remember(initial?.id) {
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::travelItineraryEditorText).orEmpty())
     }
@@ -2115,7 +2122,36 @@ private fun FeatureRecordDialog(
                 }
                 if (feature == LifelogFeature.BOOKMARKS) {
                     Text("LINK DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    OutlinedTextField(bookmarkUrl, { bookmarkUrl = it; error = null }, label = { Text("Website URL (https://…)") }, supportingText = { Text("Only HTTP and HTTPS links are accepted. Opened links are handled by your device browser.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(bookmarkUrl, { bookmarkUrl = it; error = null; bookmarkFetchMessage = "" }, label = { Text("Website URL (https://…)") }, supportingText = { Text("LIFELOG fetches page metadata directly from this device. Local/private network addresses are blocked.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = {
+                            if (!BookmarkCodec.isValidUrl(bookmarkUrl)) {
+                                bookmarkFetchMessage = "Enter a valid HTTP or HTTPS URL first."
+                            } else if (!bookmarkFetchBusy) {
+                                bookmarkFetchBusy = true
+                                bookmarkFetchMessage = "Fetching page details…"
+                                bookmarkScope.launch {
+                                    try {
+                                        val fetched = fetchBookmarkPageMetadata(bookmarkUrl.trim())
+                                        bookmarkPageMetadata = fetched
+                                        if (fetched.title.isNotBlank() && (title.isBlank() || title == bookmarkUrl.trim())) title = fetched.title
+                                        bookmarkFetchMessage = if (fetched.hasUsefulMetadata) "Page details fetched. Review them before saving." else "The page did not provide standard preview metadata."
+                                    } catch (failure: Exception) {
+                                        bookmarkFetchMessage = failure.message ?: "Could not fetch page details."
+                                    } finally {
+                                        bookmarkFetchBusy = false
+                                    }
+                                }
+                            }
+                        }, enabled = !bookmarkFetchBusy) {
+                            if (bookmarkFetchBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Fetch page details")
+                        }
+                        Text("Direct fetch · no cloud proxy", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (bookmarkPageMetadata.title.isNotBlank()) Text("Page title: ${bookmarkPageMetadata.title}", style = MaterialTheme.typography.bodyMedium)
+                    if (bookmarkPageMetadata.description.isNotBlank()) Text(bookmarkPageMetadata.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (bookmarkPageMetadata.imageUrl.isNotBlank()) Text("Preview image URL saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    if (bookmarkFetchMessage.isNotBlank()) Text(bookmarkFetchMessage, style = MaterialTheme.typography.bodySmall, color = if (bookmarkFetchMessage.startsWith("Could not") || bookmarkFetchMessage.startsWith("Enter")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
                     OutlinedTextField(bookmarkFolder, { bookmarkFolder = it; error = null }, label = { Text("Folder / collection") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = bookmarkFavorite, onCheckedChange = { bookmarkFavorite = it })
@@ -2314,7 +2350,19 @@ private fun FeatureRecordDialog(
                                         createdAt = initial?.createdAt ?: Clock.System.now(),
                                         tags = savedTags.filterNot { it.startsWith("bookmark-folder:") || it == "bookmark-favorite" }
                                     )
-                                    BookmarkCodec.write(draft, BookmarkMetadata(bookmarkUrl, bookmarkFolder, bookmarkFavorite), savedBody)
+                                    BookmarkCodec.write(
+                                        draft,
+                                        BookmarkMetadata(
+                                            url = bookmarkUrl,
+                                            folder = bookmarkFolder,
+                                            favorite = bookmarkFavorite,
+                                            pageTitle = bookmarkPageMetadata.title,
+                                            description = bookmarkPageMetadata.description,
+                                            imageUrl = bookmarkPageMetadata.imageUrl,
+                                            siteName = bookmarkPageMetadata.siteName
+                                        ),
+                                        savedBody
+                                    )
                                 }.getOrElse { error = it.message ?: "Check bookmark details."; return@Button } else null
                                 onSave(title.trim(), finalBookmark?.body ?: finalBody, targetDate.trim(), effectiveStatus, finalBookmark?.tags?.joinToString(", ") ?: savedTags.joinToString(", "))
                             }
