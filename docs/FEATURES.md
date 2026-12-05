@@ -99,7 +99,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Light/dark appearance, compact journal layout, and accent theme (Forest, Ocean, Violet or Sunset) are persisted locally. Accent palettes adapt to light and dark Material 3 schemes.
 - Journal collection filter (All / Saved) and sort order (Newest / Oldest / Saved first) are persisted locally and restored after app restart; changing either control writes the preference to the platform settings store.
 - Vault inactivity auto-lock is configurable from 1, 5, 10, 15, 30 or 60 minutes and persisted locally. Android still locks on app background and checks expiry every 15 seconds.
-- Android biometric unlock is optional and implemented using a strong-biometric-bound Keystore wrapper; physical-device validation is outstanding. Android daily reminders now use an inexact AlarmManager schedule, a runtime notification-permission request on Android 13+, a private notification channel, and reboot rescheduling. Settings includes a permission-gated “Send test reminder” action that posts the same private reminder notification immediately without changing the daily schedule. Background sync is not implemented. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth, USB automation and Windows sync are not active.
+- Android biometric unlock is optional and implemented using a strong-biometric-bound Keystore wrapper; physical-device validation is outstanding. Android daily reminders now use an inexact AlarmManager schedule, a runtime notification-permission request on Android 13+, a private notification channel, and reboot rescheduling. Settings includes a permission-gated “Send test reminder” action that posts the same private reminder notification immediately without changing the daily schedule. Background sync is not implemented. Experimental Android Wi-Fi sync is wired through the Sync Center; Bluetooth transport and Windows sync are not active. USB is deliberately excluded from sync; encrypted backup/restore remains the file-based migration path.
 
 ## Branding
 - Added a LIFELOG vector launcher icon to the Android application manifest.
@@ -114,7 +114,7 @@ This document distinguishes working local functionality from roadmap items. A na
 - Mood calendar heatmap and local activity trends are implemented. Dedicated mood-only records, mood-specific notes and reminders remain pending.
 - Time capsule encryption and authenticated unlock.
 - Physical-device encrypted backup/restore verification and recovery UX.
-- Production-ready cross-platform sync, media sync, Bluetooth pairing, USB automation, conflict resolution, tombstones and Windows sync. Experimental Android Wi-Fi pairing and encrypted archive sync are implemented but require physical-device validation.
+- Production-ready cross-platform sync, media sync, Bluetooth pairing, conflict resolution, tombstones and Windows sync. Experimental Android Wi-Fi pairing and encrypted archive sync are implemented but require physical-device validation.
 - Digital legacy recipient designation, delayed release and recovery.
 - Accessibility audit, localization, UI/instrumentation coverage and signed release automation.
 
@@ -166,7 +166,7 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Attachment bytes remain encrypted at rest on each device. Transfer uses the existing authenticated encrypted session; no plaintext media files are written.
 - Same-ID identical attachments are unchanged; same-ID different-content attachments are reported as conflicts and never overwritten. Attachments whose parent entry conflicts or is unavailable are skipped. Newly imported media is rolled back if a later media import fails.
 - Sender and receiver clear in-memory attachment payload arrays after encoding/import.
-- Bluetooth, USB/MTP transfer and automatic background sync remain inactive; the manual Wi-Fi session is the active transport.
+- Bluetooth and automatic background sync remain inactive; the manual Wi-Fi session is the active transport. USB/MTP is intentionally not supported as a sync transport.
 
 
 ### Encrypted attachment storage maintenance
