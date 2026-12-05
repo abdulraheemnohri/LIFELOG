@@ -29,6 +29,13 @@ import javax.swing.filechooser.FileNameExtensionFilter
  * Metadata is stored inside the encrypted FeatureRecord tags and media bytes are sealed
  * with the same vault key as diary content. Only opaque file names and ciphertext reach disk.
  */
+data class DesktopBookmarkAttachmentStorageReport(
+    val attachmentCount: Int,
+    val totalBytes: Long,
+    val removedMissingMetadata: Int,
+    val removedOrphanFiles: Int
+)
+
 class DesktopBookmarkAttachmentRepository(
     private val directory: File = File(
         System.getProperty("user.home"),
@@ -137,6 +144,58 @@ class DesktopBookmarkAttachmentRepository(
         }
     }
 
+    /**
+     * Audits the encrypted bookmark-media index against files on disk.
+     * Missing-file metadata is removed; orphan ciphertext is deleted only after a 24-hour grace period.
+     */
+    suspend fun repairStorageAndGetReport(
+        vault: VaultEncryptedDiaryRepository
+    ): DesktopBookmarkAttachmentStorageReport = withContext(Dispatchers.IO) {
+        check(vault.isUnlocked) { "Unlock the LIFELOG vault before managing encrypted attachments." }
+        val records = vault.listFeatureRecords(LifelogFeature.BOOKMARKS)
+        val knownIds = mutableSetOf<String>()
+        var removedMissingMetadata = 0
+        var totalBytes = 0L
+        var attachmentCount = 0
+
+        records.forEach { record ->
+            val attachmentTags = record.tags.filter { it.startsWith(TAG_PREFIX) }
+            val validTags = mutableListOf<String>()
+            attachmentTags.forEach { tag ->
+                val item = decodeTag(tag)
+                if (item != null && fileFor(item.id).isFile && knownIds.add(item.id)) {
+                    validTags += tag
+                    totalBytes += item.sizeBytes.coerceAtLeast(0)
+                    attachmentCount++
+                } else {
+                    removedMissingMetadata++
+                }
+            }
+            if (validTags.size != attachmentTags.size) {
+                vault.saveFeatureRecord(record.copy(tags = record.tags.filterNot { it.startsWith(TAG_PREFIX) } + validTags))
+            }
+        }
+
+        val expectedNames = knownIds.mapTo(hashSetOf()) { fileFor(it).name }
+        val cutoff = System.currentTimeMillis() - ORPHAN_GRACE_MILLIS
+        var removedOrphanFiles = 0
+        directory.listFiles().orEmpty().forEach { file ->
+            val managed = file.name.endsWith(".lifemedia") || (file.name.startsWith(".") && file.name.endsWith(".tmp"))
+            if (managed && file.isFile && file.lastModified() <= cutoff &&
+                (file.name.endsWith(".tmp") || file.name !in expectedNames) && file.delete()
+            ) {
+                removedOrphanFiles++
+            }
+        }
+
+        DesktopBookmarkAttachmentStorageReport(
+            attachmentCount = attachmentCount,
+            totalBytes = totalBytes,
+            removedMissingMetadata = removedMissingMetadata,
+            removedOrphanFiles = removedOrphanFiles
+        )
+    }
+
     suspend fun open(
         vault: VaultEncryptedDiaryRepository,
         recordId: String,
@@ -232,5 +291,6 @@ class DesktopBookmarkAttachmentRepository(
         const val TAG_PREFIX = "bookmark-attachment-v1:"
         const val MAX_BYTES = 25 * 1024 * 1024
         const val MAX_PER_BOOKMARK = 20
+        const val ORPHAN_GRACE_MILLIS = 24L * 60 * 60 * 1000
     }
 }
