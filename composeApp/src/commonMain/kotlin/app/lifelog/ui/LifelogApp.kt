@@ -569,6 +569,7 @@ fun LifelogApp(
                                 }
                             }
                         }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (showSettings) CompositionLocalProvider(LocalLifelogMotion provides motionEnabled) {
                             SettingsScreen(
                             motionEnabled, { enabled -> motionEnabled = enabled; persistSetting("appearance.motion", enabled) },
@@ -774,6 +775,7 @@ fun LifelogApp(
                                 } }
                             )
                         }
+                        }
                     }
                         if (!useNavigationRail) NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -792,13 +794,6 @@ fun LifelogApp(
                                 Triple("Journal", "✎", LifelogFeature.JOURNAL),
                                 Triple("Goals", "◎", LifelogFeature.GOALS),
                                 Triple("Mood", "♡", LifelogFeature.MOOD)
-                            )
-                            NavigationBarItem(
-                                selected = dashboardOpen && !showSettings,
-                                onClick = { showSettings = false; dashboardOpen = true },
-                                icon = { Text("⌂", style = MaterialTheme.typography.titleLarge) },
-                                label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
-                                alwaysShowLabel = true
                             )
                             nav.drop(1).forEach { (label, symbol, feature) ->
                                 val iconScale by animateFloatAsState(
