@@ -29,6 +29,9 @@ The Android experience is moving to a calm, editorial personal-space interface r
 - Reserved a weighted, full-width content viewport above the compact bottom navigation so dashboard, journal, workspace and settings lists cannot push the navigation bar below the visible phone screen.
 - Removed a duplicate Home destination from the compact navigation row; retained one Home, Journal, Goals, Mood and More destination.
 - Android is the active delivery target; desktop/other operating-system UI work is deferred until Android completion.
+- Android activity requests `adjustResize` for the software keyboard; diary and workspace editor dialogs apply IME insets and remain vertically scrollable on short screens.
+- Responsive dashboard hero actions stack vertically below 380 dp; above that width they remain side-by-side.
+- Device QA matrix still required: compact phone portrait/landscape, 600–839 dp tablet/foldable, 840 dp+ expanded window, keyboard-open editor, and enlarged system font.
 - Reworked dashboard hierarchy, overview metrics, workspace grid and recent-entry cards.
 - Added a settings landing heading and refined settings toggle/information cards.
 - Made journal metrics responsive on compact widths and converted attachment actions to a horizontally scrollable action strip.
