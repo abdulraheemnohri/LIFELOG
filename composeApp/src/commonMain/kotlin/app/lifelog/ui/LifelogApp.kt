@@ -2242,7 +2242,8 @@ private fun FeatureRecordDialog(
     }
     var tags by remember(initial?.id) { mutableStateOf(initial?.tags?.filterNot {
         it.startsWith("habit-days:") || it.startsWith("habit-reminder:") || it.startsWith("goal-progress:") ||
-            it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:")
+            it.startsWith("goal-milestones:") || it.startsWith("dream-sleep-quality:") || it.startsWith("dream-lucidity:") ||
+            it.startsWith("memory-person:") || it.startsWith("memory-place:") || it.startsWith("memory-date:") || it.startsWith("memory-collection:")
     }?.joinToString(", ").orEmpty()) }
     var habitDays by remember(initial?.id) {
         mutableStateOf(initial?.tags?.firstOrNull { it.startsWith("habit-days:") }?.removePrefix("habit-days:")?.split('+', ',')?.joinToString(", ").orEmpty())
