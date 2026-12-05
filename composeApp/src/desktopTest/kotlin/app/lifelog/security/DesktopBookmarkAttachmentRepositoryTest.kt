@@ -41,6 +41,11 @@ class DesktopBookmarkAttachmentRepositoryTest {
             assertEquals("application/pdf", added.mimeType)
             assertEquals(source.length(), added.sizeBytes)
             assertEquals(listOf(added), attachments.list(vault, bookmark.id))
+            val storageReport = attachments.repairStorageAndGetReport(vault)
+            assertEquals(1, storageReport.attachmentCount)
+            assertEquals(source.length(), storageReport.totalBytes)
+            assertEquals(0, storageReport.removedMissingMetadata)
+            assertEquals(0, storageReport.removedOrphanFiles)
 
             val storedFiles = encryptedDirectory.listFiles().orEmpty()
             assertEquals(1, storedFiles.size)
