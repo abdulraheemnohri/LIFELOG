@@ -50,6 +50,7 @@ internal fun MoreWorkspaceScreen(
         MoreWorkspaceDestination("Tasks & reminders", "Plan work, deadlines and follow-ups.", "OPEN TASKS", "✓", LifelogFeature.TASKS),
         MoreWorkspaceDestination("Income & expenses", "Track money in, money out and budgets.", "OPEN FINANCES", "¤", LifelogFeature.FINANCES),
         MoreWorkspaceDestination("Quick notes", "Capture ideas and useful information.", "OPEN NOTES", "▤", LifelogFeature.NOTES),
+        MoreWorkspaceDestination("Bookmarks", "Save links, organize reading notes and revisit useful pages.", "OPEN BOOKMARKS", "↗", LifelogFeature.BOOKMARKS),
         MoreWorkspaceDestination("Goals & habits", "Track routines and progress.", "OPEN GOALS", "◎", LifelogFeature.GOALS),
         MoreWorkspaceDestination("Mood & wellness", "Record how each day felt.", "OPEN WELLNESS", "♡", LifelogFeature.MOOD),
         MoreWorkspaceDestination("Life timeline", "Browse milestones and meaningful moments.", "OPEN TIMELINE", "◷", LifelogFeature.TIMELINE),
