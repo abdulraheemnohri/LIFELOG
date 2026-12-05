@@ -11,6 +11,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.lifelog.ocr.DesktopOcrProcessor
 import app.lifelog.notifications.DesktopHabitReminder
+import app.lifelog.notifications.DesktopTaskReminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,7 +31,11 @@ fun main() = application {
 
         DisposableEffect(Unit) {
             DesktopHabitReminder.restoreAll()
-            onDispose { DesktopHabitReminder.shutdown() }
+            DesktopTaskReminder.restoreAll()
+            onDispose {
+                DesktopHabitReminder.shutdown()
+                DesktopTaskReminder.shutdown()
+            }
         }
 
         Box(
@@ -53,6 +58,7 @@ fun main() = application {
         LifelogApp(
             interactionSignal = interactionSignal,
             onSyncHabitReminder = { record, removedId -> DesktopHabitReminder.sync(record, removedId) },
+            onSyncTaskReminder = { record, removedId -> DesktopTaskReminder.sync(record, removedId) },
             ocrText = ocrText,
             ocrStatus = ocrStatus,
             ocrBusy = ocrBusy,
