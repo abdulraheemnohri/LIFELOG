@@ -12,6 +12,9 @@ import androidx.compose.ui.window.application
 import app.lifelog.ocr.DesktopOcrProcessor
 import app.lifelog.notifications.DesktopHabitReminder
 import app.lifelog.notifications.DesktopTaskReminder
+import app.lifelog.security.DesktopAttachmentRepository
+import app.lifelog.security.VaultEncryptedDiaryRepository
+import java.awt.Desktop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +62,106 @@ fun main() = application {
             interactionSignal = interactionSignal,
             onSyncHabitReminder = { record, removedId -> DesktopHabitReminder.sync(record, removedId) },
             onSyncTaskReminder = { record, removedId -> DesktopTaskReminder.sync(record, removedId) },
+            onPickAttachment = { vault, entryId, mimeType, done ->
+                val chooser = JFileChooser().apply {
+                    dialogTitle = "Add an encrypted LIFELOG attachment"
+                    isAcceptAllFileFilterUsed = true
+                }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    val selected = chooser.selectedFile
+                    scope.launch {
+                        var bytes: ByteArray? = null
+                        try {
+                            bytes = withContext(Dispatchers.IO) {
+                                require(selected.isFile && selected.length() in 1..(25L * 1024 * 1024)) {
+                                    "Attachment must be a file between 1 byte and 25 MiB."
+                                }
+                                selected.readBytes()
+                            }
+                            withContext(Dispatchers.IO) {
+                                DesktopAttachmentRepository.add(vault, entryId, selected.name, mimeType.ifBlank { "application/octet-stream" }, requireNotNull(bytes))
+                            }
+                            done()
+                        } catch (error: Exception) {
+                            JOptionPane.showMessageDialog(null, error.message ?: "Could not add attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                        } finally {
+                            bytes?.fill(0)
+                        }
+                    }
+                }
+            },
+            onLoadAttachments = { vault, entryId, done ->
+                scope.launch {
+                    try {
+                        val items = withContext(Dispatchers.IO) { DesktopAttachmentRepository.list(vault, entryId) }
+                        done(items)
+                    } catch (error: Exception) {
+                        JOptionPane.showMessageDialog(null, error.message ?: "Could not load attachments.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                        done(emptyList())
+                    }
+                }
+            },
+            onDeleteAttachments = { vault, entryId, done ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { DesktopAttachmentRepository.deleteAll(vault, entryId) }
+                        done()
+                    } catch (error: Exception) {
+                        JOptionPane.showMessageDialog(null, error.message ?: "Could not remove attachments.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                    }
+                }
+            },
+            onDeleteAttachment = { vault, entryId, attachmentId, done ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { DesktopAttachmentRepository.delete(vault, entryId, attachmentId) }
+                        done()
+                    } catch (error: Exception) {
+                        JOptionPane.showMessageDialog(null, error.message ?: "Could not remove attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                    }
+                }
+            },
+            onPreviewAttachment = { vault, entryId, attachmentId ->
+                val consent = JOptionPane.showConfirmDialog(
+                    null,
+                    "Opening this attachment in another Windows application creates a temporary decrypted copy. LIFELOG will request deletion when the application exits, but the external viewer or Windows may retain copies. Continue?",
+                    "Open decrypted attachment",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE
+                )
+                if (consent == JOptionPane.YES_OPTION) {
+                    scope.launch {
+                        var bytes: ByteArray? = null
+                        try {
+                            val item = withContext(Dispatchers.IO) { DesktopAttachmentRepository.list(vault, entryId).firstOrNull { it.id == attachmentId } }
+                                ?: error("Attachment was not found.")
+                            bytes = withContext(Dispatchers.IO) { DesktopAttachmentRepository.read(vault, entryId, attachmentId) }
+                            withContext(Dispatchers.IO) {
+                                val extension = item.displayName.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }
+                                val suffix = extension?.let { ".$it" } ?: ".tmp"
+                                val temporary = File.createTempFile("lifelog-open-", suffix).apply { deleteOnExit() }
+                                temporary.writeBytes(requireNotNull(bytes))
+                                if (!Desktop.isDesktopSupported()) error("Windows external preview is unavailable.")
+                                Desktop.getDesktop().open(temporary)
+                            }
+                        } catch (error: Exception) {
+                            JOptionPane.showMessageDialog(null, error.message ?: "Could not open attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                        } finally {
+                            bytes?.fill(0)
+                        }
+                    }
+                }
+            },
+            onManageAttachmentStorage = { vault, report ->
+                scope.launch {
+                    try {
+                        report(withContext(Dispatchers.IO) { DesktopAttachmentRepository.storageReport(vault) })
+                    } catch (error: Exception) {
+                        report(error.message ?: "Could not inspect attachment storage.")
+                    }
+                }
+            },
+
             ocrText = ocrText,
             ocrStatus = ocrStatus,
             ocrBusy = ocrBusy,
