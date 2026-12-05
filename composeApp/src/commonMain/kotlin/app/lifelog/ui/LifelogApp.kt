@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalUriHandler
 import app.lifelog.domain.*
 import app.lifelog.data.*
 import app.lifelog.security.VaultEncryptedDiaryRepository
@@ -1444,6 +1445,7 @@ private fun FeatureScreen(
     onUpdate: (FeatureRecord) -> Unit,
     onCheckIn: (FeatureRecord) -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
@@ -1542,6 +1544,9 @@ private fun FeatureScreen(
         }
         if (feature == LifelogFeature.NOTES) {
             item { InsightStatCard("Saved notes", currentRecords.size.toString(), "Private notes stored in your LIFELOG workspace") }
+        }
+        if (feature == LifelogFeature.BOOKMARKS) {
+            item { InsightStatCard("Saved links", currentRecords.size.toString(), "URLs, reading notes and folders in your private library") }
         }
         item {
             OutlinedTextField(
@@ -1847,9 +1852,19 @@ private fun FeatureScreen(
                         val narrative = when (feature) {
                             LifelogFeature.TRAVEL -> FeatureWorkspaceAnalytics.travelNarrative(record)
                             LifelogFeature.LEGACY -> record.body.substringBefore("[[LIFELOG_LEGACY_PLAN_V1]]").trim()
+                            LifelogFeature.BOOKMARKS -> BookmarkCodec.notes(record)
                             else -> record.body
                         }
                         if (narrative.isNotBlank()) Text(narrative, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (feature == LifelogFeature.BOOKMARKS) {
+                        BookmarkCodec.read(record)?.let { bookmark ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(bookmark.url, modifier = Modifier.weight(1f).clickable { runCatching { uriHandler.openUri(bookmark.url) } }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                                TextButton(onClick = { runCatching { uriHandler.openUri(bookmark.url) } }) { Text("Open ↗") }
+                            }
+                            Text("${bookmark.folder}${if (bookmark.favorite) " · ★ Favorite" else ""}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                        }
                     }
                     if (feature == LifelogFeature.LEGACY) {
                         LegacyPlanCodec.read(record)?.let { plan ->
@@ -1988,8 +2003,12 @@ private fun FeatureRecordDialog(
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var body by remember(initial?.id) {
-        mutableStateOf(initial?.let { if (feature == LifelogFeature.TRAVEL) FeatureWorkspaceAnalytics.travelNarrative(it) else it.body }.orEmpty())
+        mutableStateOf(initial?.let { when (feature) { LifelogFeature.TRAVEL -> FeatureWorkspaceAnalytics.travelNarrative(it); LifelogFeature.BOOKMARKS -> BookmarkCodec.notes(it); else -> it.body } }.orEmpty())
     }
+    val existingBookmark = remember(initial?.id) { initial?.let(BookmarkCodec::read) ?: BookmarkMetadata("") }
+    var bookmarkUrl by remember(initial?.id) { mutableStateOf(existingBookmark.url) }
+    var bookmarkFolder by remember(initial?.id) { mutableStateOf(existingBookmark.folder) }
+    var bookmarkFavorite by remember(initial?.id) { mutableStateOf(existingBookmark.favorite) }
     var travelItineraryText by remember(initial?.id) {
         mutableStateOf(initial?.let(FeatureWorkspaceAnalytics::travelItineraryEditorText).orEmpty())
     }
@@ -2094,6 +2113,16 @@ private fun FeatureRecordDialog(
                     OutlinedTextField(memoryDate, { memoryDate = it; error = null }, label = { Text("Date remembered (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(memoryCollection, { memoryCollection = it; error = null }, label = { Text("Collection") }, supportingText = { Text("For example: Family, Childhood, Travel") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
+                if (feature == LifelogFeature.BOOKMARKS) {
+                    Text("LINK DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(bookmarkUrl, { bookmarkUrl = it; error = null }, label = { Text("Website URL (https://…)") }, supportingText = { Text("Only HTTP and HTTPS links are accepted. Opened links are handled by your device browser.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(bookmarkFolder, { bookmarkFolder = it; error = null }, label = { Text("Folder / collection") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = bookmarkFavorite, onCheckedChange = { bookmarkFavorite = it })
+                        Text("Add to favorites")
+                    }
+                    Text("Page title and notes are stored locally. Automatic page metadata and offline snapshots are a follow-up integration; this form does not claim to archive a website.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (feature == LifelogFeature.LEGACY) {
                     Text("RECIPIENT & RECOVERY PLAN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text("Preparation only. LIFELOG does not verify recipients or automatically release your data.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -2116,6 +2145,7 @@ private fun FeatureRecordDialog(
                         LifelogFeature.MEMORIES -> "Memory description"
                         LifelogFeature.CAPSULES -> "Future message"
                         LifelogFeature.LEGACY -> "Personal instructions"
+                        LifelogFeature.BOOKMARKS -> "Reading notes / highlights"
                         else -> "Details / notes"
                     }) },
                     modifier = Modifier.fillMaxWidth(),
@@ -2210,6 +2240,8 @@ private fun FeatureRecordDialog(
                         when {
                             title.isBlank() -> error = "Enter a title."
                             status.isBlank() -> error = "Enter a status."
+                            feature == LifelogFeature.BOOKMARKS && !BookmarkCodec.isValidUrl(bookmarkUrl) -> error = "Enter a valid absolute HTTP or HTTPS URL."
+                            feature == LifelogFeature.BOOKMARKS && bookmarkFolder.trim().length > 60 -> error = "Folder names must be 60 characters or fewer."
                             feature == LifelogFeature.TASKS && (taskProgress.toIntOrNull() == null || taskProgress.toInt() !in 0..100) -> error = "Task progress must be between 0 and 100."
                             feature == LifelogFeature.TASKS && taskReminderTime.isNotBlank() && !taskReminderTime.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) -> error = "Use a valid 24-hour reminder time such as 08:30."
                             feature == LifelogFeature.FINANCES && runCatching { parseMoneyMinorUnits(moneyAmount) }.isFailure -> error = runCatching { parseMoneyMinorUnits(moneyAmount) }.exceptionOrNull()?.message ?: "Enter a valid amount."
@@ -2274,7 +2306,17 @@ private fun FeatureRecordDialog(
                                         LegacyPlan(legacyRecipient, legacyContact, legacyRelationship, legacyInstructions, legacyConsent)
                                     )
                                 }.getOrElse { error = it.message ?: "Check the legacy plan."; return@Button } else savedBody
-                                onSave(title.trim(), finalBody, targetDate.trim(), effectiveStatus, savedTags.joinToString(", "))
+                                val finalBookmark = if (feature == LifelogFeature.BOOKMARKS) runCatching {
+                                    val draft = FeatureRecord(
+                                        id = initial?.id ?: "bookmark-draft",
+                                        feature = LifelogFeature.BOOKMARKS,
+                                        title = title.trim(),
+                                        createdAt = initial?.createdAt ?: Clock.System.now(),
+                                        tags = savedTags.filterNot { it.startsWith("bookmark-folder:") || it == "bookmark-favorite" }
+                                    )
+                                    BookmarkCodec.write(draft, BookmarkMetadata(bookmarkUrl, bookmarkFolder, bookmarkFavorite), savedBody)
+                                }.getOrElse { error = it.message ?: "Check bookmark details."; return@Button } else null
+                                onSave(title.trim(), finalBookmark?.body ?: finalBody, targetDate.trim(), effectiveStatus, finalBookmark?.tags?.joinToString(", ") ?: savedTags.joinToString(", "))
                             }
                         }
                     }) { Text("Save") }
