@@ -93,7 +93,7 @@ class DesktopBookmarkAttachmentRepositoryTest {
             assertTrue(attachments.list(vault, bookmark.id).isEmpty())
             assertTrue(File(root, "encrypted").listFiles().orEmpty().isEmpty())
         } finally {
-            passphrase.fill('\\u0000')
+            passphrase.fill('\u0000')
             vault.close()
             root.deleteRecursively()
         }
