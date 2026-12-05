@@ -105,6 +105,8 @@ class MainActivity : FragmentActivity() {
     private var pendingAttachmentImported: (() -> Unit)? = null
     private lateinit var backupCreateLauncher: ActivityResultLauncher<String>
     private lateinit var backupOpenLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var backupVerifyLauncher: ActivityResultLauncher<Array<String>>
+    private var pendingVerifyPassphrase: CharArray? = null
     private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
     private lateinit var voicePermissionLauncher: ActivityResultLauncher<String>
     private var pendingVoiceVault: VaultEncryptedDiaryRepository? = null
@@ -222,6 +224,49 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+
+        backupVerifyLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            backupPickerActive = false
+            val passphrase = pendingVerifyPassphrase
+            pendingVerifyPassphrase = null
+            if (uri == null || passphrase == null) {
+                passphrase?.fill(Char.MIN_VALUE)
+                backupStatus = "Backup verification was cancelled."
+            } else {
+                lifecycleScope.launch {
+                    var bytes: ByteArray? = null
+                    try {
+                        bytes = withContext(Dispatchers.IO) {
+                            contentResolver.openInputStream(uri)?.use { input ->
+                                val out = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(64 * 1024)
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= 128 * 1024 * 1024) { "Backup exceeds the 128 MiB safety limit." }
+                                    out.write(buffer, 0, count)
+                                }
+                                buffer.fill(0)
+                                out.toByteArray()
+                            } ?: error("Could not read the selected backup file.")
+                        }
+                        val report = withContext(Dispatchers.IO) {
+                            backupService.verifyEncryptedBackup(bytes!!, passphrase)
+                        }
+                        val attachmentSize = android.text.format.Formatter.formatShortFileSize(this@MainActivity, report.attachmentBytes)
+                        backupStatus = "Backup verified: ${report.diaryEntries} diary entries, ${report.workspaceRecords} workspace records, ${report.attachments} attachments (${attachmentSize}). No records were imported."
+                    } catch (error: Exception) {
+                        backupStatus = error.message ?: "Backup verification failed."
+                    } finally {
+                        bytes?.fill(0)
+                        passphrase.fill(Char.MIN_VALUE)
+                    }
+                }
+            }
+        }
+
         backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             backupPickerActive = false
             val repo = pendingImportRepository
@@ -585,6 +630,7 @@ class MainActivity : FragmentActivity() {
                 backupStatus = backupStatus,
                 onExportBackup = { repository, passphrase -> exportEncryptedBackup(repository, passphrase) },
                 onImportBackup = { repository, passphrase -> startEncryptedBackupRestore(repository, passphrase) },
+                onVerifyBackup = { passphrase -> startEncryptedBackupVerification(passphrase) },
                 onClearOcr = { ocrText = null; ocrStatus = "" },
                 biometricAvailable = runCatching { biometricVault.isAvailable() }.getOrDefault(false),
                 biometricEnrolled = runCatching { biometricVault.isEnrolled() }.getOrDefault(false),
@@ -731,6 +777,15 @@ class MainActivity : FragmentActivity() {
                 backupStatus = error.message ?: "Backup export failed."
             }
         }
+    }
+
+
+    private fun startEncryptedBackupVerification(passphrase: CharArray) {
+        pendingVerifyPassphrase?.fill(Char.MIN_VALUE)
+        pendingVerifyPassphrase = passphrase
+        backupStatus = "Select the encrypted LIFELOG backup file to verify."
+        backupPickerActive = true
+        backupVerifyLauncher.launch(arrayOf("application/octet-stream", "application/*"))
     }
 
     private fun startEncryptedBackupRestore(repository: DiaryRepository, passphrase: CharArray) {
