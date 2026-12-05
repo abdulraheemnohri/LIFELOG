@@ -1960,8 +1960,17 @@ private fun FeatureRecordDialog(
         else -> null
     }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BoxWithConstraints {
+            val dialogMaxHeight = maxHeight * 0.9f
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxHeight)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 Text(if (initial == null) "New ${feature.label} item" else "Edit ${feature.label} item", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(title, { title = it; error = null }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (initial == null && body.isBlank() && captureTemplate != null) {
@@ -2139,6 +2148,7 @@ private fun FeatureRecordDialog(
                             }
                         }
                     }) { Text("Save") }
+                }
                 }
             }
         }
