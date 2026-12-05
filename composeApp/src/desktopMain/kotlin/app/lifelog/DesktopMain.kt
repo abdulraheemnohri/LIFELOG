@@ -84,6 +84,22 @@ fun main() = application {
                      }
                 }
             },
+            onManageAttachmentStorage = { vault, onReport ->
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { bookmarkAttachments.repairStorageAndGetReport(vault) }
+                    }.onSuccess { report ->
+                        onReport(
+                            "Encrypted bookmark files: ${report.attachmentCount} · " +
+                                "${report.totalBytes / (1024 * 1024)} MiB · " +
+                                "Missing metadata removed: ${report.removedMissingMetadata} · " +
+                                "Orphan files removed: ${report.removedOrphanFiles}"
+                        )
+                    }.onFailure { error ->
+                        onReport("Attachment storage check failed: ${error.message ?: "storage error"}")
+                    }
+                }
+            },
             onPreviewAttachment = { vault, recordId, attachmentId ->
                 scope.launch {
                     runCatching {
