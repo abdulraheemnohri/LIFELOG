@@ -4,7 +4,8 @@ data class BookmarkPageMetadata(
     val title: String = "",
     val description: String = "",
     val imageUrl: String = "",
-    val siteName: String = ""
+    val siteName: String = "",
+    val archivedHtml: String = ""
 ) {
     val hasUsefulMetadata: Boolean
         get() = title.isNotBlank() || description.isNotBlank() || imageUrl.isNotBlank()
@@ -22,6 +23,18 @@ object BookmarkHtmlMetadataParser {
     private val titleTag = Regex("<title\\b[^>]*>(.*?)</title\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val scriptStyle = Regex("<(script|style)\\b[^>]*>.*?</\\1\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val tags = Regex("<[^>]+>")
+
+    fun readableText(html: String): String {
+        val withoutActiveContent = Regex(
+            "<(script|style|noscript|svg|iframe|object|form)\\b[^>]*>.*?</\\1\\s*>",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        ).replace(html.take(MAX_HTML_CHARS), " ")
+        val withoutComments = Regex("<!--.*?-->", setOf(RegexOption.DOT_MATCHES_ALL)).replace(withoutActiveContent, " ")
+        return decodeEntities(tags.replace(withoutComments, " "))
+            .replace(Regex("[\\t\\r\\n ]+"), " ")
+            .trim()
+            .take(MAX_HTML_CHARS)
+    }
 
     fun parse(html: String): BookmarkPageMetadata {
         val safeHtml = html.take(MAX_HTML_CHARS)
