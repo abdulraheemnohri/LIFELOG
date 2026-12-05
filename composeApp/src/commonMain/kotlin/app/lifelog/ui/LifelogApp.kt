@@ -752,7 +752,9 @@ fun LifelogApp(
                                 { record -> featureEditor = record; featureEditorOpen = true },
                                 { id -> scope.launch {
                                     try {
-                                        (repository ?: error("Local database is not ready")).deleteFeatureRecord(id)
+                                        val activeRepository = repository ?: error("Local database is not ready")
+                                        if (selected == LifelogFeature.BOOKMARKS && vaultConfigured) onDeleteAttachments(activeRepository, id) {}
+                                        activeRepository.deleteFeatureRecord(id)
                                         onSyncHabitReminder(null, id)
                                         onSyncTaskReminder(null, id)
                                         featureRecords.removeAll { it.id == id }
