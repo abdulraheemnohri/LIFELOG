@@ -43,7 +43,7 @@ class DesktopBookmarkAttachmentRepository(
             fileFilter = if (mimeType == "application/pdf") {
                 FileNameExtensionFilter("PDF documents (*.pdf)", "pdf")
             } else {
-                FileNameExtensionFilter("Images (PNG, JPG, GIF, WEBP)", "png", "jpg", "jpeg", "gif", "webp")
+                FileNameExtensionFilter("Images (PNG, JPG, GIF)", "png", "jpg", "jpeg", "gif")
             }
         }
         return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
@@ -65,7 +65,7 @@ class DesktopBookmarkAttachmentRepository(
         val record = records.firstOrNull { it.id == recordId }
             ?: throw IllegalArgumentException("Bookmark was not found.")
         val existing = record.tags.filter { it.startsWith(TAG_PREFIX) }
-        require(existing.size < MAX_PER_BOOKMARK) { "A bookmark can contain up to 20 files." }
+        require(existing.size < MAX_PER_BOOKMARK && record.tags.size < 30) { "A bookmark can contain up to 20 files and 30 total tags." }
 
         val id = UUID.randomUUID().toString()
         val name = file.name.take(240).ifBlank { "Attachment" }
@@ -140,7 +140,9 @@ class DesktopBookmarkAttachmentRepository(
             if (item.mimeType == "application/pdf") {
                 Loader.loadPDF(plaintext).use { document ->
                     require(document.numberOfPages > 0) { "The PDF contains no pages." }
-                    val rendered = PDFRenderer(document).renderImageWithDPI(0, 110f)
+                    val page = document.getPage(0).mediaBox
+                    require(page.width <= 2500f && page.height <= 2500f) { "The first PDF page is too large to preview safely." }
+                    val rendered = PDFRenderer(document).renderImageWithDPI(0, 72f)
                     val preview = JLabel(ImageIcon(scalePreview(rendered)))
                     val scroll = JScrollPane(preview).apply {
                         preferredSize = java.awt.Dimension(1000, 760)
@@ -194,7 +196,6 @@ class DesktopBookmarkAttachmentRepository(
             "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"
             "gif" -> "image/gif"
-            "webp" -> "image/webp"
             else -> throw IllegalArgumentException("Unsupported attachment type.")
         }
     }
