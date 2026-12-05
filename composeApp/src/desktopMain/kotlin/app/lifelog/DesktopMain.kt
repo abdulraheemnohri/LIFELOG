@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.lifelog.ocr.DesktopOcrProcessor
+import app.lifelog.security.DesktopBookmarkAttachmentRepository
 import app.lifelog.notifications.DesktopHabitReminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -20,6 +21,7 @@ fun main() = application {
         var ocrBusy by remember { mutableStateOf(false) }
         var modelDownloadBusy by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+        val bookmarkAttachments = remember { DesktopBookmarkAttachmentRepository() }
 
         DisposableEffect(Unit) {
             DesktopHabitReminder.restoreAll()
@@ -27,6 +29,44 @@ fun main() = application {
         }
 
         LifelogApp(
+            onPickAttachment = { vault, recordId, mimeType, onImported ->
+                val selected = bookmarkAttachments.chooseFile(mimeType)
+                if (selected != null) scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { bookmarkAttachments.add(vault, recordId, selected) }
+                    }.onSuccess { onImported() }
+                     .onFailure { error ->
+                         JOptionPane.showMessageDialog(null, error.message ?: "Could not save the encrypted attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                     }
+                }
+            },
+            onLoadAttachments = { vault, recordId, onLoaded ->
+                scope.launch {
+                    val items = runCatching {
+                        withContext(Dispatchers.IO) { bookmarkAttachments.list(vault, recordId) }
+                    }.getOrDefault(emptyList())
+                    onLoaded(items)
+                }
+            },
+            onDeleteAttachment = { vault, recordId, attachmentId, onDeleted ->
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { bookmarkAttachments.delete(vault, recordId, attachmentId) }
+                    }.onSuccess { onDeleted() }
+                     .onFailure { error ->
+                         JOptionPane.showMessageDialog(null, error.message ?: "Could not remove the attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                     }
+                }
+            },
+            onPreviewAttachment = { vault, recordId, attachmentId ->
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { bookmarkAttachments.open(vault, recordId, attachmentId) }
+                    }.onFailure { error ->
+                        JOptionPane.showMessageDialog(null, error.message ?: "Could not open the attachment.", "LIFELOG attachment", JOptionPane.ERROR_MESSAGE)
+                    }
+                }
+            },
             onSyncHabitReminder = { record, removedId -> DesktopHabitReminder.sync(record, removedId) },
             ocrText = ocrText,
             ocrStatus = ocrStatus,
