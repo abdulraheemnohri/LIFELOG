@@ -1518,9 +1518,13 @@ private fun FeatureScreen(
     val currentRecords = records.filter { it.feature == feature && it.tags.none { tag -> tag.startsWith("habit-checkin:") } }
     var workspaceSearch by remember(feature) { mutableStateOf("") }
     var selectedWorkspaceTag by remember(feature) { mutableStateOf("ALL") }
+    var selectedBookmarkFolder by remember(feature) { mutableStateOf("ALL") }
+    var bookmarkFavoritesOnly by remember(feature) { mutableStateOf(false) }
     var timelineSourceFilter by remember(feature) { mutableStateOf("ALL") }
     var financeCurrency by remember(feature) { mutableStateOf("PKR") }
     val availableWorkspaceTags = WorkspaceTagFilter.availableTags(currentRecords)
+    val availableBookmarkFolders = currentRecords.mapNotNull { BookmarkCodec.read(it)?.folder?.takeIf(String::isNotBlank) }.distinct().sorted()
+    val activeBookmarkFolder = selectedBookmarkFolder.takeIf { it == "ALL" || it in availableBookmarkFolders } ?: "ALL"
     val activeWorkspaceTag = selectedWorkspaceTag.takeIf { selected ->
         selected == "ALL" || availableWorkspaceTags.any { it.equals(selected, ignoreCase = true) }
     } ?: "ALL"
@@ -1532,17 +1536,22 @@ private fun FeatureScreen(
     fun isGoalOverdue(record: FeatureRecord): Boolean =
         !isGoalComplete(record) && record.targetDate?.let { it < todayText } == true
     val matchingRecords = currentRecords.filter { record ->
+        val bookmarkFolder = if (feature == LifelogFeature.BOOKMARKS) BookmarkCodec.read(record)?.folder.orEmpty() else ""
+        val bookmarkFavorite = feature == LifelogFeature.BOOKMARKS && BookmarkCodec.read(record)?.favorite == true
         val matchesSearch = workspaceSearch.isBlank() ||
             record.title.contains(workspaceSearch, true) ||
             record.body.contains(workspaceSearch, true) ||
-            record.tags.any { it.contains(workspaceSearch, true) }
+            record.tags.any { it.contains(workspaceSearch, true) } ||
+            bookmarkFolder.contains(workspaceSearch, true)
         val matchesGoalStatus = feature != LifelogFeature.GOALS || when (goalStatusFilter) {
             "active" -> !isGoalComplete(record) && !isGoalOverdue(record)
             "completed" -> isGoalComplete(record)
             "overdue" -> isGoalOverdue(record)
             else -> true
         }
-        matchesSearch && matchesGoalStatus && WorkspaceTagFilter.matches(record, activeWorkspaceTag)
+        val matchesFolder = feature != LifelogFeature.BOOKMARKS || activeBookmarkFolder == "ALL" || bookmarkFolder == activeBookmarkFolder
+        val matchesFavorites = feature != LifelogFeature.BOOKMARKS || !bookmarkFavoritesOnly || bookmarkFavorite
+        matchesSearch && matchesGoalStatus && matchesFolder && matchesFavorites && WorkspaceTagFilter.matches(record, activeWorkspaceTag)
     }
     val visibleRecords = when (workspaceSort) {
         "oldest" -> matchingRecords.sortedBy { it.createdAt }
@@ -1635,6 +1644,36 @@ private fun FeatureScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp)
             )
+        }
+        if (feature == LifelogFeature.BOOKMARKS) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("BOOKMARK COLLECTIONS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = activeBookmarkFolder == "ALL",
+                            onClick = { selectedBookmarkFolder = "ALL" },
+                            label = { Text("All folders") }
+                        )
+                        availableBookmarkFolders.forEach { folder ->
+                            FilterChip(
+                                selected = activeBookmarkFolder == folder,
+                                onClick = { selectedBookmarkFolder = if (selectedBookmarkFolder == folder) "ALL" else folder },
+                                label = { Text(folder) }
+                            )
+                        }
+                        FilterChip(
+                            selected = bookmarkFavoritesOnly,
+                            onClick = { bookmarkFavoritesOnly = !bookmarkFavoritesOnly },
+                            label = { Text("★ Favorites") }
+                        )
+                    }
+                }
+            }
         }
         if (availableWorkspaceTags.isNotEmpty()) {
             item {
