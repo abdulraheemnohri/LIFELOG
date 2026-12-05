@@ -374,3 +374,6 @@ No diary content is sent to an external server. Optional Windows OCR sends only 
 - Android and shared Compose UI Settings now offers Small (85%), Default (100%), Large (115%) and Extra large (130%) app text scales.
 - The selected scale is persisted in the local settings store and restored at startup. It scales Material typography font sizes and line heights without overriding Android's system-wide font-size preference.
 - This is an app-level typography preference; custom text drawn with fixed sizes outside Material typography may not scale uniformly and still requires device/accessibility QA.
+
+
+- Android Settings now exposes a non-destructive “Verify backup file” action. It asks for the backup passphrase, authenticates and fully parses the selected archive, and reports record/attachment counts without importing data. This preflight does not guarantee later storage capacity or filesystem write success.
